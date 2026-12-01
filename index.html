@@ -13,6 +13,14 @@
 <meta property="og:image" content="https://revan44555.github.io/Ai-dil-Ekleme/assets/hero.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="css/style.css?v=23">
+<script>
+(function () {
+  try {
+    var t = localStorage.getItem("aide-theme");
+    if (t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t);
+  } catch (e) { /* özel mod: sistem teması kullanılır */ }
+})();
+</script>
 </head>
 <body>
 
@@ -27,18 +35,59 @@
         <span class="tagline">Unity için Türkçe lokalizasyon</span>
       </span>
     </a>
-    <nav class="tabs" aria-label="Ana menü">
-      <button class="tab-btn active" data-tab="guide">Rehber</button>
-      <button class="tab-btn" data-tab="tool">Çeviri Aracı</button>
-      <button class="tab-btn" data-tab="suffix">Ek Uyumu</button>
-      <button class="tab-btn" data-tab="settings">Ayarlar</button>
-      <button class="tab-btn" data-tab="legal">Kullanım Koşulları</button>
-    </nav>
-    <button id="btn-settings" class="icon-btn" title="Ayarları aç" aria-label="Ayarları aç">
-      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
-    </button>
+    <div class="header-actions">
+      <button id="btn-settings" class="settings-pill" type="button" aria-label="Ayarlar" title="Ayarlar">
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+        <span>Ayarlar</span>
+      </button>
+      <button id="btn-menu" class="menu-btn" type="button" aria-label="Menüyü aç" aria-expanded="false" aria-controls="drawer">
+        <span></span><span></span><span></span>
+      </button>
+    </div>
   </div>
 </header>
+
+<!-- Yan menü -->
+<div id="drawer-overlay" class="drawer-overlay" aria-hidden="true"></div>
+<aside id="drawer" class="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title" aria-hidden="true">
+  <div class="drawer-head">
+    <span id="drawer-title" class="drawer-title">Menü</span>
+    <button id="drawer-close" class="icon-btn" type="button" aria-label="Menüyü kapat" title="Kapat">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+  <ul class="drawer-nav">
+    <li><button class="drawer-link" type="button" data-goto="guide" data-page="guide">
+      <span class="drawer-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2V5z"/><path d="M4 19a2 2 0 0 1 2-2h13"/></svg></span>
+      <span class="drawer-text"><strong>Rehber</strong><small>Unity'de Türkçe için bilmeniz gerekenler</small></span>
+    </button></li>
+    <li><button class="drawer-link" type="button" data-goto="tool" data-page="tool">
+      <span class="drawer-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h10l6 6v10a0 0 0 0 1 0 0H4z"/><path d="M14 4v6h6"/><path d="M8 14h8M8 17h5"/></svg></span>
+      <span class="drawer-text"><strong>Çeviri Aracı</strong><small>CSV, XLIFF veya PO dosyanızı çevirin</small></span>
+    </button></li>
+    <li><button class="drawer-link" type="button" data-goto="suffix" data-page="suffix">
+      <span class="drawer-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3"/></svg></span>
+      <span class="drawer-text"><strong>Ek Uyumu</strong><small>Türkçe ekleri doğru biçimde üretin</small></span>
+    </button></li>
+    <li><button class="drawer-link" type="button" data-goto="settings" data-page="settings">
+      <span class="drawer-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></span>
+      <span class="drawer-text"><strong>Ayarlar</strong><small>Sağlayıcı, model, sözlük ve log</small></span>
+    </button></li>
+    <li><button class="drawer-link" type="button" data-goto="legal" data-page="legal">
+      <span class="drawer-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M5 7h14M7 7l-3 6a3 3 0 0 0 6 0L7 7zM17 7l-3 6a3 3 0 0 0 6 0l-3-6z"/></svg></span>
+      <span class="drawer-text"><strong>Kullanım Koşulları</strong><small>Yasal uyarı ve sorumluluk reddi</small></span>
+    </button></li>
+  </ul>
+  <div class="drawer-foot">
+    <span class="drawer-foot-label">Görünüm</span>
+    <div class="seg full" role="radiogroup" aria-label="Görünüm">
+      <button type="button" class="seg-btn" role="radio" aria-checked="false" data-theme-choice="system">Sistem</button>
+      <button type="button" class="seg-btn" role="radio" aria-checked="false" data-theme-choice="light">Açık</button>
+      <button type="button" class="seg-btn" role="radio" aria-checked="false" data-theme-choice="dark">Koyu</button>
+    </div>
+    <p class="drawer-foot-links">AI Dil Ekleme · <a href="https://github.com/revan44555/Ai-dil-Ekleme" target="_blank" rel="noopener">GitHub deposu</a></p>
+  </div>
+</aside>
 
 <div id="legal-popup" class="legal-popup hidden" role="dialog" aria-label="Yasal uyarı">
   <p><strong>Uyarı:</strong> Bu aracı yalnızca kendi oyunlarınızda veya yazılı izin aldığınız oyunlarda kullanın. Sorumluluk kullanıcıya aittir.</p>
@@ -206,6 +255,21 @@
   </header>
 
   <div class="card">
+    <div class="card-head"><div><h2>Görünüm</h2><p class="muted">Sistem seçiliyse cihazınızın açık/koyu ayarını izler.</p></div></div>
+    <div class="appearance">
+      <div class="appearance-text">
+        <h3>Tema</h3>
+        <p>Koyu modda gerçek siyah zemin kullanılır.</p>
+      </div>
+      <div class="seg" role="radiogroup" aria-label="Tema seçimi">
+        <button type="button" class="seg-btn" role="radio" aria-checked="false" data-theme-choice="system">Sistem</button>
+        <button type="button" class="seg-btn" role="radio" aria-checked="false" data-theme-choice="light">Açık</button>
+        <button type="button" class="seg-btn" role="radio" aria-checked="false" data-theme-choice="dark">Koyu</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
     <div class="card-head"><div><h2>Çeviri ayarları</h2></div></div>
 
     <div class="settings-group">
@@ -370,5 +434,98 @@
 <script src="js/translate.js?v=22"></script>
 <script src="js/session.js?v=22"></script>
 <script src="js/app.js?v=22"></script>
+<script>
+(function () {
+  var root = document.documentElement;
+  var drawer = document.getElementById("drawer");
+  var overlay = document.getElementById("drawer-overlay");
+  var menuBtn = document.getElementById("btn-menu");
+  var closeBtn = document.getElementById("drawer-close");
+  var settingsBtn = document.getElementById("btn-settings");
+  var main = document.getElementById("main");
+  var header = document.querySelector(".site-header");
+  var footer = document.querySelector(".site-footer");
+
+  /* ---------- Menü ---------- */
+  function setInert(on) {
+    [main, header, footer].forEach(function (el) { if (el) { if (on) el.setAttribute("inert", ""); else el.removeAttribute("inert"); } });
+  }
+  function markCurrent() {
+    var active = document.querySelector(".tab-panel.active");
+    var name = active ? active.id.replace("tab-", "") : "";
+    document.querySelectorAll(".drawer-link").forEach(function (b) {
+      if (b.dataset.page === name) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
+    });
+    if (settingsBtn) {
+      if (name === "settings") settingsBtn.setAttribute("aria-current", "page"); else settingsBtn.removeAttribute("aria-current");
+    }
+  }
+  function openMenu() {
+    markCurrent();
+    drawer.classList.add("open"); overlay.classList.add("open");
+    drawer.setAttribute("aria-hidden", "false"); overlay.setAttribute("aria-hidden", "false");
+    menuBtn.setAttribute("aria-expanded", "true"); menuBtn.setAttribute("aria-label", "Menüyü kapat");
+    root.classList.add("menu-open"); setInert(true);
+    var first = drawer.querySelector(".drawer-link[aria-current='page']") || drawer.querySelector(".drawer-link");
+    setTimeout(function () { if (first) first.focus(); }, 60);
+  }
+  function closeMenu(returnFocus) {
+    if (!drawer.classList.contains("open")) return;
+    drawer.classList.remove("open"); overlay.classList.remove("open");
+    drawer.setAttribute("aria-hidden", "true"); overlay.setAttribute("aria-hidden", "true");
+    menuBtn.setAttribute("aria-expanded", "false"); menuBtn.setAttribute("aria-label", "Menüyü aç");
+    root.classList.remove("menu-open"); setInert(false);
+    if (returnFocus !== false) menuBtn.focus();
+  }
+  menuBtn.addEventListener("click", function () {
+    drawer.classList.contains("open") ? closeMenu() : openMenu();
+  });
+  closeBtn.addEventListener("click", function () { closeMenu(); });
+  overlay.addEventListener("click", function () { closeMenu(); });
+  document.addEventListener("keydown", function (e) {
+    if (!drawer.classList.contains("open")) return;
+    if (e.key === "Escape") { closeMenu(); return; }
+    if (e.key === "Tab") { // odak menü dışına kaçmasın
+      var items = Array.prototype.slice.call(drawer.querySelectorAll("button, a[href]"));
+      if (!items.length) return;
+      var first = items[0], last = items[items.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    }
+  });
+  // Menüden bir sayfa seçilince menü kapansın (sayfa geçişi app.js'te yapılır)
+  drawer.querySelectorAll("[data-goto]").forEach(function (el) {
+    el.addEventListener("click", function () { closeMenu(false); markCurrent(); });
+  });
+  // Sayfa adı dışından yapılan geçişlerde (ayarlar düğmesi, ana sayfa linkleri) vurgu güncellensin
+  var obs = new MutationObserver(markCurrent);
+  document.querySelectorAll(".tab-panel").forEach(function (p) { obs.observe(p, { attributes: true, attributeFilter: ["class"] }); });
+  markCurrent();
+
+  /* Ayarlar düğmesi bir menü açıkken de çalışsın: önce menüyü kapat */
+  settingsBtn.addEventListener("click", function () { closeMenu(false); });
+  document.querySelectorAll(".brand, .legal-popup [data-goto], .site-footer [data-goto], main [data-goto]").forEach(function (el) {
+    el.addEventListener("click", function () { closeMenu(false); });
+  });
+
+  /* ---------- Tema ---------- */
+  function applyTheme(choice) {
+    if (choice === "light" || choice === "dark") root.setAttribute("data-theme", choice);
+    else { root.removeAttribute("data-theme"); choice = "system"; }
+    try { if (choice === "system") localStorage.removeItem("aide-theme"); else localStorage.setItem("aide-theme", choice); } catch (e) { /* özel mod */ }
+    document.querySelectorAll("[data-theme-choice]").forEach(function (b) {
+      b.setAttribute("aria-checked", b.dataset.themeChoice === choice ? "true" : "false");
+    });
+  }
+  document.querySelectorAll("[data-theme-choice]").forEach(function (b) {
+    b.addEventListener("click", function () { applyTheme(b.dataset.themeChoice); });
+  });
+  var saved = null;
+  try { saved = localStorage.getItem("aide-theme"); } catch (e) { /* yok say */ }
+  applyTheme(saved === "light" || saved === "dark" ? saved : "system");
+
+  /* Esc, menü kapalıyken de tema/ayar için bir şey yapmaz; yalnızca menüyü kapatır */
+})();
+</script>
 </body>
 </html>
