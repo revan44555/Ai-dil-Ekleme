@@ -356,6 +356,57 @@
     });
   }
 
+  /* ---------- NVIDIA Actions robotu akışı ---------- */
+  const ROBOT_REPO = "revan44555/Ai-dil-Ekleme";
+  const ROBOT_BRANCH = "deneme-surumu";
+  let robotTimer = null;
+
+  function robotStatus(text) {
+    const el = $("#robot-status");
+    if (el) el.textContent = text;
+  }
+
+  $("#btn-robot").addEventListener("click", () => {
+    if (!state.filename) { alert("Önce CSV dosyanızı yükleyin."); return; }
+    if (!/\.csv$/i.test(state.filename)) { alert("Robot şu an yalnızca CSV dosyalarını çevirir."); return; }
+    const name = state.filename.replace(/^.*[\\/]/, "");
+    const since = new Date(Date.now() - 120000).toISOString();
+    window.open(Utils.robotUploadUrl(ROBOT_REPO, ROBOT_BRANCH, "ceviri/girdi", name), "_blank", "noopener");
+    robotStatus("1) Açılan GitHub sayfasına bu dosyayı sürükleyin, 'Commit changes' düğmesine basın. 2) Bu sekmeyi açık tutun — robotu buradan izliyorum...");
+    if (robotTimer) clearInterval(robotTimer);
+    let polls = 0;
+    async function robotCheck() {
+      polls++;
+      if (polls > 30) {
+        clearInterval(robotTimer); robotTimer = null;
+        robotStatus("Robot 15 dakikadır bitmedi — GitHub'daki Actions sekmesinden kontrol edin.");
+        return;
+      }
+      try {
+        const res = await fetch(Utils.robotCommitsUrl(ROBOT_REPO, ROBOT_BRANCH, "ceviri/cikti", since));
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const commits = await res.json();
+        if (Array.isArray(commits) && commits.length) {
+          clearInterval(robotTimer); robotTimer = null;
+          robotStatus("Robot çeviriyi bitirdi — dosyanız indiriliyor...");
+          const fres = await fetch(Utils.robotRawUrl(ROBOT_REPO, ROBOT_BRANCH, "ceviri/cikti", name));
+          if (!fres.ok) throw new Error("HTTP " + fres.status);
+          const text = await fres.text();
+          if (!text.trim()) throw new Error("çıktı dosyası boş");
+          Utils.download(name, text, "text/csv");
+          robotStatus("✅ Çevirin hazır — " + name + " indirildi (repo kopyası: ceviri/cikti/" + name + ").");
+        } else {
+          const dk = Math.floor((polls - 1) / 2);
+          robotStatus("Robot çalışıyor... (" + dk + " dk) — dosyayı GitHub'a bırakıp Commit'e bastıysanız beklemeye devam edin.");
+        }
+      } catch (err) {
+        robotStatus("Durum kontrolü başarısız (" + err.message + ") — tekrar denenecek.");
+      }
+    }
+    robotCheck();
+    robotTimer = setInterval(robotCheck, 30000);
+  });
+
   /* ---------- Dışa aktarma ---------- */
   $("#btn-export").addEventListener("click", () => {
     const doc = state.doc;

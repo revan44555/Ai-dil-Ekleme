@@ -22,3 +22,25 @@ test("findBrokenLocks eksik ve artık token'ı bulur", () => {
   assert.deepEqual(missing, ["{y}"]);
   assert.deepEqual(leftover, ["@@L9@@"]);
 });
+
+test("robotUploadUrl derin link ve dosya adı öndoldurma üretir", () => {
+  const url = U.robotUploadUrl("o/r", "dal", "/ceviri/girdi/", "language.csv");
+  assert.equal(url, "https://github.com/o/r/upload/dal/ceviri/girdi?filename=language.csv");
+  assert.ok(url.includes("filename=language.csv"));
+  assert.ok(U.robotUploadUrl("o/r", "dal", "ceviri/girdi", "a b.csv").includes("a%20b.csv"));
+});
+
+test("robotCommitsUrl sha/path/since parametrelerini kodlar", () => {
+  const url = U.robotCommitsUrl("o/r", "dal", "ceviri/cikti", "2026-01-01T00:00:00Z");
+  assert.ok(url.startsWith("https://api.github.com/repos/o/r/commits?"));
+  assert.ok(url.includes("sha=dal"));
+  assert.ok(url.includes("path=ceviri%2Fcikti"));
+  assert.ok(url.includes("since=2026-01-01T00%3A00%3A00Z"));
+  assert.ok(url.includes("per_page=1"));
+});
+
+test("robotRawUrl ham dosya adresi üretir", () => {
+  const url = U.robotRawUrl("o/r", "dal", "ceviri/cikti", "language.csv");
+  assert.equal(url, "https://raw.githubusercontent.com/o/r/dal/ceviri/cikti/language.csv");
+  assert.ok(U.robotRawUrl("o/r", "dal", "/ceviri/cikti/", "a b.csv").includes("a%20b.csv"));
+});

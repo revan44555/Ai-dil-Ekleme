@@ -92,6 +92,23 @@
     return new Promise((r) => setTimeout(r, ms));
   }
 
+  function robotUploadUrl(repo, branch, path, filename) {
+    const dir = String(path).replace(/^\/+|\/+$/g, "");
+    return "https://github.com/" + repo + "/upload/" + branch + "/" + dir + "?filename=" + encodeURIComponent(filename);
+  }
+
+  function robotCommitsUrl(repo, branch, path, sinceIso) {
+    const dir = String(path).replace(/^\/+|\/+$/g, "");
+    return "https://api.github.com/repos/" + repo + "/commits?sha=" + encodeURIComponent(branch) +
+      "&path=" + encodeURIComponent(dir) + "&since=" + encodeURIComponent(sinceIso) + "&per_page=1";
+  }
+
+  function robotRawUrl(repo, branch, path, filename) {
+    const dir = String(path).replace(/^\/+|\/+$/g, "");
+    return "https://raw.githubusercontent.com/" + repo + "/" + branch + "/" + dir + "/" +
+      String(filename).split("/").map(encodeURIComponent).join("/");
+  }
+
   const Utils = {
     lockPlaceholders,
     unlockPlaceholders,
@@ -100,7 +117,10 @@
     escapeHtml,
     download,
     baseName,
-    sleep
+    sleep,
+    robotUploadUrl,
+    robotCommitsUrl,
+    robotRawUrl
   };
 
   if (typeof window !== "undefined") window.Utils = Utils;
