@@ -3,6 +3,12 @@
 Site ve Actions robotu **OpenAI-uyumlu** her sağlayıcıyla çalışır. Bu rehber, Türkçe oyun
 çevirisi için doğru modeli seçmenin derin detaylarını açıklar.
 
+> ⚠️ **Önemli — NVIDIA ve tarayıcı (CORS):** `integrate.api.nvidia.com` tarayıcıdan
+> doğrudan çağrıya izin vermez (`Access-Control-Allow-Origin` başlığı yok). Bu yüzden
+> sitede NVIDIA seçilirse tarayıcı içi çeviri çalışmaz; NVIDIA anahtarınızı
+> **GitHub Actions robotu**yla veya Python aracıyla (`tools/actions_translate.py`)
+> kullanın. Tarayıcı içi çeviri için **Mistral** veya **OpenAI** anahtarı sorunsuz çalışır.
+
 ---
 
 ## 1. En kritik kural: Model kimlikleri değişkendir

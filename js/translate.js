@@ -60,6 +60,13 @@
     return JSON.parse(t.slice(start, end + 1));
   }
 
+  // Ağ hatası = genelde CORS engeli (NVIDIA tarayıcıdan çağrıya izin vermez) veya çevrimdışı
+  function networkErrorMessage(url) {
+    const host = (url || "").replace(/^https?:\/\//, "").split("/")[0];
+    return "API'ye erişilemedi (ağ/CORS engeli): " + host + " tarayıcıdan çağrıya izin vermiyor olabilir." +
+      " Çözüm: GitHub Actions çeviri robotunu kullanın veya tarayıcıdan çalışan bir sağlayıcı seçin (Mistral/OpenAI). İnternet bağlantınızı da kontrol edin.";
+  }
+
   async function callLLM({ provider, baseUrl, model, apiKey, system, userPayload, signal }) {
     let url, headers;
     if (provider === "custom") {
@@ -83,12 +90,18 @@
       ]
     };
 
-    const res = await fetch(url, {
-      method: "POST",
-      headers,
-      body: JSON.stringify(body),
-      signal
-    });
+    let res;
+    try {
+      res = await fetch(url, {
+        method: "POST",
+        headers,
+        body: JSON.stringify(body),
+        signal
+      });
+    } catch (err) {
+      if (err && err.name === "AbortError") throw err;
+      throw new Error(networkErrorMessage(url));
+    }
     if (!res.ok) {
       let detail = "";
       try { detail = (await res.text()).slice(0, 300); } catch (e) { void e; }
@@ -116,7 +129,13 @@
       url = p.modelsUrl;
       headers = p.buildHeaders(apiKey);
     }
-    const res = await fetch(url, { headers: Object.assign({ "Accept": "application/json" }, headers), signal });
+    let res;
+    try {
+      res = await fetch(url, { headers: Object.assign({ "Accept": "application/json" }, headers), signal });
+    } catch (err) {
+      if (err && err.name === "AbortError") throw err;
+      throw new Error(networkErrorMessage(url));
+    }
     if (!res.ok) {
       if (res.status === 401 || res.status === 403) throw new Error("API anahtarı reddedildi (" + res.status + ") — anahtarı kontrol edin.");
       throw new Error("Model listesi alınamadı (" + res.status + ").");
