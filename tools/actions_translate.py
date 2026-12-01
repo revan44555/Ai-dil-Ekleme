@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """GitHub Actions içinde çalışmak üzere AI Türkçe çeviri betiği.
 
-Akış: ceviri/girdi/*.csv → (kilit + LLM + QA) → ceviki/cikti/<aynı-ad>.csv
+Akış: ceviri/girdi/*.csv → (kilit + LLM + QA) → ceviri/cikti/<aynı-ad>.csv
 
 CSV biçimi: key,source[,tr] — 'tr' sütunu doluysa o satır atlanır (çeviri belleği etkisi).
 API anahtarı MISTRAL_API_KEY (veya OPENAI_API_KEY + --provider openai) ortam değişkeninden okunur.
 
 Örnek:
   MISTRAL_API_KEY=... python3 tools/actions_translate.py \
-    --girdi "ceviri/girdi/*.csv" --cikti "ceviki/cikti" \
+    --girdi "ceviri/girdi/*.csv" --cikti "ceviri/cikti" \
     --sozluk ceviri/sozluk.txt --ton "Oyuncuya 'sen' diliyle samimi bir mobil oyun"
 """
 from __future__ import annotations
@@ -308,12 +308,20 @@ def process_file(
         fieldnames.append(tr_col)
 
     already = sum(1 for r in rows if (r.get(tr_col) or "").strip())
+    pending_keys = [id(r) for r in rows if not (r.get(tr_col) or "").strip()]
     rows = translate_rows(
         rows, source_col, tr_col, provider=provider, model=model, glossary=glossary,
         tone=tone, max_len=max_len, batch_size=batch_size,
     )
     if "uyari" not in fieldnames:
         fieldnames.append("uyari")
+
+    # Dürüst sayaç: yalnızca bu koşuda gerçekten dolan satırlar "çevrildi" sayılır
+    translated_now = sum(
+        1 for r in rows
+        if id(r) in pending_keys and (r.get(tr_col) or "").strip()
+    )
+    failed = len(pending_keys) - translated_now
 
     out_dir.mkdir(parents=True, exist_ok=True)
     out_path = out_dir / in_path.name
@@ -322,14 +330,29 @@ def process_file(
         writer.writeheader()
         writer.writerows(rows)
     warned = sum(1 for r in rows if r.get("uyari"))
-    print(f"{in_path.name}: {len(rows)} satır ({already} dolu atlandı, {len(rows) - already} çevrildi, {warned} uyarı) → {out_path}")
-    return len(rows) - already, warned
+    durum = f"{translated_now} çevrildi"
+    if failed:
+        durum += f", {failed} ÇEVRİLEMEDİ"
+    print(f"{in_path.name}: {len(rows)} satır ({already} dolu atlandı, {durum}, {warned} uyarı) → {out_path}")
+    return translated_now, warned, failed
+
+
+def check_key(provider: str) -> None:
+    """Anahtar yoksa net mesajla öl (exit 1) — Actions'ta koşu KIRMIZI görünsün."""
+    key_env = PROVIDERS[provider][2]
+    if not os.environ.get(key_env):
+        print(
+            f"hata: {key_env} ortam değişkeni ayarlanmamış — çeviri yapılamaz. "
+            f"GitHub'da Settings → Secrets and variables → Actions'a '{key_env}' ekleyin.",
+            file=sys.stderr,
+        )
+        raise SystemExit(1)
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--girdi", default="", help="girdi CSV kalıbı, ör: ceviri/girdi/*.csv (--list-models ile kullanılmıyorsa zorunlu)")
-    parser.add_argument("--cikti", default="ceviki/cikti", help="çıktı klasörü (varsayılan: ceviki/cikti)")
+    parser.add_argument("--cikti", default="ceviri/cikti", help="çıktı klasörü (varsayılan: ceviri/cikti)")
     parser.add_argument("--provider", choices=["nvidia", "mistral", "openai"], default="nvidia")
     parser.add_argument("--model", default="")
     parser.add_argument("--list-models", action="store_true",
@@ -348,6 +371,8 @@ def main() -> None:
     if not args.girdi:
         parser.error("--girdi gerekli (ya da --list-models kullanın)")
 
+    check_key(args.provider)
+
     glossary = ""
     if args.sozluk and Path(args.sozluk).exists():
         glossary = Path(args.sozluk).read_text(encoding="utf-8")
@@ -357,16 +382,22 @@ def main() -> None:
         print(f"Girdi bulunamadı: {args.girdi}")
         return
 
-    total = warned_total = 0
+    total = warned_total = failed_total = 0
     out_dir = Path(args.cikti)
     for path in files:
-        done, warned = process_file(
+        done, warned, failed = process_file(
             Path(path), out_dir, provider=args.provider, model=args.model,
             glossary=glossary, tone=args.ton, max_len=args.max_len, batch_size=args.batch,
         )
         total += done
         warned_total += warned
-    print(f"\nToplam: {total} satır çevrildi, {warned_total} uyarı. Çıktılar: {out_dir}")
+        failed_total += failed
+    ozet = f"Toplam: {total} satır çevrildi, {warned_total} uyarı"
+    if failed_total:
+        ozet += f", {failed_total} satır ÇEVRİLEMEDİ — dosyayı daha sonra yeniden çalıştırın"
+    print(f"\n{ozet}. Çıktılar: {out_dir}")
+    if failed_total:
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

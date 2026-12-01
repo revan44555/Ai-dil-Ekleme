@@ -185,15 +185,67 @@ def test_process_file():
         original = T.call_api
         T.call_api = fake_api
         try:
-            done, warned = T.process_file(csv_path, Path(tmp) / "cikti", provider="mistral",
-                                          model="", glossary="", tone="", max_len=0, batch_size=8)
+            done, warned, failed = T.process_file(csv_path, Path(tmp) / "cikti", provider="mistral",
+                                                  model="", glossary="", tone="", max_len=0, batch_size=8)
         finally:
             T.call_api = original
-        assert done == 1 and warned == 0
+        assert done == 1 and warned == 0 and failed == 0
         with (Path(tmp) / "cikti" / "ornek.csv").open(newline="", encoding="utf-8") as fh:
             rows = list(csv.DictReader(fh))
         assert rows[0]["tr"] == "Başlat"
         assert rows[0]["uyari"] == ""
+
+
+def test_check_key_anahtarsiz_exit1():
+    """Anahtar yoksa SystemExit(1) — Actions'ta koşu kırmızı bitmeli (sessiz başarı tuzağı)."""
+    original = os.environ.get("NVIDIA_API_KEY")
+    os.environ.pop("NVIDIA_API_KEY", None)
+    try:
+        T.check_key("nvidia")
+        raise AssertionError("check_key anahtarsız SystemExit fırlatmadı")
+    except SystemExit as err:
+        assert err.code == 1
+    finally:
+        if original is not None:
+            os.environ["NVIDIA_API_KEY"] = original
+
+
+def test_check_key_anahtarli_gecer():
+    original = os.environ.get("NVIDIA_API_KEY")
+    os.environ["NVIDIA_API_KEY"] = "test-key"
+    try:
+        T.check_key("nvidia")  # istisna fırlatmamalı
+    finally:
+        if original is not None:
+            os.environ["NVIDIA_API_KEY"] = original
+        else:
+            os.environ.pop("NVIDIA_API_KEY", None)
+
+
+def test_process_file_cevrilemeyen_sayar():
+    """API tamamen başarısızsa: failed > 0 — 'çevrildi' sayacı dürüst kalmalı."""
+    with tempfile.TemporaryDirectory() as tmp:
+        csv_path = Path(tmp) / "t.csv"
+        with csv_path.open("w", newline="", encoding="utf-8") as fh:
+            w = csv.writer(fh)
+            w.writerow(["key", "source"])
+            w.writerow(["btn_x", "Start"])
+
+        def failing_api(provider, model, system, payload):  # noqa: ANN001
+            raise RuntimeError("baglanti yok")
+
+        original = T.call_api
+        T.call_api = failing_api
+        try:
+            done, warned, failed = T.process_file(csv_path, Path(tmp) / "cikti", provider="mistral",
+                                                  model="", glossary="", tone="", max_len=0, batch_size=8)
+        finally:
+            T.call_api = original
+        assert done == 0            # hiçbir satır gerçekten çevrilmedi
+        assert failed == 1          # 1 satır ÇEVRİLEMEDİ
+
+
+import os  # noqa: E402  (yukarıdaki testler için)
 
 
 ok("kilit/çözme", test_lock_unlock)
@@ -207,5 +259,8 @@ ok("çeviri döngüsü (sahte API)", test_translate_rows_uctan_uca)
 ok("geçici sunucu hatası (529) kurtarma", test_translate_rows_gecici_sunucu_hatasi)
 ok("sunucu devamlı dolu uyarısı", test_translate_rows_sunucu_devamli_dolu)
 ok("dosya işleme (sahte API)", test_process_file)
+ok("anahtarsız exit 1 (sessiz başarı tuzağı)", test_check_key_anahtarsiz_exit1)
+ok("anahtarlı check_key geçer", test_check_key_anahtarli_gecer)
+ok("çevrilemeyen satır sayacı", test_process_file_cevrilemeyen_sayar)
 
 print(f"\n{passed} test geçti.")
