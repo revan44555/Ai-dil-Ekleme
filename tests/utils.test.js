@@ -23,6 +23,13 @@ test("findBrokenLocks eksik ve artık token'ı bulur", () => {
   assert.deepEqual(leftover, ["@@L9@@"]);
 });
 
+test("tekrarlanan placeholder adetleri doğrulanır", () => {
+  const locks = ["{player}", "{player}", "%s"];
+  assert.deepEqual(U.findBrokenLocks("Selam {player} %s", locks).missing, ["{player}"]);
+  assert.deepEqual(U.findBrokenLocks("{player} {player} %s", locks).missing, []);
+  assert.deepEqual(U.findBrokenLocks("{player} {player} %s %s", locks).missing, []);
+});
+
 test("esnek kilit çözme, çevirideki sıradan l0 dizisini bozmaz", () => {
   const src = "The level {0} boss";
   const { locks } = U.lockPlaceholders(src);
