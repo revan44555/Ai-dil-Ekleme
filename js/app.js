@@ -287,6 +287,37 @@
     $("#btn-export-report").disabled = false;
   }
 
+  /* ---------- Ek Uyumu ---------- */
+  const suffixWord = $("#suffix-word");
+  suffixWord.addEventListener("input", renderSuffix);
+  $("#suffix-proper").addEventListener("change", renderSuffix);
+
+  function renderSuffix() {
+    const word = suffixWord.value.trim();
+    const box = $("#suffix-results");
+    if (!word) { box.classList.add("hidden"); return; }
+    box.classList.remove("hidden");
+    const proper = $("#suffix-proper").checked;
+    const rows = TurkishSuffix.allCases(word, { proper });
+    const tbody = $("#suffix-body");
+    tbody.innerHTML = "";
+    rows.forEach((r) => {
+      const tr = document.createElement("tr");
+      tr.innerHTML =
+        '<td>' + Utils.escapeHtml(r.label) + '</td>' +
+        '<td><strong>' + Utils.escapeHtml(r.result) + '</strong></td>' +
+        '<td><button data-copy="' + Utils.escapeHtml(r.result) + '">kopyala</button></td>';
+      tbody.appendChild(tr);
+    });
+    tbody.querySelectorAll("button[data-copy]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        navigator.clipboard.writeText(btn.dataset.copy).catch(() => {});
+        btn.textContent = "✓";
+        setTimeout(() => { btn.textContent = "kopyala"; }, 900);
+      });
+    });
+  }
+
   /* ---------- Dışa aktarma ---------- */
   $("#btn-export").addEventListener("click", () => {
     const doc = state.doc;

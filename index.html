@@ -15,6 +15,7 @@
     <nav>
       <button class="tab-btn active" data-tab="guide">📖 Rehber</button>
       <button class="tab-btn" data-tab="tool">🔧 Çeviri Aracı</button>
+      <button class="tab-btn" data-tab="suffix">🧩 Ek Uyumu</button>
       <button class="tab-btn" data-tab="legal">⚖️ Kullanım Koşulları</button>
     </nav>
   </div>
@@ -190,6 +191,29 @@
   </div>
 </section>
 
+<!-- ==================== EK UYUMU ==================== -->
+<section id="tab-suffix" class="tab-panel">
+  <h1>🧩 Türkçe Ek Uyumu Yardımcısı</h1>
+  <div class="card">
+    <p class="muted">Yer tutucu içeren cümleler Türkçeye çevrilirken en büyük sorun ekdir:
+    <code>"Attack {player}!"</code> cümlesinde <code>{player}</code>'a ek gelecekse ek, ismin son harfine göre değişir.
+    Bu araç doğru çekimi üretir; sonuçları kopyalayıp çeviri tablosunda kullanabilirsiniz.</p>
+    <div class="row">
+      <label>Kelime:
+        <input type="text" id="suffix-word" placeholder="Örn: oyuncu, kitap, İstanbul">
+      </label>
+      <label class="inline" style="margin-bottom:8px"><input type="checkbox" id="suffix-proper"> Özel isim (kesme işareti: İstanbul'a)</label>
+    </div>
+    <div id="suffix-results" class="hidden">
+      <table id="suffix-table">
+        <thead><tr><th>Ek</th><th>Sonuç</th><th></th></tr></thead>
+        <tbody id="suffix-body"></tbody>
+      </table>
+    </div>
+    <p class="muted" id="suffix-note" style="margin-top:10px">Sınır: <code>gök → göğü</code> gibi k→ğ dönüşümleri ve bazı düzensiz alıntılar kapsam dışıdır; önerileri oyun metninizde kontrol edin.</p>
+  </div>
+</section>
+
 <!-- ==================== YASAL ==================== -->
 <section id="tab-legal" class="tab-panel">
   <article class="doc">
@@ -228,6 +252,7 @@
 
 <script src="js/utils.js"></script>
 <script src="js/parsers.js"></script>
+<script src="js/suffix.js"></script>
 <script src="js/translate.js"></script>
 <script src="js/app.js"></script>
 </body>

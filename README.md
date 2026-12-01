@@ -15,7 +15,27 @@ teknik rehber. Kendi oyunlarınızda veya geliştiriciden izin aldığınız iç
   - Sözlük (çevrilmeyecek terimler) ve ton ayarı.
   - Manuel mod: AI'sız elle doldurup QA çalıştırma.
   - API anahtarı yalnızca tarayıcınızda saklanır; hiçbir veri sunucuya gönderilmez.
+- **🧩 Ek Uyumu:** Türkçe durum eklerini (yönelme, bulunma, ayrılma, genitif, belirtme, sahiplik, çoğul)
+  ünlü uyumu + yumuşama/sertleşme kurallarıyla üretir; `{player}` gibi yer tutucuların çevirisinde kullanılır.
 - **⚖️ Kullanım Koşulları:** klasik sorumluluk reddi ve yasal uyarılar.
+
+## Komut satırı araçları (v2 + v3)
+
+Web aracının yanında iki Python CLI vardır (`tools/`), apktool gerektiren adımlar için:
+
+```bash
+# v2: APK'dan Android kaynak metinlerini çıkar → web aracında çevir → values-tr üret ve paketle
+python3 tools/apk_strings.py extract oyun.apk -o metinler.csv
+python3 tools/apk_strings.py inject oyun-apk/ -i metinler-tr.csv --build oyun-tr.apk
+
+# v3: Unity veri katmanından metin adayları çıkar (IL2CPP metadata / Mono DLL / herhangi dosya)
+python3 tools/unity_strings.py extract oyun.apk -o adaylar.csv
+python3 tools/unity_strings.py extract Assembly-CSharp.dll -m mono -o adaylar.csv
+```
+
+Not: `extract`/`--build` için [apktool](https://apktool.org) ve Java gerekir; imzalama
+`zipalign` + `apksigner` ile elle yapılır. `unity_strings.py` sezgiseldir; aday listesi
+gürültü içerir, web aracında tablodan ayıklayın.
 
 ## Kullanım
 
@@ -47,7 +67,9 @@ python3 -m http.server 8080
 Ayrıştırıcı ve QA mantığı Node ile test edilir:
 
 ```bash
-node tests/parsers.test.js
+node tests/parsers.test.js   # CSV/XLIFF/PO ayrıştırıcılar + QA (10 test)
+node tests/suffix.test.js    # ek uyumu motoru (31 test)
+python3 tests/tools_test.py  # APK/Unity CLI araçları (6 test)
 ```
 
 ## Sorumluluk reddi
@@ -59,7 +81,9 @@ sitedeki Kullanım Koşulları sekmesi ve [docs/unity-analiz.md](docs/unity-anal
 
 ## Yol haritası
 
-- [x] v1: Unity odaklı rehber + CSV/XLIFF/PO çeviri aracı (bu sürüm)
-- [ ] v2: Android APK sökme/paketleme otomasyonu (`values-tr/strings.xml` üretimi)
-- [ ] v3: Unity asset katmanı (ScriptableObject/StreamingAssets) metin çıkarma
-- [ ] v4: Ek uyumu (agglutinasyon) yardımcısı ve çeviri belleği
+- [x] v1: Unity odaklı rehber + CSV/XLIFF/PO çeviri aracı
+- [x] v2: APK `values-tr/strings.xml` otomasyonu (`tools/apk_strings.py`)
+- [x] v3: Unity asset/metadata metin çıkarma, sezgisel tarama (`tools/unity_strings.py`)
+- [x] v4: Ek uyumu (agglutinasyon) yardımcısı (site + `js/suffix.js`)
+- [ ] v5: Çeviri belleği (tekrar eden cümleleri otomatik doldurma) ve Unity paket içi
+  String Table doğrudan düzenleme (AssetRipper/UABEA entegrasyonu)

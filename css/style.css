@@ -113,6 +113,12 @@ input[type="text"], input[type="password"], input[type="number"], select, textar
 textarea { resize: vertical; font-family: Consolas, Monaco, monospace; font-size: 0.85rem; }
 input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent-2); }
 
+/* Ek uyumu tablosu */
+#suffix-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+#suffix-table th, #suffix-table td { border-bottom: 1px solid var(--border); padding: 7px 10px; text-align: left; }
+#suffix-table th { background: var(--panel-2); }
+#suffix-table td:last-child { width: 90px; text-align: right; }
+
 /* Dropzone */
 .dropzone {
   border: 2px dashed var(--border); border-radius: var(--radius);
