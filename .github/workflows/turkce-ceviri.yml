@@ -39,6 +39,23 @@ jobs:
     steps:
       - name: Depoyu al
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Yalnizca silme push'unda calismayi engelle
+        id: guard
+        run: |
+          if [ -z "$(git rev-parse --verify --quiet HEAD~1)" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          degisen=$(git diff --name-only --diff-filter=AMR HEAD~1 HEAD -- "ceviri/girdi/*.csv" | wc -l)
+          silinen=$(git diff --name-only --diff-filter=D HEAD~1 HEAD -- "ceviri/girdi/*.csv" | wc -l)
+          if [ "$degisen" -eq 0 ] && [ "$silinen" -gt 0 ]; then
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "Bu push yalnizca girdi dosyasi siliyor - ceviri atlandi."
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Python kur
         uses: actions/setup-python@v5
@@ -46,6 +63,7 @@ jobs:
           python-version: "3.12"
 
       - name: AI ile çevir
+        if: steps.guard.outputs.run != 'false'
         env:
           NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
           MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
@@ -60,6 +78,7 @@ jobs:
             --sozluk "ceviri/sozluk.txt"
 
       - name: Sonuçları commit'le
+        if: steps.guard.outputs.run != 'false'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
