@@ -83,6 +83,45 @@ test("listModels anahtar hatasında Türkçe uyarı verir", async () => {
   }
 });
 
+test("listModels Google'a x-goog-api-key başlığıyla gider", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url, opts) => {
+    assert.equal(url, "https://generativelanguage.googleapis.com/v1beta/models");
+    assert.equal(opts.headers["x-goog-api-key"], "AIza-test");
+    assert.equal(opts.headers.Authorization, undefined);
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({ models: [{ name: "models/gemma-4-31b-it", supportedGenerationMethods: ["generateContent"] }] })
+    };
+  };
+  try {
+    const ids = await T.listModels({ provider: "google", apiKey: "AIza-test" });
+    assert.deepEqual(ids, ["gemma-4-31b-it"]);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("listModels Google sohbet başlıkları Bearer kalır", () => {
+  const p = T.PROVIDERS.google;
+  assert.equal(p.buildHeaders("AIza-test").Authorization, "Bearer AIza-test");
+  assert.equal(p.buildModelsHeaders("AIza-test")["x-goog-api-key"], "AIza-test");
+});
+
+test("listModels Google 400 API_KEY_INVALID'de Türkçe uyarı verir", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => ({ ok: false, status: 400, json: async () => ({ error: { code: 400, message: "API key not valid. Please pass a valid API key.", status: "API_KEY_INVALID" } }) });
+  try {
+    await assert.rejects(
+      () => T.listModels({ provider: "google", apiKey: "bozuk" }),
+      /anahtar/i
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test("system prompt sözlük ve uzunluk kuralını taşır", () => {
   const p = T.buildSystemPrompt("Mana = Mana", "epik fantazi", 40);
   assert.ok(p.includes("Mana = Mana"));

@@ -57,7 +57,8 @@
         "gemini-3.6-flash",
         "gemini-3.5-flash-lite"
       ],
-      buildHeaders: (key) => ({ "Authorization": "Bearer " + key })
+      buildHeaders: (key) => ({ "Authorization": "Bearer " + key }),
+      buildModelsHeaders: (key) => ({ "x-goog-api-key": key })
     }
   };
 
@@ -156,7 +157,7 @@
       const p = PROVIDERS[provider];
       if (!p || !p.modelsUrl) throw new Error("Bu sağlayıcıda model listesi alınamaz.");
       url = p.modelsUrl;
-      headers = p.buildHeaders(apiKey);
+      headers = p.buildModelsHeaders ? p.buildModelsHeaders(apiKey) : p.buildHeaders(apiKey);
     }
     let res;
     try {
@@ -166,7 +167,7 @@
       throw new Error(networkErrorMessage(url));
     }
     if (!res.ok) {
-      if (res.status === 401 || res.status === 403) throw new Error("API anahtarı reddedildi (" + res.status + ") — anahtarı kontrol edin.");
+      if (res.status === 400 || res.status === 401 || res.status === 403) throw new Error("API anahtarı reddedildi (" + res.status + ") — anahtarı kontrol edin.");
       throw new Error("Model listesi alınamadı (" + res.status + ").");
     }
     const data = await res.json();
