@@ -1,0 +1,726 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Nexus Localize</title>
+  <style>
+    :root {
+      --bg: #09090b;
+      --panel: rgba(255, 255, 255, 0.045);
+      --panel-strong: rgba(255, 255, 255, 0.07);
+      --line: rgba(255, 255, 255, 0.08);
+      --text: #fafafa;
+      --muted: #a1a1aa;
+      --violet: #8b5cf6;
+      --violet-soft: rgba(139, 92, 246, 0.14);
+      --success: #34d399;
+      --warning: #fbbf24;
+      --radius: 18px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      min-height: 100%;
+    }
+
+    body {
+      background:
+        radial-gradient(circle at top, rgba(139, 92, 246, 0.16), transparent 30%),
+        var(--bg);
+      color: var(--text);
+      font-family: Inter, "Segoe UI", Roboto, Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button,
+    a,
+    input,
+    textarea {
+      font: inherit;
+    }
+
+    .app {
+      display: flex;
+      min-height: 100dvh;
+    }
+
+    /* Desktop sidebar */
+    .sidebar {
+      width: 264px;
+      padding: 24px 18px;
+      border-right: 1px solid var(--line);
+      background: rgba(255, 255, 255, 0.02);
+      backdrop-filter: blur(14px);
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+      position: sticky;
+      top: 0;
+      height: 100dvh;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 0 8px;
+    }
+
+    .brand-logo {
+      width: 42px;
+      height: 42px;
+      border-radius: 14px;
+      display: grid;
+      place-items: center;
+      background: var(--violet-soft);
+      border: 1px solid rgba(139, 92, 246, 0.22);
+      color: var(--violet);
+      flex-shrink: 0;
+    }
+
+    .brand-text {
+      font-weight: 700;
+      letter-spacing: -0.03em;
+    }
+
+    .brand-text span {
+      color: var(--violet);
+    }
+
+    .nav-title {
+      color: #71717a;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      padding: 0 10px;
+      margin-bottom: 8px;
+      font-weight: 700;
+    }
+
+    .nav-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px;
+      border-radius: 14px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      text-align: left;
+      margin-bottom: 6px;
+      transition: 0.18s ease;
+    }
+
+    .nav-item:hover {
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text);
+    }
+
+    .nav-item.active {
+      background: var(--violet-soft);
+      color: #ddd6fe;
+      border-color: rgba(139, 92, 246, 0.22);
+    }
+
+    .nav-item svg {
+      width: 18px;
+      height: 18px;
+      flex-shrink: 0;
+    }
+
+    .nav-item small {
+      display: block;
+      margin-top: 2px;
+      color: currentColor;
+      opacity: 0.65;
+      font-size: 12px;
+    }
+
+    .sidebar-bottom {
+      margin-top: auto;
+      padding-top: 18px;
+      border-top: 1px solid var(--line);
+    }
+
+    /* Main area */
+    .main {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .topbar {
+      height: 72px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 28px;
+      border-bottom: 1px solid var(--line);
+      background: rgba(255, 255, 255, 0.02);
+      backdrop-filter: blur(12px);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      min-width: 0;
+    }
+
+    .topbar-title {
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .chip {
+      padding: 7px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--muted);
+      font-size: 13px;
+      white-space: nowrap;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 12px;
+      border-radius: 999px;
+      background: rgba(52, 211, 153, 0.1);
+      color: #a7f3d0;
+      border: 1px solid rgba(52, 211, 153, 0.18);
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--success);
+      box-shadow: 0 0 0 5px rgba(52, 211, 153, 0.12);
+    }
+
+    .content {
+      flex: 1;
+      padding: 28px;
+      overflow: auto;
+    }
+
+    .editor {
+      width: 100%;
+      max-width: 1160px;
+      margin: 0 auto;
+      display: grid;
+      gap: 18px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 20px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.18);
+      backdrop-filter: blur(12px);
+    }
+
+    .card.accent {
+      border-color: rgba(139, 92, 246, 0.24);
+      background:
+        linear-gradient(180deg, rgba(139, 92, 246, 0.09), rgba(139, 92, 246, 0.04)),
+        var(--panel);
+    }
+
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .label {
+      color: var(--muted);
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      font-weight: 700;
+    }
+
+    .lang {
+      padding: 6px 9px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .big-text {
+      font-size: 24px;
+      line-height: 1.35;
+      letter-spacing: -0.02em;
+      font-weight: 600;
+    }
+
+    .muted {
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    .small {
+      font-size: 14px;
+    }
+
+    .divider {
+      height: 1px;
+      background: var(--line);
+      margin: 16px 0;
+    }
+
+    .qa-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      border: 1px solid var(--line);
+      background: rgba(255, 255, 255, 0.04);
+      color: #e4e4e7;
+    }
+
+    .badge.success {
+      color: #d1fae5;
+      border-color: rgba(52, 211, 153, 0.18);
+      background: rgba(52, 211, 153, 0.1);
+    }
+
+    .badge.warning {
+      color: #fef3c7;
+      border-color: rgba(251, 191, 36, 0.18);
+      background: rgba(251, 191, 36, 0.1);
+    }
+
+    .actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 12px;
+      margin-top: 8px;
+    }
+
+    .btn {
+      border: 1px solid var(--line);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text);
+      padding: 13px 18px;
+      border-radius: 14px;
+      cursor: pointer;
+      font-weight: 700;
+      transition: 0.18s ease;
+    }
+
+    .btn:hover {
+      background: rgba(255, 255, 255, 0.09);
+    }
+
+    .btn.primary {
+      background: var(--violet);
+      border-color: rgba(139, 92, 246, 0.65);
+      color: white;
+      box-shadow: 0 12px 35px rgba(139, 92, 246, 0.22);
+    }
+
+    .btn.primary:hover {
+      filter: brightness(1.06);
+    }
+
+    .btn.icon {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Mobile header */
+    .mobile-header {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 16px;
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(9, 9, 11, 0.82);
+      backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .mobile-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+    }
+
+    .mobile-brand span {
+      color: var(--violet);
+    }
+
+    /* Mobile action buttons */
+    .mobile-actions {
+      display: none;
+      position: fixed;
+      left: 14px;
+      right: 14px;
+      bottom: calc(84px + env(safe-area-inset-bottom));
+      z-index: 40;
+      gap: 12px;
+    }
+
+    .mobile-actions .btn {
+      flex: 1;
+      padding: 15px 16px;
+      border-radius: 16px;
+    }
+
+    /* Bottom tab bar */
+    .bottom-nav {
+      display: none;
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 50;
+      padding: 10px 10px calc(10px + env(safe-area-inset-bottom));
+      background: rgba(9, 9, 11, 0.88);
+      backdrop-filter: blur(18px);
+      border-top: 1px solid var(--line);
+    }
+
+    .bottom-nav-inner {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+
+    .tab {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 10px 8px;
+      border-radius: 16px;
+      color: #71717a;
+      text-decoration: none;
+      font-size: 11px;
+      font-weight: 700;
+      border: 1px solid transparent;
+      transition: 0.18s ease;
+    }
+
+    .tab svg {
+      width: 20px;
+      height: 20px;
+    }
+
+    .tab.active {
+      color: #ddd6fe;
+      background: var(--violet-soft);
+      border-color: rgba(139, 92, 246, 0.18);
+    }
+
+    /* Responsive */
+    @media (max-width: 920px) {
+      .sidebar,
+      .topbar {
+        display: none;
+      }
+
+      .mobile-header {
+        display: flex;
+      }
+
+      .content {
+        padding: 16px;
+        padding-bottom: 180px;
+      }
+
+      .grid {
+        grid-template-columns: 1fr;
+      }
+
+      .big-text {
+        font-size: 22px;
+      }
+
+      .actions {
+        display: none;
+      }
+
+      .mobile-actions {
+        display: flex;
+      }
+
+      .bottom-nav {
+        display: block;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- Desktop sidebar -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-logo">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"></path>
+          </svg>
+        </div>
+        <div class="brand-text">Nexus<span>Localize</span></div>
+      </div>
+
+      <div>
+        <div class="nav-title">Projeler</div>
+        <button class="nav-item active">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+            <path d="M14 2v6h6"></path>
+            <path d="M16 13H8"></path>
+            <path d="M16 17H8"></path>
+          </svg>
+          <div>
+            Aktif Çeviri
+            <small>strings.xml</small>
+          </div>
+        </button>
+        <button class="nav-item">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"></path>
+          </svg>
+          <div>
+            Dosyaları Yönet
+            <small>CSV, XLIFF, PO</small>
+          </div>
+        </button>
+      </div>
+
+      <div>
+        <div class="nav-title">Modüller</div>
+        <button class="nav-item">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 8l-9-5-9 5 9 5 9-5z"></path>
+            <path d="M3 8v8l9 5 9-5V8"></path>
+            <path d="M12 13v8"></path>
+          </svg>
+          <div>
+            APK Analiz
+            <small>Yakında</small>
+          </div>
+        </button>
+        <button class="nav-item">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6l8-4z"></path>
+          </svg>
+          <div>
+            Unity Asset
+            <small>Yakında</small>
+          </div>
+        </button>
+      </div>
+
+      <div class="sidebar-bottom">
+        <button class="nav-item">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M4 21v-7"></path>
+            <path d="M4 10V3"></path>
+            <path d="M12 21v-9"></path>
+            <path d="M12 8V3"></path>
+            <path d="M20 21v-5"></path>
+            <path d="M20 12V3"></path>
+            <path d="M1 14h6"></path>
+            <path d="M9 8h6"></path>
+            <path d="M17 16h6"></path>
+          </svg>
+          <div>
+            Ayarlar
+            <small>API, tema, QA</small>
+          </div>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main content -->
+    <div class="main">
+      <!-- Mobile header -->
+      <header class="mobile-header">
+        <div class="mobile-brand">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" color="#8b5cf6">
+            <path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"></path>
+          </svg>
+          Nexus<span>Localize</span>
+        </div>
+        <div class="chip">12/450</div>
+      </header>
+
+      <!-- Desktop topbar -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <div class="topbar-title">strings.xml</div>
+          <div class="chip">12/450 çevrildi</div>
+        </div>
+        <div class="status-pill">
+          <span class="dot"></span>
+          AI Motoru Hazır
+        </div>
+      </header>
+
+      <main class="content">
+        <section class="editor">
+          <div class="grid">
+            <!-- Original -->
+            <article class="card">
+              <div class="card-head">
+                <div class="label">Orijinal Metin</div>
+                <div class="lang">EN</div>
+              </div>
+              <div class="big-text">Achievement Unlocked! {player} reached level 10.</div>
+              <div class="divider"></div>
+              <div class="muted small">
+                Context: Oyun içi popup bildirimi. Kullanıcı seviye atladığında görünür.
+              </div>
+            </article>
+
+            <!-- AI suggestion -->
+            <article class="card accent">
+              <div class="card-head">
+                <div class="label">AI Önerisi</div>
+                <div class="lang">TR</div>
+              </div>
+              <div class="big-text">Başarım Kazanıldı! {player} seviye 10'a ulaştı.</div>
+              <div class="divider"></div>
+              <div class="muted small">
+                Model: Mistral • Ton: Oyun dili • Yer tutucu koruması aktif
+              </div>
+            </article>
+          </div>
+
+          <!-- QA -->
+          <article class="card">
+            <div class="card-head">
+              <div class="label">QA Durumu</div>
+              <div class="chip">Otomatik kontrol</div>
+            </div>
+            <div class="qa-list">
+              <span class="badge success">✓ Değişkenler korundu</span>
+              <span class="badge success">✓ Ek uyumu sağlandı</span>
+              <span class="badge warning">! Karakter limiti izleniyor</span>
+              <span class="badge success">✓ Türkçe karakterler uygun</span>
+            </div>
+          </article>
+
+          <!-- Desktop actions -->
+          <div class="actions">
+            <button class="btn icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M12 3v3"></path>
+                <path d="M12 18v3"></path>
+                <path d="M3 12h3"></path>
+                <path d="M18 12h3"></path>
+                <path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"></path>
+              </svg>
+              AI ile Yeniden Çevir
+            </button>
+            <button class="btn">Önceki</button>
+            <button class="btn primary">Kaydet ve İleri</button>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Mobile action buttons -->
+  <div class="mobile-actions">
+    <button class="btn">AI Çevir</button>
+    <button class="btn primary">Kaydet ve İleri</button>
+  </div>
+
+  <!-- Mobile bottom navigation -->
+  <nav class="bottom-nav">
+    <div class="bottom-nav-inner">
+      <a href="#" class="tab active">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+          <path d="M14 2v6h6"></path>
+          <path d="M16 13H8"></path>
+          <path d="M16 17H8"></path>
+        </svg>
+        Çeviri
+      </a>
+      <a href="#" class="tab">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M21 8l-9-5-9 5 9 5 9-5z"></path>
+          <path d="M3 8v8l9 5 9-5V8"></path>
+          <path d="M12 13v8"></path>
+        </svg>
+        Modüller
+      </a>
+      <a href="#" class="tab">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M20 6 9 17l-5-5"></path>
+        </svg>
+        QA
+      </a>
+      <a href="#" class="tab">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M4 21v-7"></path>
+          <path d="M4 10V3"></path>
+          <path d="M12 21v-9"></path>
+          <path d="M12 8V3"></path>
+          <path d="M20 21v-5"></path>
+          <path d="M20 12V3"></path>
+          <path d="M1 14h6"></path>
+          <path d="M9 8h6"></path>
+          <path d="M17 16h6"></path>
+        </svg>
+        Ayarlar
+      </a>
+    </div>
+  </nav>
+</body>
+    </html>
