@@ -1,0 +1,168 @@
+/* AI çeviri motoru: yer tutucu kilitleme + sağlayıcı çağrısı + QA */
+(function () {
+  "use strict";
+  const U = (typeof window !== "undefined" && window.Utils) || require("./utils.js");
+
+  const PROVIDERS = {
+    mistral: {
+      url: "https://api.mistral.ai/v1/chat/completions",
+      defaultModel: "mistral-small-latest",
+      buildHeaders: (key) => ({ "Authorization": "Bearer " + key })
+    },
+    openai: {
+      url: "https://api.openai.com/v1/chat/completions",
+      defaultModel: "gpt-4o-mini",
+      buildHeaders: (key) => ({ "Authorization": "Bearer " + key })
+    }
+  };
+
+  function buildSystemPrompt(glossary, tone, maxLen) {
+    const parts = [
+      "Sen profesyonel bir oyun lokalizasyon çevirmenisin. Kaynak metinleri İngilizceden (veya kaynak dilde ne ise ondan) TÜRKÇEYE çeviriyorsun.",
+      "KURALLAR:",
+      "1. @@L0@@, @@L1@@ gibi @@L SAYI @@ biçiminde kilitlenmiş token'lar, {değişken}ler, %s benzeri belirteçler ve <etiket>ler KOD PARÇASIDIR. Bunları ASLA çevirme, ASLA değiştirme, ASLA silme; çeviride birebir aynı şekilde ve MANTIKLI KONUMLARDA koru.",
+      "2. Ton: " + (tone || "oyuncuya 'sen' diye hitap eden samimi bir oyun dili.") + " 'Sen/siz' seçimini bu tona göre yap.",
+      "3. Yanıtında SADECE çevirileri içeren geçerli bir JSON dizi döndür: [{\"i\": <girdi numarası>, \"t\": \"<çeviri>\"}, ...]. Açıklama, kod bloğu veya başka hiçbir metin ekleme.",
+      "4. Oyun terminolojisini tutarlı çevir; kısa UI metinlerini kısa çevir (Türkçe ortalama %15-30 daha uzundur, sığması için öz davran)."
+    ];
+    if (maxLen && maxLen > 0) {
+      parts.push("5. Her çeviri en fazla " + maxLen + " karakter olsun; gerekirse kısaltılmış doğal ifadeler kullan.");
+    }
+    if (glossary && glossary.trim()) {
+      parts.push("SÖZLÜK (bunlara uy; 'kelime' çevrilmez, verilen 'karşılık' kullanılır; karşılığı yoksa olduğu gibi bırak):");
+      parts.push(glossary.trim());
+    }
+    return parts.join("\n");
+  }
+
+  function extractJsonArray(text) {
+    let t = text.trim();
+    t = t.replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/i, "");
+    const start = t.indexOf("[");
+    const end = t.lastIndexOf("]");
+    if (start === -1 || end === -1 || end <= start) throw new Error("Yanıtta JSON dizisi bulunamadı.");
+    return JSON.parse(t.slice(start, end + 1));
+  }
+
+  async function callLLM({ provider, baseUrl, model, apiKey, system, userPayload, signal }) {
+    let url, headers;
+    if (provider === "custom") {
+      if (!baseUrl) throw new Error("Özel API adresi boş.");
+      url = baseUrl;
+      headers = { "Authorization": "Bearer " + apiKey };
+    } else {
+      const p = PROVIDERS[provider];
+      if (!p) throw new Error("Bilinmeyen sağlayıcı: " + provider);
+      url = p.url;
+      headers = p.buildHeaders(apiKey);
+    }
+    headers = Object.assign({ "Content-Type": "application/json" }, headers);
+
+    const body = {
+      model: model || (PROVIDERS[provider] && PROVIDERS[provider].defaultModel) || "gpt-4o-mini",
+      temperature: 0.3,
+      messages: [
+        { role: "system", content: system },
+        { role: "user", content: userPayload }
+      ]
+    };
+
+    const res = await fetch(url, {
+      method: "POST",
+      headers,
+      body: JSON.stringify(body),
+      signal
+    });
+    if (!res.ok) {
+      let detail = "";
+      try { detail = (await res.text()).slice(0, 300); } catch (e) { void e; }
+      throw new Error("API hatası " + res.status + ": " + detail);
+    }
+    const data = await res.json();
+    const content = data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
+    if (!content) throw new Error("API yanıtı beklenmeyen biçimde.");
+    return content;
+  }
+
+  /** Bir yığını (girdi listesi) çevirir. items: [{i, text}] → [{i, translated, warnings}] */
+  async function translateBatch(items, opts) {
+    const system = buildSystemPrompt(opts.glossary, opts.tone, opts.maxLen);
+    const payloadItems = items.map((it) => {
+      const { locked } = U.lockPlaceholders(it.text);
+      return { i: it.i, text: locked };
+    });
+    const userPayload = JSON.stringify({ task: "translate_to_turkish", items: payloadItems });
+
+    let lastErr = null;
+    for (let attempt = 0; attempt < (opts.retries || 2); attempt++) {
+      try {
+        const content = await callLLM({
+          provider: opts.provider,
+          baseUrl: opts.baseUrl,
+          model: opts.model,
+          apiKey: opts.apiKey,
+          system,
+          userPayload,
+          signal: opts.signal
+        });
+        const arr = extractJsonArray(content);
+        const map = new Map();
+        for (const row of arr) {
+          if (row && typeof row.i !== "undefined") map.set(Number(row.i), String(row.t == null ? "" : row.t));
+        }
+        return items.map((it) => {
+          const { locks } = U.lockPlaceholders(it.text);
+          let translated = map.has(it.i) ? map.get(it.i) : "";
+          translated = U.unlockPlaceholders(translated, locks);
+          const warnings = qaCheck(it.text, translated, opts.maxLen);
+          return { i: it.i, translated, warnings };
+        });
+      } catch (err) {
+        lastErr = err;
+        if (err.name === "AbortError") throw err;
+        await U.sleep(800 * (attempt + 1));
+      }
+    }
+    throw lastErr;
+  }
+
+  /** Tekil satır QA: yer tutucu bütünlüğü, boşluk, uzunluk, Türkçe karakter uyarısı. */
+  function qaCheck(source, translated, maxLen) {
+    const warnings = [];
+    if (!translated || !translated.trim()) {
+      warnings.push("Çeviri boş döndü.");
+      return warnings;
+    }
+    const { locks } = U.lockPlaceholders(source);
+    if (locks.length > 0) {
+      const { missing, leftover } = U.findBrokenLocks(translated, locks);
+      missing.forEach((l) => warnings.push("Eksik kod parçası: " + l));
+      leftover.forEach((l) => warnings.push("Artık kilit token'ı kaldı: " + l));
+    }
+    if (translated === source && locks.length === 0) {
+      warnings.push("Çeviri kaynağıyla aynı (çevrilmemiş olabilir).");
+    }
+    if (maxLen && maxLen > 0 && translated.length > maxLen) {
+      warnings.push("Uzunluk sınırı aşıldı (" + translated.length + " > " + maxLen + ").");
+    }
+    const wordCount = (source.match(/[A-Za-zÇĞİıÖŞüçğöÜ]{2,}/g) || []).length;
+    if (wordCount >= 1 && !U.hasTurkishChars(translated)) {
+      warnings.push("Türkçe karakter (ç/ğ/ı/ö/ş/ü) içermiyor — kontrol et.");
+    }
+    return warnings;
+  }
+
+  const Translator = {
+    PROVIDERS,
+    buildSystemPrompt,
+    translateBatch,
+    qaCheck,
+    lockPlaceholders: U.lockPlaceholders,
+    unlockPlaceholders: U.unlockPlaceholders
+  };
+
+  if (typeof window !== "undefined") window.Translator = Translator;
+  if (typeof module !== "undefined" && module.exports) {
+    module.exports = Translator;
+  }
+})();

@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Dil Ekleme — Unity Oyunlarına Türkçe Lokalizasyon</title>
+<meta name="description" content="Unity oyunlarınız için Türkçe dil paketi hazırlama aracı: CSV/XLIFF/PO çeviri, yer tutucu koruması, QA kontrolü ve Türkçe lokalizasyon rehberi.">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<header class="site-header">
+  <div class="container header-inner">
+    <div class="logo">🇹🇷 <strong>AI Dil Ekleme</strong><span class="tagline">Unity oyunları için Türkçe lokalizasyon aracı</span></div>
+    <nav>
+      <button class="tab-btn active" data-tab="guide">📖 Rehber</button>
+      <button class="tab-btn" data-tab="tool">🔧 Çeviri Aracı</button>
+      <button class="tab-btn" data-tab="legal">⚖️ Kullanım Koşulları</button>
+    </nav>
+  </div>
+</header>
+
+<div class="disclaimer-bar">
+  ⚠️ Bu aracı <strong>yalnızca kendi oyunlarınızda veya geliştiriciden yazılı izin aldığınız oyunlarda</strong> kullanın.
+  Başkasının telif hakkıyla korunan içeriğini izinsiz değiştirmek ve dağıtmak yasalara aykırıdır.
+  Sorumluluk kullanıcıya aittir. Detaylar: <a href="#" data-goto="legal">Kullanım Koşulları</a>
+</div>
+
+<main class="container">
+
+<!-- ==================== REHBER ==================== -->
+<section id="tab-guide" class="tab-panel active">
+  <article class="doc">
+    <h1>Unity Oyunlarına Türkçe Dil Ekleme — Derin Analiz Rehberi</h1>
+    <p class="lead">Bu rehber, bir Unity oyununun Türkçeleştirilmesi için bilmenız gereken her şeyi içerir:
+    Unity metni nasıl saklar, hangi dosyalarla çalışılır, Türkçeye özel tuzaklar nelerdir ve bu sitedeki araç nasıl bir akışla kullanılır.</p>
+
+    <h2>1. Unity metni nerede saklar?</h2>
+    <p>Bir Unity oyunundaki metinler tek bir yerde değildir. Kaynak kodu olmayan bir oyunun (yani başkasının build'ini) analiz ederken
+    ve kendi oyununuzu hazırlarken şu katmanları bilmelisiniz:</p>
+    <table>
+      <tr><th>Katman</th><th>Nerede durur</th><th>Açıklama</th></tr>
+      <tr><td><strong>String literal'ler</strong></td><td>C# kodu → IL kodu (Assembly-CSharp.dll)</td><td><code>label.text = "Start"</code> gibi kodun içine gömülü metinler. Build sonrası Mono oyunlarda <code>Assembly-CSharp.dll</code> içinde (ILSpy/dnSpy ile okunur), IL2CPP oyunlarda derlenmiş makine koduna dönüşür — stringler <code>global-metadata.dat</code> dosyasında durur.</td></tr>
+      <tr><td><strong>Unity Localization String Table</strong></td><td>ScriptableObject → <code>assets/…/SharedData</code> + <code>…_SharedString Table</code></td><td>Resmi <em>com.unity.localization</em> paketi kullanılıyorsa tüm metinler String Table Collection'larda tutulur. Bu, çeviri için <strong>en ideal</strong> durumdur: CSV/XLIFF/PO olarak dışa aktarılabilir.</td></tr>
+      <tr><td><strong>ScriptableObject verileri</strong></td><td><code>.asset</code> dosyaları → serialized YAML (editor) veya ikili (build)</td><td>Item tanımları, quest metinleri, diyalog verileri. Build'de <code>resources.assets</code> / <code>sharedassets*.assets</code> içine paketlenir; <strong>AssetRipper</strong> veya <strong>AssetStudio</strong> ile incelenir.</td></tr>
+      <tr><td><strong>TextMeshPro font asset'leri</strong></td><td><code>.asset</code> (TMP_FontAsset)</td><td>Hangi karakterlerin (glyph) oyun içi fontta var olduğunu belirler. Türkçe için kritik — aşağıya bakın.</td></tr>
+      <tr><td><strong>Dış dosyalar</strong></td><td><code>assets/</code>, <code>StreamingAssets/</code>: JSON, CSV, SQLite, XML</td><td>Birçok oyun metni ayrı veri dosyalarında tutar. Bunlar en kolay çevrilen kısımdır: doğrudan düzenlenip APK'ya geri konabilir.</td></tr>
+    </table>
+
+    <h2>2. Mono mu, IL2CPP mi? (Neden önemli)</h2>
+    <ul>
+      <li><strong>Mono:</strong> Kod <code>Assembly-CSharp.dll</code> içinde okunabilir IL olarak durur. Metinler ve string tabloları kolayca bulunur; bazı araçlarla decompile → edit → recompile mümkündür.</li>
+      <li><strong>IL2CPP:</strong> Kod C++'a çevrilip makine koduna derlenir. C# metinleri <code>assets/bin/Data/Managed/Resources/global-metadata.dat</code> içinde string havuzu olarak durur (Il2CppDumper ile çıkarılır). <em>Kod değiştirmek</em> neredeyse imkânsızdır; <em>veri dosyalarını</em> değiştirmek ise hâlâ mümkündür.</li>
+      <li>Hangisi olduğunu anlamak: APK içinde <code>assets/bin/Data/Managed/Metadata/global-metadata.dat</code> varsa → <strong>IL2CPP</strong>; <code>assets/bin/Data/Managed/Assembly-CSharp.dll</code> varsa → <strong>Mono</strong>.</li>
+    </ul>
+
+    <h2>3. Unity Localization paketi akışı (kendi oyununuz için doğru yol)</h2>
+    <ol>
+      <li>Package Manager → <code>com.unity.localization</code> kurun.</li>
+      <li>Window → Text → Localization → <strong>Locale Generator</strong>: <code>en</code> ve <code>tr</code> ekleyin.</li>
+      <li>String Table Collection oluşturun; tüm UI metinlerini ve diyalogları anahtarlarla buraya taşıyın (kodda <code>GetString("key").GetLocalizedString()</code>).</li>
+      <li><strong>Export</strong>: Tablo penceresinde → Export → <em>CSV</em>, <em>XLIFF</em> veya <em>PO</em>. İşte bu dosyayı bu sitedeki <a href="#" data-goto="tool">Çeviri Aracı</a>'na yükleyin.</li>
+      <li>Çevrilmiş dosyayı <strong>Import</strong> edin — <code>tr</code> sütunu/locale'i otomatik dolar.</li>
+      <li>Fallback olarak <code>en</code> belirleyin: çevirisi olmayan metin İngilizce görünür, bozuk görünmez.</li>
+    </ol>
+
+    <h2>4. Türkçeye özel tuzaklar (en kritik bölüm)</h2>
+    <h3>4.1. İ / ı problemi</h3>
+    <p>Türkçede <code>i ↔ İ</code> ve <code>ı ↔ I</code> olmak üzere iki ayrı harf çifti vardır; İngilizcede tek çift (<code>i ↔ I</code>) vardır.
+    Kod, cihaz Türkçe locale'deyken <code>ToLower()</code> çağırırsa <code>I</code> → <code>ı</code> olur ve string eşleşmeleri bozulur (save dosyaları, achievement ID'leri, arama).</p>
+    <ul>
+      <li>Kod içindeki ID/karşılaştırma dönüşümleri locale'siz olmalı: C# için <code>ToLowerInvariant()</code> / <code>ToUpperInvariant()</code> / <code>StringComparison.OrdinalIgnoreCase</code>.</li>
+      <li>Oyunu çeviri biterken <strong>sistem dili Türkçe bir cihazda</strong> test edin — bu hataların çoğu orada çıkar.</li>
+    </ul>
+
+    <h3>4.2. Font desteği</h3>
+    <p>Türkçe karakterler (<code>ç ğ ı İ ö ş ü</code>) oyunun fontunda yoksa ekranda kutu (□) görünür.</p>
+    <ul>
+      <li>TextMeshPro: TMP_FontAsset'in <em>Character Set</em> = <strong>Unicode Range (Latin-1 Supplement + Latin Extended-A)</strong> olacak şekilde yeniden oluşturun; veya <em>Dynamic</em> mod + <em>Multi Atlas</em> açın (kullanılan karakterleri otomatik ekler).</li>
+      <li>Eski Unity UI (legacy): Font import ayarında <em>Character</em> = Unicode yerine ihtiyaç duyulan karakterleri ekleyin veya Türkçe destekli bir TTF (Inter, Noto Sans, Roboto) kullanın.</li>
+      <li>Bazı oyunlar metni font yerine <strong>PNG resim</strong> olarak çizer — bu durumda o metinler çevrilemez, yeniden çizim gerekir.</li>
+    </ul>
+
+    <h3>4.3. Metin uzunluğu</h3>
+    <p>Türkçe, İngilizceden ortalama <strong>%15–30 daha uzun</strong> yazılır. Buton metinleri kesilebilir. Kurallar:
+    sabit genişlik yerine auto-size/buton kullanın, satır sonu kelimeleri bölmesin, uzun metin için QA kontrolünü kullanın (araç otomatik uyarır).</p>
+
+    <h3>4.4. Ek uyumu (agglutinasyon) ve yer tutucular</h3>
+    <p><code>"Attack {player}!"</code> tarzı şablonlar Türkçede sorunludur: ek, ismin son harfine göre değişir (Ahmet'in / Merve'nin / kaleye).
+    Çözüm: değişken içeren cümleleri ek gerektirmeyecek şekilde kurun (<code>"Saldırı hedefi: {player}"</code>) veya cümlede değişkeni başa alın.
+    Bu araç, <code>{x}</code>, <code>%s</code>, <code>&lt;b&gt;</code> gibi kod parçalarını çeviriye göndermeden <strong>kilitler</strong> ve geri koyar — LLM'in bozması imkânsızlaşır.</p>
+
+    <h3>4.5. Çoğullar ve sen/siz</h3>
+    <ul>
+      <li>Türkçede yalnızca <code>one</code> ve <code>other</code> çoğul formları gerekir (1 elma / 2 elma); <code>few/many</code> formu yoktur.</li>
+      <li>Tona karar verin: oyuncuya <strong>sen</strong>, resmî anlatıcıya <strong>siz</strong>. Çeviri ayarlarındaki "Ton" alanına bunu yazın; AI prompt'a işler.</li>
+    </ul>
+
+    <h2>5. Bu araçla çalışma akışı</h2>
+    <ol>
+      <li><strong>Rehber</strong> (bu sayfa) → Unity projenizi iki dilli hale getirin, CSV/XLIFF/PO dışa aktarın.</li>
+      <li><strong>Çeviri Aracı</strong>'nda dosyayı yükleyin, kaynak/hedef sütunlarını seçin.</li>
+      <li>Sözlük (çevrilmeyecek terimler) ve ton tanımlayın; API anahtarınızı girin (yalnızca sizin tarayıcınızda saklanır, sunucuya gitmez — bu site tamamen istemci taraflıdır).</li>
+      <li>Çeviriyi çalıştırın; her satır <em>kilitli yer tutucu → AI çevirisi → QA kontrolü</em> zincirinden geçer.</li>
+      <li>QA raporunu kontrol edin, gereken satırları elle düzeltin, dosyayı indirip Unity'ye geri aktarın.</li>
+    </ol>
+  </article>
+</section>
+
+<!-- ==================== ÇEVİRİ ARACI ==================== -->
+<section id="tab-tool" class="tab-panel">
+  <h1>🔧 Çeviri Aracı</h1>
+
+  <!-- Adım 1: Dosya -->
+  <div class="card">
+    <h2>1. Dosya Yükle</h2>
+    <div id="dropzone" class="dropzone">
+      <p><strong>Dosyayı buraya sürükleyin</strong> veya <label for="file-input" class="file-label">seçin</label></p>
+      <p class="muted">Desteklenen formatlar: <code>.csv</code> (Unity String Table exportu), <code>.xliff / .xlf</code>, <code>.po</code></p>
+      <input type="file" id="file-input" accept=".csv,.xliff,.xlf,.po" hidden>
+    </div>
+    <div id="file-info" class="hidden"></div>
+  </div>
+
+  <!-- Adım 2: Ayarlar -->
+  <div class="card">
+    <h2>2. Ayarlar</h2>
+    <div id="column-config" class="hidden">
+      <div class="row">
+        <label>Kaynak sütun (çevrilecek metin): <select id="source-col"></select></label>
+        <label>Hedef sütun (Türkçe): <select id="target-col"></select>
+          <span class="muted">Yoksa otomatik oluşturulur</span></label>
+      </div>
+    </div>
+
+    <div class="row">
+      <label>AI Sağlayıcı:
+        <select id="provider">
+          <option value="mistral">Mistral AI (api.mistral.ai)</option>
+          <option value="openai">OpenAI (api.openai.com)</option>
+          <option value="custom">OpenAI-uyumlu özel adres</option>
+          <option value="manual">Manuel (AI yok — kendim dolduracağım)</option>
+        </select>
+      </label>
+      <label id="custom-url-row" class="hidden">Özel API adresi:
+        <input type="text" id="custom-url" placeholder="https://.../v1/chat/completions">
+      </label>
+      <label>Model: <input type="text" id="model" placeholder="mistral-small-latest / gpt-4o-mini ..."></label>
+    </div>
+
+    <div class="row">
+      <label>API Anahtarı:
+        <input type="password" id="api-key" placeholder="API anahtarınız (yalnızca tarayıcınızda kalır)">
+        <label class="inline"><input type="checkbox" id="save-key" checked> Bu cihazda sakla</label>
+      </label>
+    </div>
+
+    <div class="row">
+      <label>Ton / bağlam:
+        <input type="text" id="tone" placeholder="Örn: Oyuncuya 'sen' diliyle hitap eden samimi bir mobil oyun">
+      </label>
+      <label>Maks. hedef uzunluk (0=sınırsız): <input type="number" id="max-len" value="0" min="0"></label>
+      <label>İstek başına satır: <input type="number" id="batch-size" value="8" min="1" max="50"></label>
+    </div>
+
+    <label>Sözlük — çevrilmeyecek / sabit kalacak terimler (her satıra bir tane, "kelime = karşılık" veya sadece kelime):
+      <textarea id="glossary" rows="5" placeholder="Mana = Mana&#10;Ork = Ork&#10;Elrond"></textarea>
+    </label>
+  </div>
+
+  <!-- Adım 3: Çalıştır -->
+  <div class="card">
+    <h2>3. Çevir ve Kontrol Et</h2>
+    <div class="btn-row">
+      <button id="btn-translate" class="primary" disabled>▶ Çeviriyi Başlat</button>
+      <button id="btn-stop" class="danger" disabled>■ Durdur</button>
+      <button id="btn-export" disabled>⬇ Çevrilmiş Dosyayı İndir</button>
+      <button id="btn-export-report" disabled>⬇ QA Raporu (CSV)</button>
+    </div>
+    <div id="progress-wrap" class="hidden">
+      <div class="progress"><div id="progress-bar"></div></div>
+      <div id="progress-text" class="muted"></div>
+    </div>
+    <div id="table-wrap" class="hidden">
+      <table id="strings-table">
+        <thead><tr><th>#</th><th>Anahtar</th><th>Kaynak</th><th>Hedef (TR)</th><th>Durum</th></tr></thead>
+        <tbody id="table-body"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== YASAL ==================== -->
+<section id="tab-legal" class="tab-panel">
+  <article class="doc">
+    <h1>⚖️ Kullanım Koşulları ve Yasal Uyarı</h1>
+    <div class="legal-box">
+      <h2>Kısa özet</h2>
+      <p>Bu aracı <strong>yalnızca aşağıdaki durumlarda</strong> kullanın:</p>
+      <ul>
+        <li>✅ <strong>Kendi oyunlarınızda</strong> — siz geliştirdiyseniz veya hak sahibi sizseniz.</li>
+        <li>✅ <strong>Yazılı izin aldığınız oyunlarda</strong> — geliştirici/yayıncıdan çeviri için açık izin aldığınızda. (Birçok indie geliştirici Türkçe yama talebini memnuniyetle karşılar; önce sorun.)</li>
+        <li>✅ <strong>Açık kaynak lisanslı oyunlarda</strong> — lisans (MIT, GPL vb.) modifikasyona izin veriyorsa.</li>
+      </ul>
+      <p>Bu araç, oyun dosyalarınızdaki <em>kendi hazırladığınız çeviri dosyalarınızı</em> (CSV/XLIFF/PO) yapay zekâ ile çevirmeye yarar.
+      Herhangi bir oyunun korunan dosyalarını kırma, DRM aşma, imzasız dağıtım yapma yeteneği <strong>içermez</strong> ve içermemelidir.</p>
+
+      <h2>Sorumluluk reddi</h2>
+      <ul>
+        <li>Bu yazılım <strong>"olduğu gibi"</strong> sunulur; hiçbir garanti verilmemektedir. Kullanımdan doğan tüm risk kullanıcıya aittir.</li>
+        <li>Yapay zekâ çevirileri hatalı olabilir; yayınlamadan önce mutlaka gözden geçirin. Çeviri kalitesinden doğan sonuçlardan (oyun içi hatalar, yanlış anlaşılırlar) sorumluluk kabul edilmez.</li>
+        <li>API anahtarlarınız <strong>yalnızca tarayıcınızda</strong> saklanır ve seçtiğiniz sağlayıcıya gönderilir; bu site hiçbir sunucuya veri iletmez (tam istemci taraflı çalışır). Yine de anahtarlarınızı kimseyle paylaşmayın.</li>
+        <li>Telif hakkıyla korunan bir oyunu izinsiz değiştirmek, Türkçeleştirmek ve dağıtmak; 5846 sayılı Fikir ve Sanat Eserleri Kanunu (Türkiye) ve DMCA (ABD) dâhil yasalara aykırı olabilir. Bu tür kullanımların tüm hukuki sonuçları kullanıcıya aittir.</li>
+        <li>Oyun platformlarının (Google Play, Steam vb.) değiştirilmiş dosya/mod politikalarına uymak kullanıcının sorumluluğundadır.</li>
+      </ul>
+      <p class="muted">Bu metin hukuki danışmanlık değildir. Ticari kullanım planlıyorsanız bir avukata danışın.</p>
+    </div>
+  </article>
+</section>
+
+</main>
+
+<footer class="site-footer">
+  <div class="container">
+    <p>AI Dil Ekleme · Unity için Türkçe lokalizasyon aracı · Tamamen istemci taraflı çalışır, hiçbir veri sunucuya gönderilmez.</p>
+  </div>
+</footer>
+
+<script src="js/utils.js"></script>
+<script src="js/parsers.js"></script>
+<script src="js/translate.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

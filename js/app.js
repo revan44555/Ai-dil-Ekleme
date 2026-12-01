@@ -1,0 +1,338 @@
+/* Arayüz mantığı: sekmeler, dosya yükleme, tablo, çeviri akışı, dışa aktarma */
+(function () {
+  "use strict";
+
+  const $ = (sel) => document.querySelector(sel);
+  const state = {
+    doc: null,
+    filename: null,
+    running: false,
+    abort: null
+  };
+
+  /* ---------- Sekmeler ---------- */
+  document.querySelectorAll(".tab-btn").forEach((btn) => {
+    btn.addEventListener("click", () => showTab(btn.dataset.tab));
+  });
+  document.querySelectorAll("[data-goto]").forEach((el) => {
+    el.addEventListener("click", (e) => { e.preventDefault(); showTab(el.dataset.goto); });
+  });
+
+  function showTab(name) {
+    document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === name));
+    document.querySelectorAll(".tab-panel").forEach((p) => p.classList.toggle("active", p.id === "tab-" + name));
+    window.scrollTo({ top: 0 });
+  }
+
+  /* ---------- Dosya yükleme ---------- */
+  const dz = $("#dropzone");
+  const fileInput = $("#file-input");
+
+  dz.addEventListener("dragover", (e) => { e.preventDefault(); dz.classList.add("dragover"); });
+  dz.addEventListener("dragleave", () => dz.classList.remove("dragover"));
+  dz.addEventListener("drop", (e) => {
+    e.preventDefault();
+    dz.classList.remove("dragover");
+    if (e.dataTransfer.files.length) loadFile(e.dataTransfer.files[0]);
+  });
+  fileInput.addEventListener("change", () => { if (fileInput.files.length) loadFile(fileInput.files[0]); });
+
+  async function loadFile(file) {
+    try {
+      const text = await file.text();
+      state.doc = Parsers.detectAndParse(file.name, text);
+      state.filename = file.name;
+      setupColumns();
+      renderInfo(file);
+      renderTable();
+      $("#table-wrap").classList.remove("hidden");
+      $("#btn-translate").disabled = false;
+      $("#btn-export").disabled = false;
+    } catch (err) {
+      alert("Dosya okunamadı: " + err.message);
+    }
+  }
+
+  function renderInfo(file) {
+    const doc = state.doc;
+    const translated = doc.entries.filter((e) => e.target && e.target.trim()).length;
+    $("#file-info").classList.remove("hidden");
+    $("#file-info").innerHTML =
+      "📄 <strong>" + Utils.escapeHtml(file.name) + "</strong> · " +
+      doc.kind.toUpperCase() + " · " + doc.entries.length + " satır · " +
+      translated + " satırda mevcut çeviri var";
+  }
+
+  /* ---------- CSV sütun seçimi ---------- */
+  function setupColumns() {
+    const doc = state.doc;
+    const colCfg = $("#column-config");
+    if (doc.kind !== "csv") { colCfg.classList.add("hidden"); return; }
+    colCfg.classList.remove("hidden");
+
+    const srcSel = $("#source-col");
+    const tgtSel = $("#target-col");
+    srcSel.innerHTML = "";
+    tgtSel.innerHTML = "";
+
+    doc.header.forEach((h, idx) => {
+      srcSel.insertAdjacentHTML("beforeend", '<option value="' + idx + '">' + Utils.escapeHtml(h || ("sütun " + idx)) + "</option>");
+      tgtSel.insertAdjacentHTML("beforeend", '<option value="' + idx + '">' + Utils.escapeHtml(h || ("sütun " + idx)) + "</option>");
+    });
+    tgtSel.insertAdjacentHTML("beforeend", '<option value="__new">+ Yeni "tr" sütunu</option>');
+
+    // Varsayım: "en" sütunu kaynak, "tr" hedef
+    const enIdx = doc.header.findIndex((h) => /^en\b|^en$|english/i.test(h || ""));
+    const trIdx = doc.header.findIndex((h) => /^tr\b|^tr$|turkish/i.test(h || ""));
+    srcSel.value = enIdx >= 1 ? String(enIdx) : "1";
+    tgtSel.value = trIdx >= 0 ? String(trIdx) : "__new";
+
+    applyColumns();
+    srcSel.onchange = applyColumns;
+    tgtSel.onchange = applyColumns;
+  }
+
+  function applyColumns() {
+    const doc = state.doc;
+    if (doc.kind !== "csv") return;
+    const srcIdx = Number($("#source-col").value);
+    const tgtVal = $("#target-col").value;
+    const tgtIdx = tgtVal === "__new" ? -1 : Number(tgtVal);
+    doc.srcIdx = srcIdx;
+    doc.tgtIdx = tgtIdx;
+    doc.tgtName = tgtVal === "__new" ? "tr" : (doc.header[tgtIdx] || "tr");
+    for (const e of doc.entries) {
+      e.source = e._cells[srcIdx] || "";
+      e.target = tgtIdx >= 0 && e._cells.length > tgtIdx ? (e._cells[tgtIdx] || "") : "";
+    }
+    renderTable();
+  }
+
+  /* ---------- Tablo ---------- */
+  function renderTable() {
+    const doc = state.doc;
+    if (!doc) return;
+    const tbody = $("#table-body");
+    tbody.innerHTML = "";
+    doc.entries.forEach((e, idx) => {
+      const tr = document.createElement("tr");
+      tr.innerHTML =
+        '<td>' + (idx + 1) + '</td>' +
+        '<td><span class="key">' + Utils.escapeHtml(e.key || "") + '</span></td>' +
+        '<td>' + Utils.escapeHtml(e.source || "") + '</td>' +
+        '<td class="target-cell" data-idx="' + idx + '" contenteditable="true">' + Utils.escapeHtml(e.target || "") + '</td>' +
+        '<td><span class="status pending" id="st-' + idx + '">bekliyor</span></td>';
+      tbody.appendChild(tr);
+    });
+    tbody.querySelectorAll(".target-cell").forEach((td) => {
+      td.addEventListener("input", () => {
+        const idx = Number(td.dataset.idx);
+        state.doc.entries[idx].target = td.textContent;
+      });
+    });
+  }
+
+  function setStatus(idx, kind, text) {
+    const el = document.getElementById("st-" + idx);
+    if (!el) return;
+    el.className = "status " + kind;
+    el.textContent = text;
+  }
+
+  /* ---------- API anahtarı saklama ---------- */
+  const keyInput = $("#api-key");
+  const saveKeyChk = $("#save-key");
+  try {
+    const saved = localStorage.getItem("aide-api-key");
+    if (saved) keyInput.value = saved;
+    const savedModel = localStorage.getItem("aide-model");
+    if (savedModel) $("#model").value = savedModel;
+    const savedProvider = localStorage.getItem("aide-provider");
+    if (savedProvider) {
+      $("#provider").value = savedProvider;
+      toggleCustomUrl();
+    }
+  } catch (e) { void e; }
+
+  keyInput.addEventListener("change", () => {
+    try {
+      if (saveKeyChk.checked) localStorage.setItem("aide-api-key", keyInput.value);
+      else localStorage.removeItem("aide-api-key");
+    } catch (e) { void e; }
+  });
+
+  $("#provider").addEventListener("change", toggleCustomUrl);
+  function toggleCustomUrl() {
+    const p = $("#provider").value;
+    $("#custom-url-row").classList.toggle("hidden", p !== "custom");
+    $("#model").placeholder = p === "mistral" ? "mistral-small-latest" :
+      p === "openai" ? "gpt-4o-mini" : p === "custom" ? "sağlayıcının modeli" : "";
+    try { localStorage.setItem("aide-provider", p); } catch (e) { void e; }
+  }
+
+  $("#model").addEventListener("change", () => {
+    try { localStorage.setItem("aide-model", $("#model").value); } catch (e) { void e; }
+  });
+
+  /* ---------- Çeviri ---------- */
+  $("#btn-translate").addEventListener("click", startTranslate);
+  $("#btn-stop").addEventListener("click", stopTranslate);
+
+  async function startTranslate() {
+    const doc = state.doc;
+    if (!doc || state.running) return;
+
+    const provider = $("#provider").value;
+    if (provider === "manual") { runQaOnly(); return; }
+
+    const apiKey = keyInput.value.trim();
+    if (!apiKey && provider !== "manual") { alert("API anahtarı gerekli."); keyInput.focus(); return; }
+
+    // Zaten çevrilmiş satırları atla (boş hedefler çevrilir)
+    const pending = doc.entries.filter((e) => !e.target || !e.target.trim());
+    if (!pending.length) { runQaOnly(); return; }
+
+    state.running = true;
+    state.abort = new AbortController();
+    $("#btn-translate").disabled = true;
+    $("#btn-stop").disabled = false;
+    $("#progress-wrap").classList.remove("hidden");
+    pending.forEach((e) => setStatus(doc.entries.indexOf(e), "pending", "kuyrukta"));
+
+    const batchSize = Math.max(1, Number($("#batch-size").value) || 8);
+    const opts = {
+      provider,
+      baseUrl: provider === "custom" ? $("#custom-url").value.trim() : "",
+      model: $("#model").value.trim(),
+      apiKey,
+      glossary: $("#glossary").value,
+      tone: $("#tone").value,
+      maxLen: Number($("#max-len").value) || 0,
+      signal: state.abort.signal
+    };
+
+    let done = 0;
+    const total = pending.length;
+    const t0 = Date.now();
+
+    try {
+      for (let i = 0; i < pending.length; i += batchSize) {
+        if (state.abort.signal.aborted) break;
+        const batch = pending.slice(i, i + batchSize);
+        batch.forEach((e) => setStatus(doc.entries.indexOf(e), "pending", "çevriliyor"));
+        let results;
+        try {
+          results = await Translator.translateBatch(
+            batch.map((e) => ({ i: doc.entries.indexOf(e), text: e.source })),
+            opts
+          );
+        } catch (err) {
+          if (err.name === "AbortError") break;
+          batch.forEach((e) => setStatus(doc.entries.indexOf(e), "err", "hata"));
+          console.error(err);
+          appendProgress("Hata: " + err.message + " — devam ediliyor...");
+          continue;
+        }
+        for (const r of results) {
+          const e = doc.entries[r.i];
+          e.target = r.translated;
+          updateTargetCell(r.i, r.translated);
+          if (r.warnings.length) setStatus(r.i, "warn", "uyarı: " + r.warnings[0]);
+          else setStatus(r.i, "ok", "tamam");
+        }
+        done += batch.length;
+        const pct = Math.round((done / total) * 100);
+        $("#progress-bar").style.width = pct + "%";
+        const rate = (done / ((Date.now() - t0) / 1000)).toFixed(1);
+        appendProgress(done + "/" + total + " satır çevrildi (" + rate + " satır/sn)");
+      }
+    } finally {
+      state.running = false;
+      state.abort = null;
+      $("#btn-translate").disabled = false;
+      $("#btn-stop").disabled = true;
+      $("#btn-export-report").disabled = false;
+      appendProgress("Bitti. QA raporunu indirip uyarıları kontrol edin.");
+    }
+  }
+
+  function stopTranslate() {
+    if (state.abort) state.abort.abort();
+    state.running = false;
+  }
+
+  function updateTargetCell(idx, value) {
+    const td = document.querySelector('.target-cell[data-idx="' + idx + '"]');
+    if (td) td.textContent = value;
+  }
+
+  function appendProgress(text) {
+    $("#progress-text").textContent = text;
+  }
+
+  /** Manuel mod veya zaten dolu hedefler: yalnızca QA çalıştır. */
+  function runQaOnly() {
+    const doc = state.doc;
+    const maxLen = Number($("#max-len").value) || 0;
+    let warn = 0, ok = 0, empty = 0;
+    doc.entries.forEach((e, idx) => {
+      if (!e.target || !e.target.trim()) { setStatus(idx, "pending", "boş"); empty++; return; }
+      const w = Translator.qaCheck(e.source, e.target, maxLen);
+      if (w.length) { setStatus(idx, "warn", "uyarı: " + w[0]); warn++; }
+      else { setStatus(idx, "ok", "tamam"); ok++; }
+    });
+    $("#progress-wrap").classList.remove("hidden");
+    $("#progress-bar").style.width = "100%";
+    appendProgress("QA: " + ok + " tamam · " + warn + " uyarı · " + empty + " boş");
+    $("#btn-export-report").disabled = false;
+  }
+
+  /* ---------- Dışa aktarma ---------- */
+  $("#btn-export").addEventListener("click", () => {
+    const doc = state.doc;
+    if (!doc) return;
+
+    if (doc.kind === "csv") {
+      const tgtIdx = doc.tgtIdx;
+      const name = doc.tgtName || "tr";
+      if (tgtIdx < 0) {
+        doc.header.push(name);
+        const newIdx = doc.header.length - 1;
+        for (const e of doc.entries) {
+          while (e._cells.length < newIdx) e._cells.push("");
+          e._cells.push(e.target || "");
+          doc.rows[e._row] = e._cells;
+        }
+        doc.rows[0] = doc.header.slice();
+        doc.rows.forEach((row) => { while (row.length < doc.header.length) row.push(""); });
+      } else {
+        for (const e of doc.entries) {
+          while (e._cells.length <= tgtIdx) e._cells.push("");
+          e._cells[tgtIdx] = e.target || "";
+          doc.rows[e._row] = e._cells;
+        }
+      }
+      Utils.download(Utils.baseName(state.filename) + "-tr.csv", Parsers.exportCsvDoc(doc), "text/csv");
+    } else if (doc.kind === "xliff") {
+      Utils.download(Utils.baseName(state.filename) + "-tr.xliff", Parsers.exportXliffDoc(doc), "application/xml");
+    } else if (doc.kind === "po") {
+      Utils.download(Utils.baseName(state.filename) + "-tr.po", Parsers.exportPoDoc(doc), "text/x-gettext-translation");
+    }
+  });
+
+  $("#btn-export-report").addEventListener("click", () => {
+    const doc = state.doc;
+    if (!doc) return;
+    const maxLen = Number($("#max-len").value) || 0;
+    const lines = ["satir,anahtar,durum,uyarilar"];
+    doc.entries.forEach((e, idx) => {
+      const stEl = document.getElementById("st-" + idx);
+      const status = stEl ? stEl.textContent : "";
+      const w = (!e.target || !e.target.trim())
+        ? "bos"
+        : Translator.qaCheck(e.source, e.target, maxLen).join(" | ");
+      lines.push([idx + 1, e.key || "", status, w].map(Parsers.csvEscape).join(","));
+    });
+    Utils.download(Utils.baseName(state.filename) + "-qa-raporu.csv", lines.join("\r\n"), "text/csv");
+  });
+})();
