@@ -65,6 +65,7 @@
     <h2>1. Unity metni nerede saklar?</h2>
     <p>Bir Unity oyunundaki metinler tek bir yerde değildir. Kaynak kodu olmayan bir oyunun (yani başkasının build'ini) analiz ederken
     ve kendi oyununuzu hazırlarken şu katmanları bilmelisiniz:</p>
+    <div class="doc-table-scroll">
     <table>
       <tr><th>Katman</th><th>Nerede durur</th><th>Açıklama</th></tr>
       <tr><td><strong>String literal'ler</strong></td><td>C# kodu → IL kodu (Assembly-CSharp.dll)</td><td><code>label.text = "Start"</code> gibi kodun içine gömülü metinler. Build sonrası Mono oyunlarda <code>Assembly-CSharp.dll</code> içinde (ILSpy/dnSpy ile okunur), IL2CPP oyunlarda derlenmiş makine koduna dönüşür — stringler <code>global-metadata.dat</code> dosyasında durur.</td></tr>
@@ -73,6 +74,7 @@
       <tr><td><strong>TextMeshPro font asset'leri</strong></td><td><code>.asset</code> (TMP_FontAsset)</td><td>Hangi karakterlerin (glyph) oyun içi fontta var olduğunu belirler. Türkçe için kritik — aşağıya bakın.</td></tr>
       <tr><td><strong>Dış dosyalar</strong></td><td><code>assets/</code>, <code>StreamingAssets/</code>: JSON, CSV, SQLite, XML</td><td>Birçok oyun metni ayrı veri dosyalarında tutar. Bunlar en kolay çevrilen kısımdır: doğrudan düzenlenip APK'ya geri konabilir.</td></tr>
     </table>
+    </div>
 
     <h2>2. Mono mu, IL2CPP mi? (Neden önemli)</h2>
     <ul>

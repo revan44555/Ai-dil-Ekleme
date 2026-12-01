@@ -210,11 +210,14 @@ a:hover { filter: brightness(1.15); }
   box-shadow: var(--shadow-soft);
 }
 .doc table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 0.9rem; }
+.doc-table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.doc-table-scroll table { min-width: 520px; }
 .doc table th, .doc table td {
   border: 1px solid var(--border-soft); padding: 9px 11px;
   text-align: left; vertical-align: top;
 }
 .doc table th { background: var(--panel-2); }
+.doc code { overflow-wrap: anywhere; }
 
 .legal-box {
   background: var(--panel);
