@@ -165,6 +165,8 @@
   function toggleCustomUrl() {
     const p = $("#provider").value;
     $("#custom-url-row").classList.toggle("hidden", p !== "custom");
+    const adv = document.querySelector(".adv-settings");
+    if (adv && p === "custom") adv.open = true;
     const prov = window.Translator && Translator.PROVIDERS[p];
     fillModelSuggestions(prov ? prov.suggestedModels || [] : []);
     $("#model-hint").textContent = prov ? "Varsayılan: " + prov.defaultModel : "";

@@ -172,34 +172,35 @@
           <option value="manual">Manuel (AI yok — kendim dolduracağım)</option>
         </select>
       </label>
-      <label id="custom-url-row" class="hidden">Özel API adresi:
-        <input type="text" id="custom-url" placeholder="https://.../v1/chat/completions">
-      </label>
-      <label>Model: <input type="text" id="model" list="model-list" placeholder="Boş bırakılırsa sağlayıcı varsayılanı kullanılır">
-        <span class="muted" id="model-hint"></span>
-        <button type="button" id="btn-models" title="Anahtarınızın erişebildiği gerçek model listesini sağlayıcıdan çeker">🔄 Modelleri Getir</button>
-      </label>
-      <datalist id="model-list"></datalist>
-    </div>
-
-    <div class="row">
       <label>API Anahtarı:
         <input type="password" id="api-key" placeholder="API anahtarınız (yalnızca tarayıcınızda kalır)">
         <label class="inline"><input type="checkbox" id="save-key" checked> Bu cihazda sakla</label>
       </label>
     </div>
 
-    <div class="row">
-      <label>Ton / bağlam:
-        <input type="text" id="tone" placeholder="Örn: Oyuncuya 'sen' diliyle hitap eden samimi bir mobil oyun">
+    <details class="adv-settings">
+      <summary>⚙️ Gelişmiş ayarlar — çoğu kullanıcı için varsayılanlar yeterli</summary>
+      <div class="row">
+        <label id="custom-url-row" class="hidden">Özel API adresi:
+          <input type="text" id="custom-url" placeholder="https://.../v1/chat/completions">
+        </label>
+        <label>Model: <input type="text" id="model" list="model-list" placeholder="Boş bırakılırsa sağlayıcı varsayılanı kullanılır">
+          <span class="muted" id="model-hint"></span>
+          <button type="button" id="btn-models" title="Anahtarınızın erişebildiği gerçek model listesini sağlayıcıdan çeker">🔄 Modelleri Getir</button>
+        </label>
+        <datalist id="model-list"></datalist>
+      </div>
+      <div class="row">
+        <label>Ton / bağlam:
+          <input type="text" id="tone" placeholder="Örn: Oyuncuya 'sen' diliyle hitap eden samimi bir mobil oyun">
+        </label>
+        <label>Maks. hedef uzunluk (0=sınırsız): <input type="number" id="max-len" value="0" min="0"></label>
+        <label>İstek başına satır: <input type="number" id="batch-size" value="8" min="1" max="50"></label>
+      </div>
+      <label>Sözlük — çevrilmeyecek / sabit kalacak terimler (her satıra bir tane, "kelime = karşılık" veya sadece kelime):
+        <textarea id="glossary" rows="5" placeholder="Mana = Mana&#10;Ork = Ork&#10;Elrond"></textarea>
       </label>
-      <label>Maks. hedef uzunluk (0=sınırsız): <input type="number" id="max-len" value="0" min="0"></label>
-      <label>İstek başına satır: <input type="number" id="batch-size" value="8" min="1" max="50"></label>
-    </div>
-
-    <label>Sözlük — çevrilmeyecek / sabit kalacak terimler (her satıra bir tane, "kelime = karşılık" veya sadece kelime):
-      <textarea id="glossary" rows="5" placeholder="Mana = Mana&#10;Ork = Ork&#10;Elrond"></textarea>
-    </label>
+    </details>
   </div>
 
   <!-- Adım 3: Çalıştır -->
