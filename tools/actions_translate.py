@@ -101,6 +101,10 @@ class TransientError(RuntimeError):
         self.code = code
 
 
+class AuthError(RuntimeError):
+    """401/403 — anahtar geçersiz veya kredi/süre bitti; tekrar deneme ANLAMSIZDIR."""
+
+
 def broken_locks(source: str, translated: str, locks: list[str]) -> list[str]:
     problems: list[str] = []
     for original in locks:
@@ -158,6 +162,29 @@ def is_riva(provider: str, model: str) -> bool:
     return "riva-translate" in (model or PROVIDERS[provider][1])
 
 
+def build_batches(
+    pending: list[dict], batch_size: int, riva: bool, source_col: str = "source",
+    char_budget: int = 6000,
+) -> list[list[dict]]:
+    """Akıllı paketleme: küçük iş tek istekte, büyük iş bütçe dolunca dilimlenir.
+    Riva tek satır/istek ister; diğer modeller satır sayısı VE toplam boyut sınırlanır."""
+    if riva:
+        return [[r] for r in pending]
+    batches: list[list[dict]] = []
+    cur: list[dict] = []
+    cur_len = 0
+    for row in pending:
+        row_len = len(row.get(source_col, "") or "")
+        if cur and (len(cur) >= max(1, batch_size) or cur_len + row_len > char_budget):
+            batches.append(cur)
+            cur, cur_len = [], 0
+        cur.append(row)
+        cur_len += row_len
+    if cur:
+        batches.append(cur)
+    return batches
+
+
 def build_messages(model: str, system: str, payload: str) -> list[dict]:
     if "riva-translate" in (model or ""):
         return [
@@ -209,6 +236,8 @@ def call_api(provider: str, model: str, system: str, payload: str) -> str:
             raise RateLimitError(ra_s) from err
         if err.code in (500, 502, 503, 504, 529):
             raise TransientError(err.code, detail) from err
+        if err.code in (401, 403):
+            raise AuthError(f"API kredisi/anahtarı reddedildi ({err.code}): {detail}") from err
         raise RuntimeError(f"API hatası {err.code}: {detail}") from err
     return data["choices"][0]["message"]["content"]
 
@@ -227,8 +256,9 @@ def translate_rows(
                 file=sys.stderr,
             )
     pending = [r for r in rows if not (r.get(tr_col) or "").strip()]
-    for start in range(0, len(pending), batch_size):
-        batch = pending[start:start + batch_size]
+    auth_dead = False
+    auth_msg = "API kredisi/anahtarı bitti (403) — anahtar yenileyip yeniden çalıştırın; dolu satırlar korunur"
+    for batch in build_batches(pending, batch_size, riva, source_col):
         items = []
         locked_map = {}
         for idx, row in enumerate(batch):
@@ -265,6 +295,10 @@ def translate_rows(
                 wait = max(err.retry_after, 5.0 * attempt)
                 print(f"  hız limiti (429): {wait:.0f} sn bekleniyor...", file=sys.stderr)
                 time.sleep(wait)
+            except AuthError as err:
+                print(f"  {err} — kalan tüm satırlar işaretlendi, duruluyor.", file=sys.stderr)
+                auth_dead = True
+                break
             except TransientError as err:
                 if attempt >= retries + 2:
                     server_busy = True
@@ -294,6 +328,17 @@ def translate_rows(
                 row["uyari"] = "sunucu geçici olarak dolu — daha sonra yeniden çalıştırın, dolu satırlar atlanır"
             else:
                 row["uyari"] = " | ".join(qa_check(row.get(source_col, ""), row.get(tr_col, ""), max_len))
+        if auth_dead:
+            break
+    if auth_dead:
+        print(
+            "DURDU: API kredisi/anahtarı bitti (403). Çıktıya uyarı işlendi — "
+            "anahtar yenileyip aynı dosyayı yeniden gönderin, dolu satırlar atlanır.",
+            file=sys.stderr,
+        )
+        for row in pending:
+            if not (row.get(tr_col) or "").strip():
+                row["uyari"] = auth_msg
     return rows
 
 

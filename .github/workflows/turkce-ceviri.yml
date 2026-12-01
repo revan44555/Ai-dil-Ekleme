@@ -78,7 +78,7 @@ jobs:
             --sozluk "ceviri/sozluk.txt"
 
       - name: Sonuçları commit'le
-        if: steps.guard.outputs.run != 'false'
+        if: always() && steps.guard.outputs.run != 'false'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

@@ -383,19 +383,41 @@
     if (el) el.classList.add("hidden");
   }
 
-  function startRobot(name) {
-    const since = new Date(Date.now() - 120000).toISOString();
+  const ROBOT_WATCH_KEY = "robot-watch";
+
+  function saveRobotWatch(name, sinceIso, polls) {
+    try {
+      localStorage.setItem(ROBOT_WATCH_KEY, JSON.stringify({ name: name, since: sinceIso, polls: polls, t: Date.now() }));
+    } catch (e) { /* özel mod */ }
+  }
+
+  function clearRobotWatch() {
+    try { localStorage.removeItem(ROBOT_WATCH_KEY); } catch (e) { /* özel mod */ }
+  }
+
+  function loadRobotWatch() {
+    try { return JSON.parse(localStorage.getItem(ROBOT_WATCH_KEY) || "null"); }
+    catch (e) { return null; }
+  }
+
+  function startRobot(name, resume) {
+    const since = (resume && resume.since) || new Date(Date.now() - 120000).toISOString();
+    let polls = (resume && resume.polls) || 0;
     const uploadUrl = Utils.robotUploadUrl(ROBOT_REPO, ROBOT_BRANCH, "ceviri/girdi", name);
-    window.open(uploadUrl, "_blank", "noopener");
+    if (!resume) window.open(uploadUrl, "_blank", "noopener");
     showRobotLink(uploadUrl);
-    robotStatus("1) GitHub sayfası açılmadıysa alttaki bağlantıya dokunun — dosyayı oraya sürükleyip 'Commit changes' düğmesine basın. 2) Bu sekmeyi açık tutun — robotu buradan izliyorum...");
+    robotStatus(resume
+      ? "Sayfa yenilendi — " + name + " için izleme kaldığı yerden devam ediyor. Bu sekmeyi açık tutun."
+      : "1) GitHub sayfası açılmadıysa alttaki bağlantıya dokunun — dosyayı oraya sürükleyip 'Commit changes' düğmesine basın. 2) Bu sekmeyi açık tutun — robotu buradan izliyorum...");
     if (robotTimer) clearInterval(robotTimer);
-    let polls = 0;
+    const isResume = !!resume;
     async function robotCheck() {
       polls++;
+      saveRobotWatch(name, since, polls);
       if (polls > 30) {
         clearInterval(robotTimer); robotTimer = null;
         hideRobotLink();
+        clearRobotWatch();
         robotStatus("Robot 15 dakikadır bitmedi — GitHub'daki Actions sekmesinden kontrol edin.");
         return;
       }
@@ -405,7 +427,8 @@
         const commits = await res.json();
         const waiting = () => {
           const dk = Math.floor((polls - 1) / 2);
-          robotStatus("Robot çalışıyor... (" + dk + " dk) — dosyayı GitHub'a bırakıp Commit'e bastıysanız beklemeye devam edin.");
+          robotStatus((isResume ? "Sayfa yenilendi — izleme devam ediyor. " : "") +
+            "Robot çalışıyor... (" + dk + " dk) — dosyayı GitHub'a bırakıp Commit'e bastıysanız beklemeye devam edin.");
         };
         if (Array.isArray(commits) && commits.length) {
           const dres = await fetch(Utils.robotCommitUrl(ROBOT_REPO, commits[0].sha));
@@ -420,6 +443,7 @@
           if (!text.trim()) throw new Error("çıktı dosyası boş");
           clearInterval(robotTimer); robotTimer = null;
           hideRobotLink();
+          clearRobotWatch();
           Utils.download(name, text, "text/csv");
           robotStatus("✅ Çevirin hazır — " + name + " indirildi (repo kopyası: ceviri/cikti/" + name + ").");
         } else {
@@ -432,6 +456,13 @@
     robotCheck();
     robotTimer = setInterval(robotCheck, 30000);
   }
+
+  (function resumeRobotWatch() {
+    const w = loadRobotWatch();
+    if (!w || !w.name || !w.since) return;
+    if (Date.now() - (w.t || 0) > 15 * 60 * 1000) { clearRobotWatch(); return; }
+    startRobot(w.name, w);
+  })();
 
   $("#btn-robot").addEventListener("click", () => {
     if (state.doc && state.filename && /\.csv$/i.test(state.filename)) {

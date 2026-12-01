@@ -288,4 +288,48 @@ ok("anahtarlı check_key geçer", test_check_key_anahtarli_gecer)
 ok("çevrilemeyen satır sayacı", test_process_file_cevrilemeyen_sayar)
 ok("riva modu (düz metin + en-tr)", test_riva_modu_duz_metin)
 
+def test_403_hizli_dur_ve_isaretle():
+    rows = [{"key": str(i), "source": f"Text {i}", "tr": "", "uyari": ""} for i in range(3)]
+
+    def fake_403(provider, model, system, payload):  # noqa: ANN001
+        raise T.AuthError("API kredisi/anahtarı reddedildi (403): Authorization failed")
+
+    cagri = {"n": 0}
+    def sayan_403(provider, model, system, payload):  # noqa: ANN001
+        cagri["n"] += 1
+        raise T.AuthError("403")
+
+    original = T.call_api
+    T.call_api = sayan_403
+    try:
+        out = T.translate_rows(rows, "source", "tr", provider="mistral", model="",
+                               glossary="", tone="", max_len=0, batch_size=8, retries=2)
+    finally:
+        T.call_api = original
+    assert cagri["n"] == 1, f"403 sonrası tekrar denememeli, çağrı={cagri['n']}"
+    for r in out:
+        assert "403" in (r.get("uyari") or ""), f"uyarı eksik: {r.get('uyari')}"
+        assert not (r.get("tr") or "").strip()
+
+
+def test_build_batches_akilli_paketleme():
+    rows = [{"key": str(i), "source": "x" * 100, "tr": ""} for i in range(20)]
+    # riva: her satır ayrı paket
+    riva_b = T.build_batches(rows, 8, True, "source")
+    assert len(riva_b) == 20
+    # talimat modeli: satır sınırı (8) → 3 paket (8+8+4)
+    b = T.build_batches(rows, 8, False, "source")
+    assert [len(x) for x in b] == [8, 8, 4]
+    # boyut bütçesi: 6000 karakter → 100'lük satırlarla 20 satır tek pakete sığar ama satır sınırı 8'i geçemez
+    tek = T.build_batches(rows[:3], 8, False, "source")
+    assert len(tek) == 1
+    # büyük satırlar bütçeyi zorlar: 2000'lik 5 satır, bütçe 6000 → 3+2
+    buyuk = [{"key": str(i), "source": "y" * 2000, "tr": ""} for i in range(5)]
+    b2 = T.build_batches(buyuk, 8, False, "source")
+    assert [len(x) for x in b2] == [3, 2], f"bütçe dilimlemesi: {[len(x) for x in b2]}"
+
+
+ok("403 hızlı dur + çıktıya işaretle", test_403_hizli_dur_ve_isaretle)
+ok("akıllı paketleme (build_batches)", test_build_batches_akilli_paketleme)
+
 print(f"\n{passed} test geçti.")

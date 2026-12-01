@@ -10,6 +10,7 @@
       defaultModel: "nvidia/riva-translate-4b-instruct-v2",
       suggestedModels: [
         "nvidia/riva-translate-4b-instruct-v2",
+        "google/gemma-3-4b-it",
         "moonshotai/kimi-k3.1-pro",
         "minimaxai/minimax-m3.1-flash",
         "nvidia/nemotron-3.5-lightning-30b-a3b"
