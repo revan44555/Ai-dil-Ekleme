@@ -4,6 +4,11 @@
   const U = (typeof window !== "undefined" && window.Utils) || require("./utils.js");
 
   const PROVIDERS = {
+    nvidia: {
+      url: "https://integrate.api.nvidia.com/v1/chat/completions",
+      defaultModel: "meta/llama-3.3-70b-instruct",
+      buildHeaders: (key) => ({ "Authorization": "Bearer " + key })
+    },
     mistral: {
       url: "https://api.mistral.ai/v1/chat/completions",
       defaultModel: "mistral-small-latest",

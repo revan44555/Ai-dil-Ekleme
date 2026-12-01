@@ -48,6 +48,13 @@ def test_qa():
     assert any("eksik kod parçası" in w for w in T.qa_check("Hi {x}", "Selam", 0))
 
 
+def test_saglayicilar():
+    assert T.PROVIDERS["nvidia"][2] == "NVIDIA_API_KEY"
+    assert T.PROVIDERS["nvidia"][0].startswith("https://integrate.api.nvidia.com")
+    assert T.PROVIDERS["mistral"][2] == "MISTRAL_API_KEY"
+    assert T.PROVIDERS["openai"][2] == "OPENAI_API_KEY"
+
+
 def test_json_array_ayrıştırma():
     assert T.extract_json_array('```json\n[{"i": 0, "t": "Başlat"}]\n```') == [{"i": 0, "t": "Başlat"}]
 
@@ -105,6 +112,7 @@ ok("kilit/çözme", test_lock_unlock)
 ok("bozuk token kurtarma", test_unlock_bozuk_token)
 ok("QA kuralları", test_qa)
 ok("JSON ayırma", test_json_array_ayrıştırma)
+ok("sağlayıcı tanımları", test_saglayicilar)
 ok("çeviri döngüsü (sahte API)", test_translate_rows_uctan_uca)
 ok("dosya işleme (sahte API)", test_process_file)
 

@@ -28,9 +28,19 @@ siteyi başkalarına denettirmek/tek tık çeviri için tarayıcı yolunu kullan
 4. 2 dakika içinde site açılır: `https://revan44555.github.io/Ai-dil-Ekleme/`
 
 ### Adım 1 — Actions'a AI anahtarı ver (~2 dakika, bir kere)
-1. [platform.mistral.ai](https://console.mistral.ai) → API Key → ücretsiz katman yeterli.
-2. GitHub'da: **Settings → Secrets and variables → Actions → New repository secret**.
-3. Name: `MISTRAL_API_KEY`, Value: anahtarın → **Add secret**.
+
+Üç sağlayıcı desteklenir; hepsi OpenAI-uyumlu API kullanır:
+
+| Sağlayıcı | Secret adı | Nereden | Not |
+|---|---|---|---|
+| **NVIDIA NIM** (önerilen) | `NVIDIA_API_KEY` | [build.nvidia.com](https://build.nvidia.com) → ücretsiz kredi | Llama 3.3 70B; hızlı ve cömert |
+| Mistral | `MISTRAL_API_KEY` | [console.mistral.ai](https://console.mistral.ai) | ücretsiz katman var |
+| OpenAI | `OPENAI_API_KEY` | [platform.openai.com](https://platform.openai.com) | ücretli, kart ister |
+
+GitHub'da: **Settings → Secrets and variables → Actions → New repository secret** →
+secret adını yukarıdaki tablodan seç → Value: anahtarın → **Add secret**.
+Elle tetiklerken sağlayıcıyı seçebilirsin; otomatik tetiklemede varsayılan `nvidia`.
+Anahtar yoksa koşu net bir hata mesajıyla durur, kısmi çeviri kaydetmez.
 
 ### Adım 2 — Günlük çeviri akışı (Actions yolu)
 ```
@@ -56,7 +66,7 @@ oyun.apk ──(tools/apk_strings.py extract)──▶ ceviri/girdi/metinler.csv
   Değişince Actions yeniden çalışır.
 - **Ton:** Elle tetiklerken **Actions → "Türkçe Çeviri (AI)" → Run workflow** → ton kutusuna yaz
   (ör. "Karanlık bir fantezi oyunu, resmî 'siz' dili").
-- **Sağlayıcı:** Elle tetiklerken `mistral`/`openai` seçebilirsin (OpenAI için `OPENAI_API_KEY` secret'ı).
+- **Sağlayıcı:** Elle tetiklerken `nvidia`/`mistral`/`openai` seçebilirsin.
 
 ---
 

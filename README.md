@@ -23,7 +23,8 @@ teknik rehber. Kendi oyunlarınızda veya geliştiriciden izin aldığınız iç
 
 AI'ı tarayıcı yerine GitHub'in sunucusunda çalıştırabilirsin — anahtar repo secret'ında kalır:
 
-1. Settings → Secrets and variables → Actions → `MISTRAL_API_KEY` secret'ını ekle.
+1. Settings → Secrets and variables → Actions → `NVIDIA_API_KEY` secret'ını ekle
+   ([build.nvidia.com](https://build.nvidia.com) ücretsiz anahtarı; alternatifler: `MISTRAL_API_KEY`, `OPENAI_API_KEY`).
 2. Çevrilecek CSV'yi `ceviri/girdi/` klasörüne koyup push'la (veya Actions → Run workflow).
 3. Sonuç `ceviri/cikti/` klasörüne otomatik commit'lenir.
 

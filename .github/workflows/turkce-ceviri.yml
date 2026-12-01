@@ -1,8 +1,10 @@
 name: "Türkçe Çeviri (AI)"
 
 # ceviri/girdi/ klasörüne CSV ekleyince veya "Run workflow" ile elle çalıştırın.
-# Gerekli secret: Settings → Secrets and variables → Actions → MISTRAL_API_KEY
-# (OpenAI kullanacaksanız: OPENAI_API_KEY + workflow_dispatch inputs'ta provider=openai)
+# Gerekli secret (kullandığınız sağlayıcıya göre biri):
+#   NVIDIA_API_KEY  (build.nvidia.com — ücretsiz kredi, önerilen)
+#   MISTRAL_API_KEY (console.mistral.ai)
+#   OPENAI_API_KEY  (platform.openai.com)
 
 on:
   push:
@@ -14,9 +16,9 @@ on:
     inputs:
       provider:
         description: "AI sağlayıcı"
-        default: "mistral"
+        default: "nvidia"
         type: choice
-        options: [mistral, openai]
+        options: [nvidia, mistral, openai]
       ton:
         description: "Çeviri tonu"
         default: "Oyuncuya 'sen' diliyle hitap eden samimi bir mobil oyun"
@@ -42,13 +44,14 @@ jobs:
 
       - name: AI ile çevir
         env:
+          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
           MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
         run: |
           python3 tools/actions_translate.py \
             --girdi "ceviri/girdi/*.csv" \
             --cikti "ceviri/cikti" \
-            --provider "${{ github.event.inputs.provider || 'mistral' }}" \
+            --provider "${{ github.event.inputs.provider || 'nvidia' }}" \
             --ton "${{ github.event.inputs.ton || 'Oyuncuya ''sen'' diliyle hitap eden samimi bir mobil oyun' }}" \
             --sozluk "ceviri/sozluk.txt"
 

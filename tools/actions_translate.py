@@ -36,6 +36,7 @@ PLACEHOLDER_PATTERNS = [
 
 TURKISH_CHARS = set("çğıİöşüÇĞİÖŞÜ")
 PROVIDERS = {
+    "nvidia": ("https://integrate.api.nvidia.com/v1/chat/completions", "meta/llama-3.3-70b-instruct", "NVIDIA_API_KEY"),
     "mistral": ("https://api.mistral.ai/v1/chat/completions", "mistral-small-latest", "MISTRAL_API_KEY"),
     "openai": ("https://api.openai.com/v1/chat/completions", "gpt-4o-mini", "OPENAI_API_KEY"),
 }
@@ -209,7 +210,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--girdi", required=True, help="girdi CSV kalıbı, ör: ceviri/girdi/*.csv")
     parser.add_argument("--cikti", default="ceviki/cikti", help="çıktı klasörü (varsayılan: ceviki/cikti)")
-    parser.add_argument("--provider", choices=["mistral", "openai"], default="mistral")
+    parser.add_argument("--provider", choices=["nvidia", "mistral", "openai"], default="nvidia")
     parser.add_argument("--model", default="")
     parser.add_argument("--sozluk", default="", help="sözlük dosyası (cevrilmeyecek terimler)")
     parser.add_argument("--ton", default="")

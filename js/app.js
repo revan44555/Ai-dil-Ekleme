@@ -165,7 +165,8 @@
   function toggleCustomUrl() {
     const p = $("#provider").value;
     $("#custom-url-row").classList.toggle("hidden", p !== "custom");
-    $("#model").placeholder = p === "mistral" ? "mistral-small-latest" :
+    $("#model").placeholder = p === "nvidia" ? "meta/llama-3.3-70b-instruct" :
+      p === "mistral" ? "mistral-small-latest" :
       p === "openai" ? "gpt-4o-mini" : p === "custom" ? "sağlayıcının modeli" : "";
     try { localStorage.setItem("aide-provider", p); } catch (e) { void e; }
   }
