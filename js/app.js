@@ -6,6 +6,7 @@
   const state = {
     doc: null,
     filename: null,
+    rawText: null,
     running: false,
     abort: null
   };
@@ -112,6 +113,82 @@
     logMsg("err", "İşlenmeyen söz hatası: " + ((r && r.message) || String(r)));
   });
 
+  /* ---------- Oturum kalıcılığı: dosya + çeviriler tarayıcıda otomatik saklanır ---------- */
+  let sessionTimer = null;
+  function scheduleSessionSave() {
+    if (sessionTimer) clearTimeout(sessionTimer);
+    sessionTimer = setTimeout(persistSession, 800);
+  }
+  async function persistSession() {
+    if (!state.doc || !state.filename || state.rawText == null) return;
+    try {
+      const colSel = state.doc.kind === "csv"
+        ? { src: $("#source-col").value, tgt: $("#target-col").value }
+        : null;
+      await Session.save(Session.snapshotFromDoc(state.doc, state.filename, state.rawText, colSel));
+    } catch (err) {
+      logMsg("warn", "Oturum kaydedilemedi — sebep: " + (err && err.message ? err.message : String(err)));
+    }
+  }
+  async function restoreSession() {
+    let snap;
+    try {
+      snap = await Session.load();
+    } catch (err) {
+      logMsg("warn", "Kayıtlı oturum okunamadı — sebep: " + (err && err.message ? err.message : String(err)));
+      return;
+    }
+    if (!snap || !snap.text || !snap.filename) return;
+    try {
+      state.doc = Parsers.detectAndParse(snap.filename, snap.text);
+      state.filename = snap.filename;
+      state.rawText = snap.text;
+      setupColumns();
+      if (snap.kind === "csv" && snap.colSel) {
+        const srcSel = $("#source-col");
+        const tgtSel = $("#target-col");
+        if ([...srcSel.options].some((o) => o.value === snap.colSel.src)) srcSel.value = snap.colSel.src;
+        if ([...tgtSel.options].some((o) => o.value === snap.colSel.tgt)) tgtSel.value = snap.colSel.tgt;
+        applyColumns();
+      }
+      Session.restoreTargets(state.doc, snap.targets);
+      renderTable();
+      state.doc.entries.forEach((e, i) => {
+        if (e.target && e.target.trim()) setStatus(i, "ok", "tamam");
+      });
+      $("#table-wrap").classList.remove("hidden");
+      $("#btn-translate").disabled = false;
+      $("#btn-export").disabled = false;
+      const filled = state.doc.entries.filter((e) => e.target && e.target.trim()).length;
+      logMsg("info", "Önceki oturum geri yüklendi: " + snap.filename + " · " +
+        state.doc.entries.length + " satır · " + filled + " çevrili (kayıt zamanı: " + snap.savedAt + ")");
+    } catch (err) {
+      logMsg("warn", "Kayıtlı oturum geri yüklenemedi — sebep: " + (err && err.message ? err.message : String(err)));
+      Session.clear().catch(() => logMsg("warn", "Bozuk oturum kaydı sililemedi."));
+    }
+  }
+  restoreSession();
+
+  const btnSessionClear = $("#btn-session-clear");
+  if (btnSessionClear) btnSessionClear.addEventListener("click", async () => {
+    if (!confirm("Kayıtlı çalışma (yüklenen dosya + tüm çeviriler) silinsin mi?")) return;
+    try {
+      await Session.clear();
+    } catch (err) {
+      logMsg("warn", "Oturum silinemedi — sebep: " + (err && err.message ? err.message : String(err)));
+      return;
+    }
+    state.doc = null;
+    state.filename = null;
+    state.rawText = null;
+    $("#table-wrap").classList.add("hidden");
+    $("#file-info").classList.add("hidden");
+    $("#progress-wrap").classList.add("hidden");
+    ["#btn-translate", "#btn-export", "#btn-export-report"].forEach((sel) => { $(sel).disabled = true; });
+    fileInput.value = "";
+    logMsg("info", "Oturum sıfırlandı — kayıtlı çalışma silindi.");
+  });
+
   /* ---------- Dosya yükleme ---------- */
   const dz = $("#dropzone");
   const fileInput = $("#file-input");
@@ -135,12 +212,14 @@
       else text = new TextDecoder("utf-8").decode(buf);
       state.doc = Parsers.detectAndParse(file.name, text);
       state.filename = file.name;
+      state.rawText = text;
       setupColumns();
       renderInfo(file);
       renderTable();
       $("#table-wrap").classList.remove("hidden");
       $("#btn-translate").disabled = false;
       $("#btn-export").disabled = false;
+      scheduleSessionSave();
     } catch (err) {
       logMsg("err", "Dosya okunamadı: " + (err && err.message ? err.message : String(err)));
       alert("Dosya okunamadı: " + err.message);
@@ -200,6 +279,7 @@
       e.target = tgtIdx >= 0 && e._cells.length > tgtIdx ? (e._cells[tgtIdx] || "") : "";
     }
     renderTable();
+    scheduleSessionSave();
   }
 
   /* ---------- Tablo ---------- */
@@ -222,6 +302,7 @@
       td.addEventListener("input", () => {
         const idx = Number(td.dataset.idx);
         state.doc.entries[idx].target = td.textContent;
+        scheduleSessionSave();
       });
     });
   }
@@ -376,8 +457,10 @@
         $("#progress-bar").style.width = pct + "%";
         const rate = (done / ((Date.now() - t0) / 1000)).toFixed(1);
         appendProgress(done + "/" + total + " satır çevrildi (" + rate + " satır/sn)");
+        scheduleSessionSave();
       }
     } finally {
+      persistSession();
       state.running = false;
       state.abort = null;
       $("#btn-translate").disabled = false;

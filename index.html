@@ -12,7 +12,7 @@
 <meta property="og:description" content="CSV/XLIFF/PO dosyanızı yükleyin; AI yer tutucuları koruyarak Türkçeye çevirir, QA kontrolünden geçirir. Anahtarınız yalnızca cihazınızda kalır.">
 <meta property="og:image" content="https://revan44555.github.io/Ai-dil-Ekleme/assets/hero.jpg">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="css/style.css?v=20">
+<link rel="stylesheet" href="css/style.css?v=21">
 </head>
 <body>
 
@@ -254,6 +254,14 @@
     </div>
 
     <div class="settings-group">
+      <h3>Oturum <span class="muted">— çalışmanız bu tarayıcıda otomatik kaydedilir</span></h3>
+      <p class="muted">Yüklediğiniz dosya ve çeviriler otomatik saklanır; siteye yeniden girdiğinizde kaldığınız yerden devam edersiniz. Veriler yalnızca kendi tarayıcınızda tutulur.</p>
+      <div class="btn-row">
+        <button type="button" id="btn-session-clear" class="danger">🗑 Oturumu Sıfırla</button>
+      </div>
+    </div>
+
+    <div class="settings-group">
       <h3>Sözlük — çevrilmeyecek / sabit kalacak terimler</h3>
       <label class="block-label"><span class="muted">Her satıra bir tane, "kelime = karşılık" veya sadece kelime:</span>
         <textarea id="glossary" rows="5" placeholder="Mana = Mana&#10;Ork = Ork&#10;Elrond"></textarea>
@@ -333,10 +341,11 @@
   </div>
 </footer>
 
-<script src="js/utils.js?v=20"></script>
-<script src="js/parsers.js?v=20"></script>
-<script src="js/suffix.js?v=20"></script>
-<script src="js/translate.js?v=20"></script>
-<script src="js/app.js?v=20"></script>
+<script src="js/utils.js?v=21"></script>
+<script src="js/parsers.js?v=21"></script>
+<script src="js/suffix.js?v=21"></script>
+<script src="js/translate.js?v=21"></script>
+<script src="js/session.js?v=21"></script>
+<script src="js/app.js?v=21"></script>
 </body>
 </html>

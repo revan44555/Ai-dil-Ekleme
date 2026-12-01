@@ -15,6 +15,8 @@ teknik rehber. Kendi oyunlarınızda veya geliştiriciden izin aldığınız iç
   - Sözlük (çevrilmeyecek terimler) ve ton ayarı.
   - Manuel mod: AI'sız elle doldurup QA çalıştırma.
   - **Ayarlar sekmesi:** teknik ayarlar (sağlayıcı, anahtar, sütun, model, davranış, sözlük) ayrı menüde.
+  - **Otomatik oturum kaydı:** yüklenen dosya ve çeviriler tarayıcıda (IndexedDB) saklanır;
+    siteye yeniden girince kaldığınız yerden devam edersiniz. Ayarlar'da sıfırlama düğmesi var.
   - **Log paneli:** hata ve uyarıların zaman damgalı kaydı — her hatanın sebebi yazar;
     log'u indirebilir veya sıfırlayabilirsiniz.
   - API anahtarı yalnızca tarayıcınızda saklanır; hiçbir veri sunucuya gönderilmez.
@@ -83,7 +85,8 @@ Ayrıştırıcı ve QA mantığı Node ile test edilir:
 ```bash
 node tests/parsers.test.js     # CSV/XLIFF/PO ayrıştırıcılar + QA (18 test)
 node tests/suffix.test.js      # ek uyumu motoru (36 test)
-node tests/translate.test.js   # model listesi + prompt (7 test)
+node tests/translate.test.js   # model listesi + prompt (10 test)
+node tests/session.test.js     # oturum kalıcılığı (8 test)
 node tests/utils.test.js       # yer tutucu kilidi + robot URL'leri (8 test)
 python3 tests/tools_test.py    # APK/Unity CLI araçları (7 test)
 python3 tests/actions_test.py  # Actions çeviri betiği (19 test)
