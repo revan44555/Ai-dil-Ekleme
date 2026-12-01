@@ -1,0 +1,36 @@
+name: "Testler"
+
+# Tüm push ve PR'larda birim testleri koşar — kırmızıysa dal birleşmez, sessiz bozukluk kalmaz.
+on:
+  push:
+    branches: [main, deneme-surumu]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Depoyu al
+        uses: actions/checkout@v4
+
+      - name: Node kur
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Python kur
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: JS testleri
+        run: |
+          for t in tests/*.test.js; do
+            echo "== $t"
+            node "$t"
+          done
+
+      - name: Python testleri
+        run: |
+          python3 tests/tools_test.py
+          python3 tests/actions_test.py

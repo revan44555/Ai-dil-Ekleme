@@ -81,13 +81,15 @@ python3 -m http.server 8080
 Ayrıştırıcı ve QA mantığı Node ile test edilir:
 
 ```bash
-node tests/parsers.test.js     # CSV/XLIFF/PO ayrıştırıcılar + QA (17 test)
-node tests/suffix.test.js      # ek uyumu motoru (31 test)
+node tests/parsers.test.js     # CSV/XLIFF/PO ayrıştırıcılar + QA (18 test)
+node tests/suffix.test.js      # ek uyumu motoru (36 test)
 node tests/translate.test.js   # model listesi + prompt (7 test)
 node tests/utils.test.js       # yer tutucu kilidi + robot URL'leri (8 test)
-python3 tests/tools_test.py    # APK/Unity CLI araçları (6 test)
+python3 tests/tools_test.py    # APK/Unity CLI araçları (7 test)
 python3 tests/actions_test.py  # Actions çeviri betiği (19 test)
 ```
+
+Push ve PR'larda testler GitHub Actions'ta da koşar (`.github/workflows/test.yml`).
 
 ## Sorumluluk reddi
 

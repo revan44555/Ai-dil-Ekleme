@@ -370,7 +370,8 @@
           if (r.warnings.length) setStatus(r.i, "warn", "uyarı: " + r.warnings[0]);
           else setStatus(r.i, "ok", "tamam");
         }
-        done += batch.length;
+        // Yalnızca gerçekten çevrilen satırlar sayılır; boş dönenler uyarıyla işaretlenir
+        done += results.filter((r) => r.translated && r.translated.trim()).length;
         const pct = Math.round((done / total) * 100);
         $("#progress-bar").style.width = pct + "%";
         const rate = (done / ((Date.now() - t0) / 1000)).toFixed(1);
@@ -459,11 +460,6 @@
   function robotStatus(text) {
     const el = $("#robot-status");
     if (el) el.textContent = text;
-  }
-
-  function robotStatusHtml(html) {
-    const el = $("#robot-status");
-    if (el) el.innerHTML = html;
   }
 
   function showRobotLink(url) {

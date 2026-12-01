@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import re
 import shutil
 import subprocess
 import sys
@@ -43,6 +44,16 @@ def android_escape(value: str) -> str:
     return s
 
 
+ANDROID_UNESCAPE = re.compile(r"\\(.)")
+
+
+def android_unescape(value: str) -> str:
+    """Android kaçış dizilerini çözer (\\n, \\t, \\', \\", \\\\).
+    XML kaçışları (&amp; vb.) ElementTree tarafından zaten çözülür; bunlar çözülmez.
+    Çözülmezse extract→inject döngüsünde metin çift kaçılır ve bozulur."""
+    return ANDROID_UNESCAPE.sub(lambda m: {"n": "\n", "t": "\t"}.get(m.group(1), m.group(1)), value)
+
+
 def parse_strings_xml(path: Path) -> dict[str, tuple[str, bool]]:
     """strings.xml → {ad: (değer, çevrilebilir mi)}"""
     tree = ET.parse(path)
@@ -54,7 +65,11 @@ def parse_strings_xml(path: Path) -> dict[str, tuple[str, bool]]:
         translatable = (
             el.get(f"{{{ANDROID_NS}}}translatable", el.get("translatable", "true")) != "false"
         )
-        out[name] = ("".join(el.itertext()), translatable)
+        value = android_unescape("".join(el.itertext()))
+        # Beyaz boşluğu korumak için sarmalanan çift tırnağı kaldır
+        if len(value) >= 2 and value.startswith('"') and value.endswith('"'):
+            value = value[1:-1]
+        out[name] = (value, translatable)
     return out
 
 

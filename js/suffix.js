@@ -30,14 +30,14 @@
 
   // İki biçimli ek: -e/-a
   function harmonyEA(word) {
-    const v = lastVowel(word);
+    const v = lastVowelOf(word);
     if (!v) return "e";
     return "eiöü".includes(v) ? "e" : "a";
   }
 
   // Dört biçimli ek: -i/-ı/-u/-ü
   function harmonyI(word) {
-    const v = lastVowel(word);
+    const v = lastVowelOf(word);
     const map = { e: "i", i: "i", ö: "ü", ü: "ü", a: "ı", ı: "ı", o: "u", u: "u" };
     return map[v] || "i";
   }
@@ -49,7 +49,20 @@
   }
 
   // Yumuşama: p/ç/t çok heceli sözcüklerde, k ise ünsüz+k kalıbında da yumuşar (renk→rengin).
-  // Bilinen sınır: gök→göğü gibi k→ğ örnekleri ve bazı düzensiz alıntılar kapsam dışıdır.
+  // İstisna: Arapça kökenli -at bitişli alıntılar (saat, hayat, sanat) ve -iyet bitişliler
+  // yumuşamaz (saat → saate, medeniyet → medeniyeti). Türkçe kökenli kanat gibi sözler yumuşar.
+  // Bilinen sınır: gök→göğü gibi k→ğ örnekleri ve daha nadir düzensiz alıntılar kapsam dışıdır.
+  const SOFTEN_EXCEPTIONS = new Set(["saat", "hayat", "sanat"]);
+  // Uzun a'lı alıntılar front uyum ister: saat → saate/saati/saatte/saatler
+  const FRONT_HARMONY_EXCEPTIONS = new Set(["saat"]);
+
+  function lastVowelOf(word) {
+    const v = lastVowel(word);
+    const bare = [...word].map(trLower).join("");
+    if (FRONT_HARMONY_EXCEPTIONS.has(bare)) return "e";
+    return v;
+  }
+
   function soften(word) {
     const last = word[word.length - 1];
     const low = trLower(last);
@@ -57,6 +70,8 @@
     const nk = word.length >= 2 && low === "k" && !VOWELS.includes(trLower(word[word.length - 2]));
     const applies = (multi && SOFTEN[low] !== undefined) || nk;
     if (applies) {
+      const bare = [...word].map(trLower).join("");
+      if (SOFTEN_EXCEPTIONS.has(bare) || bare.endsWith("iyet")) return word;
       const replacement = SOFTEN[low];
       return word.slice(0, -1) + (last === low ? replacement : replacement.toLocaleUpperCase("tr-TR"));
     }

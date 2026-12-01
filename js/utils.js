@@ -19,14 +19,12 @@
   function lockPlaceholders(text) {
     const locks = [];
     let locked = text;
-    let n = 0;
     for (const re of PLACEHOLDER_PATTERNS) {
       locked = locked.replace(re, (m) => {
         const id = LOCK_PREFIX + (locks.length) + LOCK_SUFFIX;
         locks.push(m);
         return id;
       });
-      void n;
     }
     return { locked, locks };
   }

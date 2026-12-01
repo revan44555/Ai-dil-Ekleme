@@ -46,6 +46,24 @@ def test_strings_xml_roundtrip():
         assert 'name="q">Ve \\"kesme\\"' in raw or 'Ve \\"kesme\\"' in raw
 
 
+def test_android_escape_roundtrip():
+    """extract→inject döngüsü birebir olmalı: yazılan değer kaçışlarıyla geri aynı okunmalı."""
+    samples = {
+        "a": "Merhaba 'dünya' \"test\"",
+        "b": "Satır1\nSatır2",
+        "c": "  boşluklu  ",
+        "d": "%1$s & <b>kod</b>",
+        "e": "back\\slash",
+        "f": "Ali'nin oyunu",
+    }
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "strings.xml"
+        A.write_strings_xml(path, samples)
+        parsed = {k: v for k, (v, _) in A.parse_strings_xml(path).items()}
+    for k, s in samples.items():
+        assert parsed[k] == s, f"{k}: {s!r} → {parsed[k]!r}"
+
+
 def test_merge():
     existing = {"a": "eski", "b": "korunan"}
     merged = A.merge_translations(existing, {"a": "yeni", "c": ""})
@@ -91,6 +109,7 @@ def test_utf16_runs():
 
 ok("android_escape", test_android_escape)
 ok("strings.xml yaz/oku döngüsü", test_strings_xml_roundtrip)
+ok("android_escape extract→inject round-trip", test_android_escape_roundtrip)
 ok("çeviri birleştirme", test_merge)
 ok("translatable=false dışlanır", test_translatable_false)
 ok("UTF-8 metin taraması", test_utf8_runs)
