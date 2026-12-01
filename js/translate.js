@@ -45,6 +45,19 @@
         "HTTP-Referer": "https://revan44555.github.io/Ai-dil-Ekleme/",
         "X-Title": "AI Dil Ekleme"
       })
+    },
+    google: {
+      url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+      modelsUrl: "https://generativelanguage.googleapis.com/v1beta/models",
+      defaultModel: "gemma-4-31b-it",
+      suggestedModels: [
+        "gemma-4-31b-it",
+        "gemma-4-26b-a4b-it",
+        "gemini-3.8-flash",
+        "gemini-3.6-flash",
+        "gemini-3.5-flash-lite"
+      ],
+      buildHeaders: (key) => ({ "Authorization": "Bearer " + key })
     }
   };
 
@@ -157,9 +170,10 @@
       throw new Error("Model listesi alınamadı (" + res.status + ").");
     }
     const data = await res.json();
-    const items = (data && data.data) || data || [];
+    const items = (data && data.data) || (data && data.models) || data || [];
     return items
-      .map((m) => (typeof m === "string" ? m : m && m.id))
+      .filter((m) => typeof m === "string" || !m || !m.supportedGenerationMethods || m.supportedGenerationMethods.includes("generateContent"))
+      .map((m) => (typeof m === "string" ? m : m && (m.id || String(m.name || "").replace(/^models\//, ""))))
       .filter(Boolean)
       .sort();
   }

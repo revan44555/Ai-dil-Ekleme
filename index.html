@@ -12,7 +12,7 @@
 <meta property="og:description" content="CSV/XLIFF/PO dosyanızı yükleyin; AI yer tutucuları koruyarak Türkçeye çevirir, QA kontrolünden geçirir. Anahtarınız yalnızca cihazınızda kalır.">
 <meta property="og:image" content="https://revan44555.github.io/Ai-dil-Ekleme/assets/hero.jpg">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="css/style.css?v=16">
+<link rel="stylesheet" href="css/style.css?v=17">
 </head>
 <body>
 
@@ -197,6 +197,7 @@
           <select id="provider">
             <option value="nvidia" disabled>NVIDIA Riva — yalnızca Actions robotuyla kullanılır</option>
             <option value="openrouter" selected>OpenRouter — tek anahtarla birçok model (ücretsiz modelleri var)</option>
+            <option value="google">Google AI Studio (Gemma/Gemini) — ücretsiz kota, tarayıcıdan çalışır</option>
             <option value="mistral">Mistral AI</option>
             <option value="openai">OpenAI</option>
             <option value="custom">Özel adres (OpenAI-uyumlu, gelişmiş)</option>
@@ -208,7 +209,7 @@
           <label class="inline"><input type="checkbox" id="save-key" checked> Bu cihazda sakla</label>
         </label>
       </div>
-      <p class="muted">Anahtarınız yalnızca tarayıcınızda saklanır, sunucuya gitmez. Anahtarsız denemek için yukarıdaki robotu kullanın veya OpenRouter'ın :free modellerini deneyin (ücretsiz hesapta yaklaşık günde 50 istek).</p>
+      <p class="muted">Anahtarınız yalnızca tarayıcınızda saklanır, sunucuya gitmez. Anahtar almak: OpenRouter → openrouter.ai/keys, Google AI Studio → aistudio.google.com/apikey (kredi kartı gerekmez; Gemma modellerinde günde ~14.400 istek). Anahtarsız denemek için yukarıdaki robotu kullanın.</p>
     </div>
 
     <div class="settings-group">
@@ -316,10 +317,10 @@
   </div>
 </footer>
 
-<script src="js/utils.js?v=16"></script>
-<script src="js/parsers.js?v=16"></script>
-<script src="js/suffix.js?v=16"></script>
-<script src="js/translate.js?v=16"></script>
-<script src="js/app.js?v=16"></script>
+<script src="js/utils.js?v=17"></script>
+<script src="js/parsers.js?v=17"></script>
+<script src="js/suffix.js?v=17"></script>
+<script src="js/translate.js?v=17"></script>
+<script src="js/app.js?v=17"></script>
 </body>
 </html>

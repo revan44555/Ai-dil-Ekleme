@@ -22,6 +22,35 @@ test("openrouter sağlayıcısı ücretsiz modellerle tanımlı", () => {
   assert.ok(h["X-Title"]);
 });
 
+test("google (AI Studio) sağlayıcısı OpenAI-uyumlu uçla tanımlı", () => {
+  const p = T.PROVIDERS.google;
+  assert.equal(p.url, "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions");
+  assert.ok(p.modelsUrl.endsWith("/v1beta/models"));
+  assert.equal(p.defaultModel, "gemma-4-31b-it");
+  assert.ok(p.suggestedModels.includes("gemma-4-31b-it"));
+  assert.equal(p.buildHeaders("gsk").Authorization, "Bearer gsk");
+});
+
+test("listModels Google biçimini (models/name) id'ye çevirir ve üretici olmayanları eler", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({ models: [
+      { name: "models/gemma-4-31b-it", supportedGenerationMethods: ["generateContent"] },
+      { name: "models/gemini-3.8-flash", supportedGenerationMethods: ["generateContent", "countTokens"] },
+      { name: "models/text-embedding-004", supportedGenerationMethods: ["embedContent"] },
+      { name: "models/imagen-4", supportedGenerationMethods: ["predictLongRunning"] }
+    ] })
+  });
+  try {
+    const ids = await T.listModels({ provider: "google", apiKey: "gsk" });
+    assert.deepEqual(ids, ["gemini-3.8-flash", "gemma-4-31b-it"]);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test("listModels yanıtı sıralı kimlik listesine dönüşür", async () => {
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (url, opts) => {
