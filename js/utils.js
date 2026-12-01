@@ -58,7 +58,7 @@
     return { missing, leftover };
   }
 
-  const TURKISH_CHARS = /ç|ğ|ı|İ|ö|ş|ü|Ç|Ğ|İ|Ö|Ş|Ü/g;
+  const TURKISH_CHARS = /[çğıİöşüÇĞİÖŞÜ]/;
 
   function hasTurkishChars(text) {
     return TURKISH_CHARS.test(text);
