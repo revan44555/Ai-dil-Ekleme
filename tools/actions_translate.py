@@ -21,6 +21,7 @@ import os
 import re
 import sys
 import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -40,6 +41,26 @@ PROVIDERS = {
     "mistral": ("https://api.mistral.ai/v1/chat/completions", "mistral-small-latest", "MISTRAL_API_KEY"),
     "openai": ("https://api.openai.com/v1/chat/completions", "gpt-4o-mini", "OPENAI_API_KEY"),
 }
+MODELS_URL = {
+    "nvidia": "https://integrate.api.nvidia.com/v1/models",
+    "mistral": "https://api.mistral.ai/v1/models",
+    "openai": "https://api.openai.com/v1/models",
+}
+
+
+def list_models(provider: str) -> list[str]:
+    """Anahtarın erişebildiği model kimliklerini GET /v1/models ile getirir."""
+    _, _, key_env = PROVIDERS[provider]
+    key = os.environ.get(key_env)
+    if not key:
+        raise RuntimeError(f"{key_env} ortam değişkeni ayarlanmamış.")
+    req = urllib.request.Request(MODELS_URL[provider], headers={"Authorization": f"Bearer {key}"})
+    with urllib.request.urlopen(req, timeout=60) as resp:
+        data = json.loads(resp.read().decode("utf-8"))
+    items = data.get("data", data) if isinstance(data, dict) else data
+    return sorted(
+        (m.get("id", "") if isinstance(m, dict) else str(m)) for m in (items or [])
+    )
 
 
 def lock_placeholders(text: str) -> tuple[str, list[str]]:
@@ -130,8 +151,21 @@ def call_api(provider: str, model: str, system: str, payload: str) -> str:
         url, data=body, method="POST",
         headers={"Content-Type": "application/json", "Authorization": f"Bearer {key}"},
     )
-    with urllib.request.urlopen(req, timeout=120) as resp:
-        data = json.loads(resp.read().decode("utf-8"))
+    try:
+        with urllib.request.urlopen(req, timeout=120) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as err:
+        detail = ""
+        try:
+            detail = err.read().decode("utf-8", "replace")[:300]
+        except OSError:
+            pass
+        if err.code in (404, 410):
+            raise RuntimeError(
+                f"Model bulunamadı ({err.code}) — sağlayıcı bu modeli emekli etmiş olabilir. "
+                f"Güncel liste: python3 tools/actions_translate.py --list-models --provider {provider}"
+            ) from err
+        raise RuntimeError(f"API hatası {err.code}: {detail}") from err
     return data["choices"][0]["message"]["content"]
 
 
@@ -212,11 +246,18 @@ def main() -> None:
     parser.add_argument("--cikti", default="ceviki/cikti", help="çıktı klasörü (varsayılan: ceviki/cikti)")
     parser.add_argument("--provider", choices=["nvidia", "mistral", "openai"], default="nvidia")
     parser.add_argument("--model", default="")
+    parser.add_argument("--list-models", action="store_true",
+                        help="anahtarın erişebildiği model kimliklerini yazdır ve çık")
     parser.add_argument("--sozluk", default="", help="sözlük dosyası (cevrilmeyecek terimler)")
     parser.add_argument("--ton", default="")
     parser.add_argument("--max-len", type=int, default=0)
     parser.add_argument("--batch", type=int, default=8)
     args = parser.parse_args()
+
+    if args.list_models:
+        for mid in list_models(args.provider):
+            print(mid)
+        return
 
     glossary = ""
     if args.sozluk and Path(args.sozluk).exists():

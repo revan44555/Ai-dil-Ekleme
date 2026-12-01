@@ -55,6 +55,50 @@ def test_saglayicilar():
     assert T.PROVIDERS["openai"][2] == "OPENAI_API_KEY"
 
 
+def test_model_listesi_url_ve_list_models():
+    for p in ("nvidia", "mistral", "openai"):
+        assert T.MODELS_URL[p].endswith("/v1/models")
+
+    class FakeResp:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def read(self):
+            return b'{"data": [{"id": "meta/llama-3.3-70b-instruct"}, {"id": "qwen/qwen2.5-72b-instruct"}]}'
+
+    import os
+    import urllib.request as _ur
+    orig_urlopen = _ur.urlopen
+    _ur.urlopen = lambda req, timeout=None: FakeResp()
+    saved = os.environ.get("NVIDIA_API_KEY")
+    os.environ["NVIDIA_API_KEY"] = "test-key"
+    try:
+        ids = T.list_models("nvidia")
+    finally:
+        _ur.urlopen = orig_urlopen
+        if saved is None:
+            os.environ.pop("NVIDIA_API_KEY", None)
+        else:
+            os.environ["NVIDIA_API_KEY"] = saved
+    assert ids == ["meta/llama-3.3-70b-instruct", "qwen/qwen2.5-72b-instruct"]
+
+
+def test_list_models_anahtarsiz():
+    import os
+    saved = os.environ.pop("NVIDIA_API_KEY", None)
+    try:
+        T.list_models("nvidia")
+        raise AssertionError("hata beklenmişti")
+    except RuntimeError as e:
+        assert "NVIDIA_API_KEY" in str(e)
+    finally:
+        if saved is not None:
+            os.environ["NVIDIA_API_KEY"] = saved
+
+
 def test_json_array_ayrıştırma():
     assert T.extract_json_array('```json\n[{"i": 0, "t": "Başlat"}]\n```') == [{"i": 0, "t": "Başlat"}]
 
@@ -113,6 +157,8 @@ ok("bozuk token kurtarma", test_unlock_bozuk_token)
 ok("QA kuralları", test_qa)
 ok("JSON ayırma", test_json_array_ayrıştırma)
 ok("sağlayıcı tanımları", test_saglayicilar)
+ok("model listesi (sahte API)", test_model_listesi_url_ve_list_models)
+ok("model listesi anahtarsız hata", test_list_models_anahtarsiz)
 ok("çeviri döngüsü (sahte API)", test_translate_rows_uctan_uca)
 ok("dosya işleme (sahte API)", test_process_file)
 

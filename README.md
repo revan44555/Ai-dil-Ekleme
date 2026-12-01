@@ -28,7 +28,7 @@ AI'ı tarayıcı yerine GitHub'in sunucusunda çalıştırabilirsin — anahtar 
 2. Çevrilecek CSV'yi `ceviri/girdi/` klasörüne koyup push'la (veya Actions → Run workflow).
 3. Sonuç `ceviri/cikti/` klasörüne otomatik commit'lenir.
 
-Detaylı akış ve şema: [docs/ROADMAP.md](docs/ROADMAP.md)
+Model seçimi ve kalite rehberi: [docs/MODELLER.md](docs/MODELLER.md) · Detaylı akış ve şema: [docs/ROADMAP.md](docs/ROADMAP.md)
 
 ## Komut satırı araçları
 
@@ -78,10 +78,11 @@ python3 -m http.server 8080
 Ayrıştırıcı ve QA mantığı Node ile test edilir:
 
 ```bash
-node tests/parsers.test.js   # CSV/XLIFF/PO ayrıştırıcılar + QA (10 test)
-node tests/suffix.test.js    # ek uyumu motoru (31 test)
-python3 tests/tools_test.py  # APK/Unity CLI araçları (6 test)
-python3 tests/actions_test.py  # Actions çeviri betiği (6 test)
+node tests/parsers.test.js     # CSV/XLIFF/PO ayrıştırıcılar + QA (10 test)
+node tests/suffix.test.js      # ek uyumu motoru (31 test)
+node tests/translate.test.js   # model listesi + prompt (4 test)
+python3 tests/tools_test.py    # APK/Unity CLI araçları (6 test)
+python3 tests/actions_test.py  # Actions çeviri betiği (9 test)
 ```
 
 ## Sorumluluk reddi

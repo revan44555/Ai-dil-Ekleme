@@ -147,7 +147,11 @@
       <label id="custom-url-row" class="hidden">Özel API adresi:
         <input type="text" id="custom-url" placeholder="https://.../v1/chat/completions">
       </label>
-      <label>Model: <input type="text" id="model" placeholder="mistral-small-latest / gpt-4o-mini ..."></label>
+      <label>Model: <input type="text" id="model" list="model-list" placeholder="Boş bırakılırsa sağlayıcı varsayılanı kullanılır">
+        <span class="muted" id="model-hint"></span>
+        <button type="button" id="btn-models" title="Anahtarınızın erişebildiği gerçek model listesini sağlayıcıdan çeker">🔄 Modelleri Getir</button>
+      </label>
+      <datalist id="model-list"></datalist>
     </div>
 
     <div class="row">

@@ -165,11 +165,41 @@
   function toggleCustomUrl() {
     const p = $("#provider").value;
     $("#custom-url-row").classList.toggle("hidden", p !== "custom");
-    $("#model").placeholder = p === "nvidia" ? "meta/llama-3.3-70b-instruct" :
-      p === "mistral" ? "mistral-small-latest" :
-      p === "openai" ? "gpt-4o-mini" : p === "custom" ? "sağlayıcının modeli" : "";
+    const prov = window.Translator && Translator.PROVIDERS[p];
+    fillModelSuggestions(prov ? prov.suggestedModels || [] : []);
+    $("#model-hint").textContent = prov ? "Varsayılan: " + prov.defaultModel : "";
     try { localStorage.setItem("aide-provider", p); } catch (e) { void e; }
   }
+
+  function fillModelSuggestions(ids) {
+    const dl = $("#model-list");
+    dl.innerHTML = "";
+    for (const id of ids) {
+      const opt = document.createElement("option");
+      opt.value = id;
+      dl.appendChild(opt);
+    }
+  }
+
+  $("#btn-models").addEventListener("click", async () => {
+    const apiKey = keyInput.value.trim();
+    if (!apiKey) { alert("Model listesini çekmek için API anahtarı gerekli."); keyInput.focus(); return; }
+    const btn = $("#btn-models");
+    btn.disabled = true;
+    try {
+      const ids = await Translator.listModels({
+        provider: $("#provider").value,
+        baseUrl: $("#custom-url").value.trim(),
+        apiKey
+      });
+      fillModelSuggestions(ids);
+      $("#model-hint").textContent = ids.length + " model bulundu — listeden seçebilirsiniz.";
+    } catch (err) {
+      alert("Model listesi alınamadı: " + err.message);
+    } finally {
+      btn.disabled = false;
+    }
+  });
 
   $("#model").addEventListener("change", () => {
     try { localStorage.setItem("aide-model", $("#model").value); } catch (e) { void e; }

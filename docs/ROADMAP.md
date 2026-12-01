@@ -33,13 +33,15 @@ siteyi başkalarına denettirmek/tek tık çeviri için tarayıcı yolunu kullan
 
 | Sağlayıcı | Secret adı | Nereden | Not |
 |---|---|---|---|
-| **NVIDIA NIM** (önerilen) | `NVIDIA_API_KEY` | [build.nvidia.com](https://build.nvidia.com) → ücretsiz kredi | Llama 3.3 70B; hızlı ve cömert |
+| **NVIDIA NIM** (önerilen) | `NVIDIA_API_KEY` | [build.nvidia.com](https://build.nvidia.com) → ücretsiz (rate limit tabanlı) | Llama 3.3 70B varsayılan; katalog için `--list-models` |
 | Mistral | `MISTRAL_API_KEY` | [console.mistral.ai](https://console.mistral.ai) | ücretsiz katman var |
 | OpenAI | `OPENAI_API_KEY` | [platform.openai.com](https://platform.openai.com) | ücretli, kart ister |
 
 GitHub'da: **Settings → Secrets and variables → Actions → New repository secret** →
 secret adını yukarıdaki tablodan seç → Value: anahtarın → **Add secret**.
-Elle tetiklerken sağlayıcıyı seçebilirsin; otomatik tetiklemede varsayılan `nvidia`.
+Elle tetiklerken sağlayıcıyı **ve model kimliğini** (boş bırakılırsa varsayılan) seçebilirsin;
+otomatik tetiklemede varsayılan `nvidia` + `meta/llama-3.3-70b-instruct`.
+Model kısmının derin detayları ve kalite araştırması: [docs/MODELLER.md](MODELLER.md).
 Anahtar yoksa koşu net bir hata mesajıyla durur, kısmi çeviri kaydetmez.
 
 ### Adım 2 — Günlük çeviri akışı (Actions yolu)

@@ -19,6 +19,9 @@ on:
         default: "nvidia"
         type: choice
         options: [nvidia, mistral, openai]
+      model:
+        description: "Model kimliği (boşsa sağlayıcı varsayılanı; güncel liste: --list-models)"
+        default: ""
       ton:
         description: "Çeviri tonu"
         default: "Oyuncuya 'sen' diliyle hitap eden samimi bir mobil oyun"
@@ -52,6 +55,7 @@ jobs:
             --girdi "ceviri/girdi/*.csv" \
             --cikti "ceviri/cikti" \
             --provider "${{ github.event.inputs.provider || 'nvidia' }}" \
+            --model "${{ github.event.inputs.model }}" \
             --ton "${{ github.event.inputs.ton || 'Oyuncuya ''sen'' diliyle hitap eden samimi bir mobil oyun' }}" \
             --sozluk "ceviri/sozluk.txt"
 

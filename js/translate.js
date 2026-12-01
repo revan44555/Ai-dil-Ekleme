@@ -6,17 +6,28 @@
   const PROVIDERS = {
     nvidia: {
       url: "https://integrate.api.nvidia.com/v1/chat/completions",
+      modelsUrl: "https://integrate.api.nvidia.com/v1/models",
       defaultModel: "meta/llama-3.3-70b-instruct",
+      suggestedModels: [
+        "meta/llama-3.3-70b-instruct",
+        "qwen/qwen2.5-72b-instruct",
+        "deepseek-ai/deepseek-v3.1",
+        "mistralai/mistral-large-2-instruct"
+      ],
       buildHeaders: (key) => ({ "Authorization": "Bearer " + key })
     },
     mistral: {
       url: "https://api.mistral.ai/v1/chat/completions",
+      modelsUrl: "https://api.mistral.ai/v1/models",
       defaultModel: "mistral-small-latest",
+      suggestedModels: ["mistral-small-latest", "mistral-medium-latest", "mistral-large-latest"],
       buildHeaders: (key) => ({ "Authorization": "Bearer " + key })
     },
     openai: {
       url: "https://api.openai.com/v1/chat/completions",
+      modelsUrl: "https://api.openai.com/v1/models",
       defaultModel: "gpt-4o-mini",
+      suggestedModels: ["gpt-4o-mini", "gpt-4o"],
       buildHeaders: (key) => ({ "Authorization": "Bearer " + key })
     }
   };
@@ -81,12 +92,41 @@
     if (!res.ok) {
       let detail = "";
       try { detail = (await res.text()).slice(0, 300); } catch (e) { void e; }
+      if (res.status === 404 || res.status === 410) {
+        throw new Error("Model bulunamadı (" + res.status + ") — sağlayıcı bu modeli emekli etmiş olabilir. 'Modelleri Getir' ile anahtarınızın erişebildiği güncel listeyi çekin. " + detail);
+      }
       throw new Error("API hatası " + res.status + ": " + detail);
     }
     const data = await res.json();
     const content = data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
     if (!content) throw new Error("API yanıtı beklenmeyen biçimde.");
     return content;
+  }
+
+  /** Sağlayıcının /v1/models uç noktasından anahtarın erişebildiği model kimliklerini getirir. */
+  async function listModels({ provider, baseUrl, apiKey, signal }) {
+    let url, headers;
+    if (provider === "custom") {
+      if (!baseUrl) throw new Error("Özel API adresi boş.");
+      url = baseUrl.replace(/\/chat\/completions\/?$/, "/models");
+      headers = { "Authorization": "Bearer " + apiKey };
+    } else {
+      const p = PROVIDERS[provider];
+      if (!p || !p.modelsUrl) throw new Error("Bu sağlayıcıda model listesi alınamaz.");
+      url = p.modelsUrl;
+      headers = p.buildHeaders(apiKey);
+    }
+    const res = await fetch(url, { headers: Object.assign({ "Accept": "application/json" }, headers), signal });
+    if (!res.ok) {
+      if (res.status === 401 || res.status === 403) throw new Error("API anahtarı reddedildi (" + res.status + ") — anahtarı kontrol edin.");
+      throw new Error("Model listesi alınamadı (" + res.status + ").");
+    }
+    const data = await res.json();
+    const items = (data && data.data) || data || [];
+    return items
+      .map((m) => (typeof m === "string" ? m : m && m.id))
+      .filter(Boolean)
+      .sort();
   }
 
   /** Bir yığını (girdi listesi) çevirir. items: [{i, text}] → [{i, translated, warnings}] */
@@ -160,6 +200,7 @@
   const Translator = {
     PROVIDERS,
     buildSystemPrompt,
+    listModels,
     translateBatch,
     qaCheck,
     lockPlaceholders: U.lockPlaceholders,
