@@ -39,7 +39,12 @@
 
   async function loadFile(file) {
     try {
-      const text = await file.text();
+      const buf = await file.arrayBuffer();
+      const head = new Uint8Array(buf, 0, 2);
+      let text;
+      if (head[0] === 0xff && head[1] === 0xfe) text = new TextDecoder("utf-16le").decode(buf);
+      else if (head[0] === 0xfe && head[1] === 0xff) text = new TextDecoder("utf-16be").decode(buf);
+      else text = new TextDecoder("utf-8").decode(buf);
       state.doc = Parsers.detectAndParse(file.name, text);
       state.filename = file.name;
       setupColumns();

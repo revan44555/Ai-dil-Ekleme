@@ -7,7 +7,8 @@
   /* ---------- CSV ---------- */
 
   // RFC 4180 uyumlu küçük CSV ayrıştırıcı (tırnaklı alanlar ve gömülü satır sonları destekli)
-  function parseCSV(text) {
+  function parseCSV(text, delim) {
+    delim = delim || ",";
     const rows = [];
     let row = [];
     let field = "";
@@ -24,8 +25,7 @@
         field += c; i++; continue;
       }
       if (c === '"') { inQuotes = true; i++; continue; }
-      if (c === ",") { row.push(field); field = ""; i++; continue; }
-      if (c === "\r") { i++; continue; }
+      if (c === delim) { row.push(field); field = ""; i++; continue; }
       if (c === "\n") { row.push(field); rows.push(row); row = []; field = ""; i++; continue; }
       field += c; i++;
     }
@@ -33,14 +33,32 @@
     return rows;
   }
 
-  function csvEscape(v) {
+  // Ayraç algılama: Türkçe Excel ';' kullanır, Google Sheets tab, standart virgül
+  function sniffDelimiter(text) {
+    const firstLine = text.split("\n", 1)[0] || "";
+    let inQuotes = false;
+    const counts = { ",": 0, ";": 0, "\t": 0 };
+    for (const c of firstLine) {
+      if (c === '"') { inQuotes = !inQuotes; continue; }
+      if (!inQuotes && Object.prototype.hasOwnProperty.call(counts, c)) counts[c]++;
+    }
+    let best = ",";
+    if (counts[";"] > counts[best]) best = ";";
+    if (counts["\t"] > counts[best]) best = "\t";
+    return best;
+  }
+
+  function csvEscape(v, delim) {
     v = String(v == null ? "" : v);
-    if (/[",\n\r]/.test(v)) return '"' + v.replace(/"/g, '""') + '"';
+    const d = delim || ",";
+    if (/[",\n\r]/.test(v) || v.includes(d)) return '"' + v.replace(/"/g, '""') + '"';
     return v;
   }
 
   function parseCsvDoc(text) {
-    const rows = parseCSV(text);
+    const normalized = text.replace(/\r\n?/g, "\n"); // CRLF ve tek başına CR satır sonları
+    const delim = sniffDelimiter(normalized);
+    const rows = parseCSV(normalized, delim);
     if (rows.length < 1) throw new Error("CSV boş görünüyor.");
     const header = rows[0].map((h) => h.trim());
     const entries = [];
@@ -57,16 +75,21 @@
         _cells: row
       });
     }
+    if (entries.length === 0) {
+      throw new Error("CSV'de veri satırı bulunamadı. Ayraç '" + (delim === "\t" ? "sekme (tab)" : delim) + "' algılandı. Dosya UTF-8 kaydedilmeli ve ilk satır başlık, altında veri satırları olmalı.");
+    }
     return {
       kind: "csv",
       header,
       rows,
+      delim,
       entries
     };
   }
 
   function exportCsvDoc(doc) {
-    const out = doc.rows.map((row) => row.map(csvEscape).join(","));
+    const d = doc.delim || ",";
+    const out = doc.rows.map((row) => row.map((c) => csvEscape(c, d)).join(d));
     return out.join("\r\n");
   }
 

@@ -125,3 +125,36 @@ ok("QA: eksik yer tutucu tespiti", () => {
 });
 
 console.log("\n" + passed + " test geçti.");
+
+/* ---- CSV ayraç algılama + satır sonu düzeltmeleri ---- */
+ok("CSV: noktalı virgül (Türkçe Excel) algılanır", () => {
+  const doc = P.parseCsvDoc("Key;English;Turkish\nk1;Hello;\nk2;World;\n");
+  assert.strictEqual(doc.delim, ";");
+  assert.strictEqual(doc.entries.length, 2);
+  assert.strictEqual(doc.entries[1].source, "World");
+});
+
+ok("CSV: tab ayracı (Sheets TSV) algılanır", () => {
+  const doc = P.parseCsvDoc("Key\tEnglish\tTurkish\nk1\tHello\t\n");
+  assert.strictEqual(doc.delim, "\t");
+  assert.strictEqual(doc.entries[0].source, "Hello");
+});
+
+ok("CSV: tek başına CR satır sonları satır sayımını bozmaz", () => {
+  const doc = P.parseCsvDoc("Key,English,Turkish\rk1,Hello,\rk2,World,\r");
+  assert.strictEqual(doc.entries.length, 2);
+});
+
+ok("CSV export: ayraç korunur, içeren alan tırnaklanır", () => {
+  const doc = P.parseCsvDoc("Key;English;Turkish\nk1;Hi;Merhaba\n");
+  const out = P.exportCsvDoc(doc);
+  assert(out.startsWith("Key;English;Turkish"));
+  const doc2 = P.parseCsvDoc("Key;English;Turkish\nk1;\"a;b;c\";\n");
+  assert.strictEqual(P.exportCsvDoc(doc2).includes('"a;b;c"'), true);
+});
+
+ok("CSV: veri satırı yoksa açıklayıcı hata", () => {
+  assert.throws(() => P.parseCsvDoc("Key,English,Turkish\n"), /veri satırı bulunamadı/);
+});
+
+console.log("\n" + passed + " test geçti.");
