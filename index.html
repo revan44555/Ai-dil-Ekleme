@@ -12,7 +12,7 @@
 <meta property="og:description" content="CSV/XLIFF/PO dosyanızı yükleyin; AI yer tutucuları koruyarak Türkçeye çevirir, QA kontrolünden geçirir. Anahtarınız yalnızca cihazınızda kalır.">
 <meta property="og:image" content="https://revan44555.github.io/Ai-dil-Ekleme/assets/hero.jpg">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="css/style.css?v=15">
+<link rel="stylesheet" href="css/style.css?v=16">
 </head>
 <body>
 
@@ -25,13 +25,16 @@
       <button class="tab-btn" data-tab="suffix">🧩 Ek Uyumu</button>
       <button class="tab-btn" data-tab="legal">⚖️ Kullanım Koşulları</button>
     </nav>
+    <button id="btn-settings" class="settings-btn" title="Ayarları aç">⚙️</button>
   </div>
 </header>
 
-<div class="disclaimer-bar">
-  ⚠️ Bu aracı <strong>yalnızca kendi oyunlarınızda veya geliştiriciden yazılı izin aldığınız oyunlarda</strong> kullanın.
-  Başkasının telif hakkıyla korunan içeriğini izinsiz değiştirmek ve dağıtmak yasalara aykırıdır.
-  Sorumluluk kullanıcıya aittir. Detaylar: <a href="#" data-goto="legal">Kullanım Koşulları</a>
+<div id="legal-popup" class="legal-popup hidden" role="dialog" aria-label="Yasal uyarı">
+  <p>⚠️ Bu aracı <strong>yalnızca kendi oyunlarınızda veya yazılı izin aldığınız oyunlarda</strong> kullanın. Sorumluluk kullanıcıya aittir.</p>
+  <div class="legal-popup-actions">
+    <a href="#" data-goto="legal">Detaylar</a>
+    <button type="button" id="legal-close" title="Kapat">✕</button>
+  </div>
 </div>
 
 <main class="container">
@@ -53,7 +56,7 @@
         <span>🔒 Anahtar cihazında kalır</span>
         <span>🧩 Yer tutucu kilidi</span>
         <span>✅ Otomatik QA</span>
-        <span>🎮 7 durum eki</span>
+        <span>🎮 Oyuncu tonu ayarı</span>
       </div>
     </div>
   </div>
@@ -192,11 +195,12 @@
       <div class="row">
         <label>AI Sağlayıcı:
           <select id="provider">
-            <option value="nvidia" disabled>NVIDIA Riva Translate (çeviri modeli) — Actions robotu ile kullanılır, tarayıcıdan engelli (CORS)</option>
-            <option value="mistral" selected>Mistral AI (api.mistral.ai)</option>
-            <option value="openai">OpenAI (api.openai.com)</option>
-            <option value="custom">OpenAI-uyumlu özel adres</option>
-            <option value="manual">Manuel (AI yok — kendim dolduracağım)</option>
+            <option value="nvidia" disabled>NVIDIA Riva — yalnızca Actions robotuyla kullanılır</option>
+            <option value="openrouter" selected>OpenRouter — tek anahtarla birçok model (ücretsiz modelleri var)</option>
+            <option value="mistral">Mistral AI</option>
+            <option value="openai">OpenAI</option>
+            <option value="custom">Özel adres (OpenAI-uyumlu, gelişmiş)</option>
+            <option value="manual">Manuel — AI yok, kendim dolduracağım</option>
           </select>
         </label>
         <label>API Anahtarı:
@@ -204,7 +208,7 @@
           <label class="inline"><input type="checkbox" id="save-key" checked> Bu cihazda sakla</label>
         </label>
       </div>
-      <p class="muted">Anahtarınız yalnızca tarayıcınızda saklanır, sunucuya gitmez. Anahtarsız denemek için yukarıdaki robotu veya "Manuel" sağlayıcıyı kullanın.</p>
+      <p class="muted">Anahtarınız yalnızca tarayıcınızda saklanır, sunucuya gitmez. Anahtarsız denemek için yukarıdaki robotu kullanın veya OpenRouter'ın :free modellerini deneyin (ücretsiz hesapta yaklaşık günde 50 istek).</p>
     </div>
 
     <div class="settings-group">
@@ -238,8 +242,8 @@
         <label>Ton / bağlam:
           <input type="text" id="tone" placeholder="Örn: Oyuncuya 'sen' diliyle hitap eden samimi bir mobil oyun">
         </label>
-        <label>Maks. hedef uzunluk (0=sınırsız): <input type="number" id="max-len" value="0" min="0"></label>
-        <label>İstek başına satır: <input type="number" id="batch-size" value="8" min="1" max="50"></label>
+        <label>En uzun çeviri (0 = sınır yok): <input type="number" id="max-len" value="0" min="0"></label>
+        <label>Paket büyüklüğü (istek başına satır): <input type="number" id="batch-size" value="8" min="1" max="50"></label>
       </div>
     </div>
 
@@ -312,10 +316,10 @@
   </div>
 </footer>
 
-<script src="js/utils.js?v=15"></script>
-<script src="js/parsers.js?v=15"></script>
-<script src="js/suffix.js?v=15"></script>
-<script src="js/translate.js?v=15"></script>
-<script src="js/app.js?v=15"></script>
+<script src="js/utils.js?v=16"></script>
+<script src="js/parsers.js?v=16"></script>
+<script src="js/suffix.js?v=16"></script>
+<script src="js/translate.js?v=16"></script>
+<script src="js/app.js?v=16"></script>
 </body>
 </html>

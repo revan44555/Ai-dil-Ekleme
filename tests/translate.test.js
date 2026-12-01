@@ -10,6 +10,18 @@ test("nvidia öneri listesi ve modelsUrl tanımlı", () => {
   assert.ok(T.PROVIDERS.openai.modelsUrl.endsWith("/v1/models"));
 });
 
+test("openrouter sağlayıcısı ücretsiz modellerle tanımlı", () => {
+  const p = T.PROVIDERS.openrouter;
+  assert.equal(p.url, "https://openrouter.ai/api/v1/chat/completions");
+  assert.ok(p.modelsUrl.endsWith("/v1/models"));
+  assert.ok(p.defaultModel.endsWith(":free"));
+  assert.ok(p.suggestedModels.every((m) => m.includes(":free")));
+  const h = p.buildHeaders("anahtar");
+  assert.equal(h.Authorization, "Bearer anahtar");
+  assert.ok(h["HTTP-Referer"].startsWith("https://revan44555.github.io"));
+  assert.ok(h["X-Title"]);
+});
+
 test("listModels yanıtı sıralı kimlik listesine dönüşür", async () => {
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (url, opts) => {

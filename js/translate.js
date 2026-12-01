@@ -30,6 +30,21 @@
       defaultModel: "gpt-4o-mini",
       suggestedModels: ["gpt-4o-mini", "gpt-4o"],
       buildHeaders: (key) => ({ "Authorization": "Bearer " + key })
+    },
+    openrouter: {
+      url: "https://openrouter.ai/api/v1/chat/completions",
+      modelsUrl: "https://openrouter.ai/api/v1/models",
+      defaultModel: "google/gemma-4-31b-it:free",
+      suggestedModels: [
+        "google/gemma-4-31b-it:free",
+        "google/gemma-4-26b-a4b-it:free",
+        "nvidia/nemotron-3.5-lightning:free"
+      ],
+      buildHeaders: (key) => ({
+        "Authorization": "Bearer " + key,
+        "HTTP-Referer": "https://revan44555.github.io/Ai-dil-Ekleme/",
+        "X-Title": "AI Dil Ekleme"
+      })
     }
   };
 

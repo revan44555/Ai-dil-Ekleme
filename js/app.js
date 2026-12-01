@@ -24,6 +24,36 @@
     window.scrollTo({ top: 0 });
   }
 
+  /* ---------- Yasal uyarı pop-up + Ayarlar düğmesi ---------- */
+  const legalPopup = $("#legal-popup");
+  let legalTimer = null;
+  function showLegalPopup(autoHide) {
+    if (!legalPopup) return;
+    legalPopup.classList.remove("hidden");
+    if (legalTimer) { clearTimeout(legalTimer); legalTimer = null; }
+    if (autoHide) legalTimer = setTimeout(hideLegalPopup, 8000);
+  }
+  function hideLegalPopup() {
+    if (!legalPopup) return;
+    legalPopup.classList.add("hidden");
+    if (legalTimer) { clearTimeout(legalTimer); legalTimer = null; }
+  }
+  if (legalPopup) {
+    $("#legal-close").addEventListener("click", hideLegalPopup);
+    legalPopup.querySelectorAll("[data-goto]").forEach((el) => el.addEventListener("click", hideLegalPopup));
+    setTimeout(() => showLegalPopup(true), 700);
+  }
+
+  const btnSettings = $("#btn-settings");
+  if (btnSettings) {
+    btnSettings.addEventListener("click", () => {
+      showTab("tool");
+      const adv = document.querySelector("details.adv-settings");
+      if (adv) adv.open = true;
+      if (adv) adv.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  }
+
   /* ---------- Dosya yükleme ---------- */
   const dz = $("#dropzone");
   const fileInput = $("#file-input");
