@@ -12,7 +12,7 @@
 <meta property="og:description" content="CSV/XLIFF/PO dosyanızı yükleyin; AI yer tutucuları koruyarak Türkçeye çevirir, QA kontrolünden geçirir. Anahtarınız yalnızca cihazınızda kalır.">
 <meta property="og:image" content="https://revan44555.github.io/Ai-dil-Ekleme/assets/hero.jpg">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="css/style.css?v=7">
+<link rel="stylesheet" href="css/style.css?v=8">
 </head>
 <body>
 
@@ -165,8 +165,8 @@
     <div class="row">
       <label>AI Sağlayıcı:
         <select id="provider">
-          <option value="nvidia">NVIDIA NIM (ücretsiz — Actions/Python yolu; tarayıcıdan CORS engelli)</option>
-          <option value="mistral">Mistral AI (api.mistral.ai)</option>
+          <option value="nvidia" disabled>NVIDIA NIM — tarayıcıdan engelli (CORS), Actions yolu ile kullanılır</option>
+          <option value="mistral" selected>Mistral AI (api.mistral.ai)</option>
           <option value="openai">OpenAI (api.openai.com)</option>
           <option value="custom">OpenAI-uyumlu özel adres</option>
           <option value="manual">Manuel (AI yok — kendim dolduracağım)</option>
@@ -176,6 +176,7 @@
         <input type="password" id="api-key" placeholder="API anahtarınız (yalnızca tarayıcınızda kalır)">
         <label class="inline"><input type="checkbox" id="save-key" checked> Bu cihazda sakla</label>
       </label>
+        <p class="muted">NVIDIA NIM ücretsizdir ancak tarayıcıdan çalışmaz (NVIDIA, CORS'a izin vermiyor — anahtarlarınızı korumak için). NVIDIA ile çevirmek için CSV'yi repo'daki <code>ceviri/girdi/</code> klasörüne yükleyin; GitHub Actions robotu çevirir. Detay: README "GitHub Actions ile çeviri".</p>
     </div>
 
     <details class="adv-settings">
@@ -285,10 +286,10 @@
   </div>
 </footer>
 
-<script src="js/utils.js?v=7"></script>
-<script src="js/parsers.js?v=7"></script>
-<script src="js/suffix.js?v=7"></script>
-<script src="js/translate.js?v=7"></script>
-<script src="js/app.js?v=7"></script>
+<script src="js/utils.js?v=8"></script>
+<script src="js/parsers.js?v=8"></script>
+<script src="js/suffix.js?v=8"></script>
+<script src="js/translate.js?v=8"></script>
+<script src="js/app.js?v=8"></script>
 </body>
 </html>

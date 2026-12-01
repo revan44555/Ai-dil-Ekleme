@@ -277,6 +277,7 @@ input[type="text"], input[type="password"], input[type="number"], select, textar
 }
 textarea { resize: vertical; font-family: var(--mono); font-size: 0.85rem; }
 input:hover, select:hover, textarea:hover { border-color: #3a4a6e; }
+#provider option:disabled { color: var(--muted); font-style: italic; }
 input:focus, select:focus, textarea:focus {
   outline: none;
   border-color: var(--teal);

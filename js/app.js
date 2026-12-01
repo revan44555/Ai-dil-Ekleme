@@ -153,7 +153,7 @@
     const savedModel = localStorage.getItem("aide-model");
     if (savedModel) $("#model").value = savedModel;
     const savedProvider = localStorage.getItem("aide-provider");
-    if (savedProvider) {
+    if (savedProvider && savedProvider !== "nvidia") {
       $("#provider").value = savedProvider;
       toggleCustomUrl();
     }
