@@ -152,7 +152,7 @@
 
     const entries = [];
     for (const lines of blocks) {
-      const entry = { msgctxt: "", msgid: null, msgidPlural: null, msgstr: null, comments: [] };
+      const entry = { msgctxt: "", msgid: null, msgidPlural: null, msgstr: null, msgstrArr: [], curStrIdx: null, comments: [] };
       let mode = null;
       for (const raw of lines) {
         const line = raw.trim();
@@ -166,23 +166,33 @@
             if (mode === "ctxt") entry.msgctxt += cv;
             else if (mode === "idp") entry.msgidPlural = (entry.msgidPlural || entry.msgid || "") + cv;
             else if (mode === "id") entry.msgid += cv;
-            else if (mode === "str") entry.msgstr = (entry.msgstr || "") + cv;
+            else if (mode === "str") {
+              if (entry.curStrIdx !== null) entry.msgstrArr[entry.curStrIdx] = (entry.msgstrArr[entry.curStrIdx] || "") + cv;
+              else entry.msgstr = (entry.msgstr || "") + cv;
+            }
           }
           continue;
         }
         const tag = m[1];
         const val = unquotePo(m[2]);
+        const plural = tag.match(/^msgstr\[(\d+)\]$/);
         if (tag === "msgctxt") {
-          if (entry.msgstr !== null) { flushEntry(entries, entry); }
+          if (entry.msgstr !== null || entry.msgstrArr.length) { flushEntry(entries, entry); }
           entry.msgctxt += val;
           mode = "ctxt";
         } else if (tag === "msgid") {
-          if (entry.msgstr !== null) { flushEntry(entries, entry); }
+          if (entry.msgstr !== null || entry.msgstrArr.length) { flushEntry(entries, entry); }
           entry.msgid = (entry.msgid === null ? "" : entry.msgid) + val;
           mode = "id";
         } else if (tag === "msgid_plural") {
-          entry.msgidPlural = (entry.msgidPlural || entry.msgid) + val;
+          // msgid_plural yalnızca çoğul değeri taşır; msgid ile birleştirilmez
+          entry.msgidPlural = (entry.msgidPlural === null ? "" : entry.msgidPlural) + val;
           mode = "idp";
+        } else if (plural) {
+          const pidx = Number(plural[1]);
+          entry.msgstrArr[pidx] = (entry.msgstrArr[pidx] || "") + val;
+          entry.curStrIdx = pidx;
+          mode = "str";
         } else {
           entry.msgstr = (entry.msgstr === null ? "" : entry.msgstr) + val;
           mode = "str";
@@ -192,12 +202,12 @@
     }
 
     return entries
-      .filter((e) => e.msgid !== "" || (e.msgstr || "").includes("charset"))
+      .filter((e) => e.msgid !== "" || (e.msgstr || "").includes("charset") || (e.msgstrArr || []).join("").includes("charset"))
       .map((e, idx) => ({
         id: String(idx),
         key: (e.msgctxt ? e.msgctxt + " | " : "") + e.msgid,
         source: e.msgid,
-        target: e.msgstr || "",
+        target: e.msgidPlural !== null ? (e.msgstrArr[0] || "") : (e.msgstr || ""),
         _raw: e,
         _isHeader: e.msgid === ""
       }));
@@ -210,6 +220,7 @@
         msgid: entry.msgid,
         msgidPlural: entry.msgidPlural,
         msgstr: entry.msgstr,
+        msgstrArr: entry.msgstrArr.slice(),
         comments: entry.comments.slice()
       });
     }
@@ -221,6 +232,8 @@
     entry.msgid = null;
     entry.msgidPlural = null;
     entry.msgstr = null;
+    entry.msgstrArr = [];
+    entry.curStrIdx = null;
     entry.comments.length = 0;
   }
 
@@ -244,9 +257,16 @@
       const raw = e._raw;
       (raw.comments || []).forEach((c) => out.push(c));
       if (raw.msgctxt) out.push('msgctxt "' + quotePo(raw.msgctxt) + '"');
-      if (raw.msgidPlural) {
-        out.push('msgid "' + quotePo(raw.msgidPlural) + '"');
-        out.push('msgstr[0] "' + quotePo(raw.msgstr || "") + '"');
+      if (raw.msgidPlural !== null && raw.msgidPlural !== undefined) {
+        // çoğul girişler gettext biçimini korur: msgid + msgid_plural + msgstr[n]
+        out.push('msgid "' + quotePo(raw.msgid) + '"');
+        out.push('msgid_plural "' + quotePo(raw.msgidPlural) + '"');
+        const arr = raw.msgstrArr || [];
+        const last = Math.max(1, arr.length - 1);
+        out.push('msgstr[0] "' + quotePo(e.target || arr[0] || "") + '"');
+        for (let i = 1; i <= last; i++) {
+          out.push('msgstr[' + i + '] "' + quotePo(arr[i] || "") + '"');
+        }
       } else {
         out.push('msgid "' + quotePo(raw.msgid) + '"');
         out.push('msgstr "' + quotePo(e.target || raw.msgstr || "") + '"');

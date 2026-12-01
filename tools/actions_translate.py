@@ -81,7 +81,9 @@ def unlock_placeholders(text: str, locks: list[str]) -> str:
         if token in out:
             out = out.replace(token, original)
         else:
-            out = re.sub(rf"@?@?\s*L\s*{i}\s*@?@?", original, out, flags=re.IGNORECASE)
+            # Esnek eşleşme en az bir '@' zorunlu kılar; yoksa çevirideki sıradan
+            # "l0" dizileri de kilit sanılıp bozulur.
+            out = re.sub(rf"@{{1,2}}\s*L\s*{i}\s*@{{1,2}}", original, out, flags=re.IGNORECASE)
     return out
 
 
@@ -347,9 +349,11 @@ HEADER_KNOWN = {"key", "id", "source", "en", "english", "text", "kaynak", "metin
 
 
 def looks_like_header(cells: list[str]) -> bool:
-    """İlk satır başlık mı? Bilinen sütun adlarından biri geçiyorsa başlıktır.
-    Başlıksız dosyalarda ilk satır sessizce kaybolmasın diye gerekli."""
-    return any((c or "").strip().lower() in HEADER_KNOWN for c in cells)
+    """İlk satır başlık mı? En az iki bilinen sütun adı (veya tek hücreli dosyada
+    tek bilinen ad) gerekir — böylece "key,hello world" gibi bir veri satırı
+    başlık sanılıp sessizce kaybolmaz."""
+    known = sum(1 for c in cells if (c or "").strip().lower() in HEADER_KNOWN)
+    return known >= 2 or (known == 1 and len(cells) == 1)
 
 
 def process_file(

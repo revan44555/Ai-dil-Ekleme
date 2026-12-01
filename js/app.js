@@ -46,13 +46,71 @@
 
   const btnSettings = $("#btn-settings");
   if (btnSettings) {
-    btnSettings.addEventListener("click", () => {
-      showTab("tool");
-      const adv = document.querySelector("details.adv-settings");
-      if (adv) adv.open = true;
-      if (adv) adv.scrollIntoView({ behavior: "smooth", block: "start" });
-    });
+    btnSettings.addEventListener("click", () => showTab("settings"));
   }
+
+  /* ---------- Log ---------- */
+  const LOG_KEY = "aide-log";
+  const LOG_MAX = 1000;
+  const logEntries = [];
+  const logBox = $("#log-box");
+
+  function logMsg(level, msg) {
+    const entry = {
+      t: new Date().toISOString().replace("T", " ").slice(0, 19),
+      level,
+      msg: String(msg == null ? "" : msg)
+    };
+    logEntries.push(entry);
+    if (logEntries.length > LOG_MAX) logEntries.shift();
+    try { localStorage.setItem(LOG_KEY, JSON.stringify(logEntries.slice(-200))); } catch (e) { void e; }
+    renderLog();
+  }
+
+  function renderLog() {
+    if (!logBox) return;
+    logBox.textContent = "";
+    const labels = { err: "HATA", warn: "UYARI", info: "BİLGİ" };
+    for (const e of logEntries) {
+      const line = document.createElement("div");
+      line.className = "log-line " + e.level;
+      line.textContent = "[" + e.t + "] " + (labels[e.level] || e.level.toUpperCase()) + " — " + e.msg;
+      logBox.appendChild(line);
+    }
+    logBox.scrollTop = logBox.scrollHeight;
+  }
+
+  (function restoreLog() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(LOG_KEY) || "[]");
+      if (Array.isArray(saved)) logEntries.push(...saved.slice(-200));
+    } catch (e) { void e; }
+    renderLog();
+  })();
+
+  const btnLogClear = $("#btn-log-clear");
+  if (btnLogClear) btnLogClear.addEventListener("click", () => {
+    logEntries.length = 0;
+    try { localStorage.removeItem(LOG_KEY); } catch (e) { void e; }
+    renderLog();
+    logMsg("info", "Log temizlendi.");
+  });
+
+  const btnLogDownload = $("#btn-log-download");
+  if (btnLogDownload) btnLogDownload.addEventListener("click", () => {
+    const lines = logEntries.map((e) => "[" + e.t + "] " + e.level.toUpperCase() + " — " + e.msg);
+    Utils.download("aide-log.txt", lines.join("\r\n") || "log boş", "text/plain");
+  });
+
+  // Beklenmeyen hatalar da sebepiyle log'a düşsün — sessiz hata kalmasın
+  window.addEventListener("error", (ev) => {
+    logMsg("err", "Beklenmeyen hata: " + (ev.message || "mesajsız") +
+      (ev.filename ? " (" + ev.filename + ":" + ev.lineno + ")" : ""));
+  });
+  window.addEventListener("unhandledrejection", (ev) => {
+    const r = ev.reason;
+    logMsg("err", "İşlenmeyen söz hatası: " + ((r && r.message) || String(r)));
+  });
 
   /* ---------- Dosya yükleme ---------- */
   const dz = $("#dropzone");
@@ -84,6 +142,7 @@
       $("#btn-translate").disabled = false;
       $("#btn-export").disabled = false;
     } catch (err) {
+      logMsg("err", "Dosya okunamadı: " + (err && err.message ? err.message : String(err)));
       alert("Dosya okunamadı: " + err.message);
     }
   }
@@ -200,8 +259,6 @@
   function toggleCustomUrl() {
     const p = $("#provider").value;
     $("#custom-url-row").classList.toggle("hidden", p !== "custom");
-    const adv = document.querySelector(".adv-settings");
-    if (adv && p === "custom") adv.open = true;
     const prov = window.Translator && Translator.PROVIDERS[p];
     fillModelSuggestions(prov ? prov.suggestedModels || [] : []);
     $("#model-hint").textContent = prov ? "Varsayılan: " + prov.defaultModel : "";
@@ -232,6 +289,7 @@
       fillModelSuggestions(ids);
       $("#model-hint").textContent = ids.length + " model bulundu — listeden seçebilirsiniz.";
     } catch (err) {
+      logMsg("err", "Model listesi alınamadı: " + (err && err.message ? err.message : String(err)));
       alert("Model listesi alınamadı: " + err.message);
     } finally {
       btn.disabled = false;
@@ -282,6 +340,8 @@
     let done = 0;
     const total = pending.length;
     const t0 = Date.now();
+    logMsg("info", "Çeviri başladı: " + total + " satır · sağlayıcı=" + provider +
+      " · model=" + (opts.model || "varsayılan"));
 
     try {
       for (let i = 0; i < pending.length; i += batchSize) {
@@ -298,7 +358,9 @@
           if (err.name === "AbortError") break;
           batch.forEach((e) => setStatus(doc.entries.indexOf(e), "err", "hata"));
           console.error(err);
-          appendProgress("Hata: " + err.message + " — devam ediliyor...");
+          const reason = (err && err.message) ? err.message : String(err || "bilinmeyen hata");
+          logMsg("err", batch.length + " satır çevrilemedi — sebep: " + reason);
+          appendProgress("Hata: " + reason + " — devam ediliyor...");
           continue;
         }
         for (const r of results) {
@@ -320,6 +382,7 @@
       $("#btn-translate").disabled = false;
       $("#btn-stop").disabled = true;
       $("#btn-export-report").disabled = false;
+      logMsg("info", "Çeviri bitti: " + done + "/" + total + " satır işlendi. QA raporunu indirip uyarıları kontrol edin.");
       appendProgress("Bitti. QA raporunu indirip uyarıları kontrol edin.");
     }
   }
@@ -352,6 +415,7 @@
     $("#progress-wrap").classList.remove("hidden");
     $("#progress-bar").style.width = "100%";
     appendProgress("QA: " + ok + " tamam · " + warn + " uyarı · " + empty + " boş");
+    logMsg(warn > 0 ? "warn" : "info", "QA bitti: " + ok + " tamam · " + warn + " uyarı · " + empty + " boş");
     $("#btn-export-report").disabled = false;
   }
 
@@ -390,6 +454,7 @@
   const ROBOT_REPO = "revan44555/Ai-dil-Ekleme";
   const ROBOT_BRANCH = "deneme-surumu";
   let robotTimer = null;
+  let robotDelay = 30000;
 
   function robotStatus(text) {
     const el = $("#robot-status");
@@ -439,21 +504,29 @@
     robotStatus(resume
       ? "Sayfa yenilendi — " + name + " için izleme kaldığı yerden devam ediyor. Bu sekmeyi açık tutun."
       : "1) GitHub sayfası açılmadıysa alttaki bağlantıya dokunun — dosyayı oraya sürükleyip 'Commit changes' düğmesine basın. 2) Bu sekmeyi açık tutun — robotu buradan izliyorum...");
-    if (robotTimer) clearInterval(robotTimer);
+    if (robotTimer) clearTimeout(robotTimer);
+    robotDelay = 30000;
+    logMsg("info", "Robot akışı başladı: " + name + (resume ? " (yenileme sonrası devam)" : ""));
     const isResume = !!resume;
     async function robotCheck() {
       polls++;
       saveRobotWatch(name, since, polls);
       if (polls > 30) {
-        clearInterval(robotTimer); robotTimer = null;
+        clearTimeout(robotTimer); robotTimer = null;
         hideRobotLink();
         clearRobotWatch();
         robotStatus("Robot 15 dakikadır bitmedi — GitHub'daki Actions sekmesinden kontrol edin.");
+        logMsg("warn", "Robot izleme 15 dakikada bitmedi, durduruldu.");
         return;
       }
       try {
         const res = await fetch(Utils.robotCommitsUrl(ROBOT_REPO, ROBOT_BRANCH, "ceviri/cikti", since));
-        if (!res.ok) throw new Error("HTTP " + res.status);
+        if (!res.ok) {
+          if (res.status === 403 || res.status === 429) {
+            throw new Error("HTTP " + res.status + " — GitHub API hız limiti doldu (anahtarsız istek saate 60 ile sınırlı); bekleniyor");
+          }
+          throw new Error("HTTP " + res.status);
+        }
         const commits = await res.json();
         const waiting = () => {
           const dk = Math.floor((polls - 1) / 2);
@@ -465,26 +538,36 @@
           if (!dres.ok) throw new Error("HTTP " + dres.status);
           const detail = await dres.json();
           const files = (detail.files || []).map((f) => f.filename);
-          if (!files.includes("ceviri/cikti/" + name)) { waiting(); return; }
+          if (!files.includes("ceviri/cikti/" + name)) { waiting(); scheduleRobot(); return; }
           robotStatus("Robot çeviriyi bitirdi — dosyanız indiriliyor...");
           const fres = await fetch(Utils.robotRawUrl(ROBOT_REPO, ROBOT_BRANCH, "ceviri/cikti", name));
           if (!fres.ok) throw new Error("HTTP " + fres.status);
           const text = await fres.text();
           if (!text.trim()) throw new Error("çıktı dosyası boş");
-          clearInterval(robotTimer); robotTimer = null;
+          clearTimeout(robotTimer); robotTimer = null;
           hideRobotLink();
           clearRobotWatch();
           Utils.download(name, text, "text/csv");
           robotStatus("✅ Çevirin hazır — " + name + " indirildi (repo kopyası: ceviri/cikti/" + name + ").");
+          logMsg("info", "Robot çevirisi indirildi: " + name);
+          return;
         } else {
           waiting();
         }
+        robotDelay = 30000;
       } catch (err) {
         robotStatus("Durum kontrolü başarısız (" + err.message + ") — tekrar denenecek.");
+        logMsg("err", "Robot durum kontrolü başarısız — sebep: " + err.message);
+        // Hata üst üste gelirse yoklama aralığını yumuşak biçimde artır (30 sn → en çok 120 sn):
+        // anahtarsız GitHub API kotası (60 istek/saat) erken tükenmesin.
+        robotDelay = Math.min(robotDelay * 2, 120000);
       }
+      scheduleRobot();
+    }
+    function scheduleRobot() {
+      robotTimer = setTimeout(() => { robotTimer = null; robotCheck(); }, robotDelay);
     }
     robotCheck();
-    robotTimer = setInterval(robotCheck, 30000);
   }
 
   (function resumeRobotWatch() {

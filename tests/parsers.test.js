@@ -115,7 +115,8 @@ ok("QA: boş, uzunluk, Türkçe karakter uyarıları", () => {
   assert.ok(T.qaCheck("Start", "", 0).length > 0);
   assert.ok(T.qaCheck("Start", "Başlat", 3).some(w => w.includes("Uzunluk")));
   assert.ok(T.qaCheck("Hello world", "Hello world", 0).some(w => w.includes("aynı")));
-  assert.ok(T.qaCheck("Start", "Start!", 0).some(w => w.includes("Türkçe")));
+  // Türkçe karakter uyarısı yalnızca kaynakta özel karakter (ç/ğ/ı/ö/ş/ü) varken anlamlıdır:
+  assert.ok(T.qaCheck("Başlat", "Baslat", 0).some(w => w.includes("Türkçe")));
   assert.strictEqual(T.qaCheck("Start", "Başlat", 0).length, 0);
 });
 
@@ -161,4 +162,41 @@ ok("QA: özel karaktersiz geçerli Türkçe uyarı almaz, bozuk çeviri alır", 
   assert.strictEqual(T.qaCheck("Settings", "Ayarlar", 0).length, 0);
   assert.ok(T.qaCheck("Güncelleme hazır", "Guncelleme hazir", 0).some(w => w.includes("Türkçe karakter")));
 });
+
+/* ---- PO çoğul (plural) ---- */
+ok("PO çoğul: msgid_plural + msgstr[n] ayrıştırılıp birebir geri yazılır", () => {
+  const po = [
+    '#: plural-entry',
+    'msgid "one apple"',
+    'msgid_plural "%d apples"',
+    'msgstr[0] "bir elma"',
+    'msgstr[1] "%d elma"',
+    ''
+  ].join("\n");
+  const doc = P.parsePoDoc(po);
+  const e = doc.entries.find((en) => !en._isHeader);
+  assert.strictEqual(e.source, "one apple");
+  assert.strictEqual(e.target, "bir elma");
+  const out = P.exportPoDoc(doc);
+  assert(out.includes('msgid "one apple"'), "tekil msgid korunmalı");
+  assert(out.includes('msgid_plural "%d apples"'), "msgid_plural korunmalı");
+  assert(out.includes('msgstr[0] "bir elma"'));
+  assert(out.includes('msgstr[1] "%d elma"'));
+  // geri ayrıştırmada tutarlılık
+  const again = P.parsePo(out);
+  const e2 = again.find((en) => !en._isHeader);
+  assert.strictEqual(e2.source, "one apple");
+  assert.strictEqual(e2.target, "bir elma");
+  assert.strictEqual(e2._raw.msgidPlural, "%d apples");
+});
+
+ok("PO çoğul: hedef güncellenince yalnızca msgstr[0] değişir", () => {
+  const po = 'msgid "one apple"\nmsgid_plural "%d apples"\nmsgstr[0] ""\nmsgstr[1] ""\n';
+  const doc = P.parsePoDoc(po);
+  doc.entries.find((en) => !en._isHeader).target = "bir elma";
+  const out = P.exportPoDoc(doc);
+  assert(out.includes('msgstr[0] "bir elma"'));
+  assert(out.includes('msgstr[1] ""'));
+});
+
 console.log("\n" + passed + " test geçti.");

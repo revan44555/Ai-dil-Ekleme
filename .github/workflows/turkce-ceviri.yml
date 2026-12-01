@@ -68,13 +68,18 @@ jobs:
           NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
           MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          # Girdiler env üzerinden geçer — ${{ }} doğrudan run: içine yazılmaz
+          # (workflow_dispatch input'ları güvenilir veri değildir, enjeksiyon riski)
+          WF_PROVIDER: ${{ github.event.inputs.provider || 'nvidia' }}
+          WF_MODEL: ${{ github.event.inputs.model }}
+          WF_TON: ${{ github.event.inputs.ton || 'Oyuncuya ''sen'' diliyle hitap eden samimi bir mobil oyun' }}
         run: |
           python3 tools/actions_translate.py \
             --girdi "ceviri/girdi/*.csv" \
             --cikti "ceviri/cikti" \
-            --provider "${{ github.event.inputs.provider || 'nvidia' }}" \
-            --model "${{ github.event.inputs.model }}" \
-            --ton "${{ github.event.inputs.ton || 'Oyuncuya ''sen'' diliyle hitap eden samimi bir mobil oyun' }}" \
+            --provider "$WF_PROVIDER" \
+            --model "$WF_MODEL" \
+            --ton "$WF_TON" \
             --sozluk "ceviri/sozluk.txt"
 
       - name: Sonuçları commit'le

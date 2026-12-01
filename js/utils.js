@@ -31,13 +31,14 @@
     return { locked, locks };
   }
 
-  /** Kilit token'larını orijinal kod parçalarıyla geri değiştirir. */
+  /** Kilit token'larını orijinal kod parçalarıyla geri değiştirir.
+      Esnek eşleşme yalnızca en az bir '@' ile çevrili biçimleri kabul eder;
+      aksi halde çevirideki sıradan "l0" dizileri de kilit sanılıp bozulur. */
   function unlockPlaceholders(text, locks) {
     let out = text;
     for (let i = 0; i < locks.length; i++) {
       const token = LOCK_PREFIX + i + LOCK_SUFFIX;
-      // LLM bazen token'ı bozar; esnek eşleşme dene
-      const flexible = new RegExp("@?@?\\s*L\\s*" + i + "\\s*@?@?", "gi");
+      const flexible = new RegExp("@{1,2}\\s*L\\s*" + i + "\\s*@{1,2}", "gi");
       if (out.includes(token)) {
         out = out.split(token).join(locks[i]);
       } else if (flexible.test(out)) {

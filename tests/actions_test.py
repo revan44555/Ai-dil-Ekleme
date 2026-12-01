@@ -332,4 +332,25 @@ def test_build_batches_akilli_paketleme():
 ok("403 hızlı dur + çıktıya işaretle", test_403_hizli_dur_ve_isaretle)
 ok("akıllı paketleme (build_batches)", test_build_batches_akilli_paketleme)
 
+
+def test_unlock_siradan_l0_bozmaz():
+    """Esnek kilit çözme en az bir '@' zorunlu kılar; çevirideki 'l0' bozulmamalı."""
+    locked, locks = T.lock_placeholders("The level {0} boss")
+    assert locks == ["{0}"]
+    assert T.unlock_placeholders("Seviye lvl0 patronu", locks) == "Seviye lvl0 patronu"
+    assert T.unlock_placeholders("Seviye l 0 patronu", locks) == "Seviye l 0 patronu"
+    assert T.unlock_placeholders("Seviye @@ L0 @@ patronu", locks) == "Seviye {0} patronu"
+
+
+def test_looks_like_header_veri_satiri():
+    """Tek bilinen ad içeren çok sütunlu satır başlık sanılıp kaybolmamalı."""
+    assert T.looks_like_header(["key", "source"]) is True        # gerçek başlık
+    assert T.looks_like_header(["key", "hello world"]) is False  # veri satırı
+    assert T.looks_like_header(["tr", "elma"]) is False          # veri satırı
+    assert T.looks_like_header(["source"]) is True               # tek sütunlu başlık
+
+
+ok("esnek kilit çözme sıradan l0'ı bozmaz", test_unlock_siradan_l0_bozmaz)
+ok("başlık algılama veri satırını yutmaz", test_looks_like_header_veri_satiri)
+
 print(f"\n{passed} test geçti.")

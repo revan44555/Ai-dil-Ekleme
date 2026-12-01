@@ -23,6 +23,16 @@ test("findBrokenLocks eksik ve artık token'ı bulur", () => {
   assert.deepEqual(leftover, ["@@L9@@"]);
 });
 
+test("esnek kilit çözme, çevirideki sıradan l0 dizisini bozmaz", () => {
+  const src = "The level {0} boss";
+  const { locks } = U.lockPlaceholders(src);
+  assert.equal(U.unlockPlaceholders("Seviye lvl0 patronu", locks), "Seviye lvl0 patronu");
+  assert.equal(U.unlockPlaceholders("Seviye l 0 patronu", locks), "Seviye l 0 patronu");
+  // bozuk ama '@' ile çevrili token hâlâ kurtarılır:
+  assert.equal(U.unlockPlaceholders("Seviye @@ L0 @@ patronu", locks), "Seviye {0} patronu");
+  assert.equal(U.unlockPlaceholders("Seviye @L0@ patronu", locks), "Seviye {0} patronu");
+});
+
 test("robotUploadUrl derin link ve dosya adı öndoldurma üretir", () => {
   const url = U.robotUploadUrl("o/r", "dal", "/ceviri/girdi/", "language.csv");
   assert.equal(url, "https://github.com/o/r/upload/dal/ceviri/girdi?filename=language.csv");

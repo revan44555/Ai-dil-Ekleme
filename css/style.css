@@ -534,3 +534,20 @@ td .key { color: var(--muted); font-family: var(--mono); font-size: 0.78rem; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
   html { scroll-behavior: auto; }
 }
+
+/* ---------- Log paneli (Ayarlar sekmesi) ---------- */
+.log-box {
+  background: var(--bg-soft);
+  border: 1px solid var(--border-soft);
+  border-radius: 10px;
+  padding: 12px 14px;
+  max-height: 320px;
+  overflow: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12.5px;
+  line-height: 1.65;
+}
+.log-line { color: var(--muted); word-break: break-word; }
+.log-line.err { color: var(--accent); }
+.log-line.warn { color: var(--warn); }
+.log-empty { color: var(--muted); font-style: italic; }

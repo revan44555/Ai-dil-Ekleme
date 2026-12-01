@@ -14,6 +14,9 @@ teknik rehber. Kendi oyunlarınızda veya geliştiriciden izin aldığınız iç
   - Otomatik QA: eksik yer tutucu, boş çeviri, uzunluk aşımı, Türkçe karakter kontrolü.
   - Sözlük (çevrilmeyecek terimler) ve ton ayarı.
   - Manuel mod: AI'sız elle doldurup QA çalıştırma.
+  - **Ayarlar sekmesi:** teknik ayarlar (sağlayıcı, anahtar, sütun, model, davranış, sözlük) ayrı menüde.
+  - **Log paneli:** hata ve uyarıların zaman damgalı kaydı — her hatanın sebebi yazar;
+    log'u indirebilir veya sıfırlayabilirsiniz.
   - API anahtarı yalnızca tarayıcınızda saklanır; hiçbir veri sunucuya gönderilmez.
 - **🧩 Ek Uyumu:** Türkçe durum eklerini (yönelme, bulunma, ayrılma, genitif, belirtme, sahiplik, çoğul)
   ünlü uyumu + yumuşama/sertleşme kurallarıyla üretir; `{player}` gibi yer tutucuların çevirisinde kullanılır.
@@ -78,11 +81,12 @@ python3 -m http.server 8080
 Ayrıştırıcı ve QA mantığı Node ile test edilir:
 
 ```bash
-node tests/parsers.test.js     # CSV/XLIFF/PO ayrıştırıcılar + QA (10 test)
+node tests/parsers.test.js     # CSV/XLIFF/PO ayrıştırıcılar + QA (17 test)
 node tests/suffix.test.js      # ek uyumu motoru (31 test)
-node tests/translate.test.js   # model listesi + prompt (4 test)
+node tests/translate.test.js   # model listesi + prompt (7 test)
+node tests/utils.test.js       # yer tutucu kilidi + robot URL'leri (8 test)
 python3 tests/tools_test.py    # APK/Unity CLI araçları (6 test)
-python3 tests/actions_test.py  # Actions çeviri betiği (9 test)
+python3 tests/actions_test.py  # Actions çeviri betiği (19 test)
 ```
 
 ## Sorumluluk reddi
