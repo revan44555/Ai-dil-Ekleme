@@ -366,17 +366,7 @@
     if (el) el.textContent = text;
   }
 
-  $("#btn-robot").addEventListener("click", () => {
-    robotStatus("CSV dosyanızı seçin — siteye yüklemeniz gerekmez, dosya cihazınızda kalır.");
-    $("#robot-file").click();
-  });
-
-  $("#robot-file").addEventListener("change", () => {
-    const file = $("#robot-file").files[0];
-    $("#robot-file").value = "";
-    if (!file) return;
-    if (!/\.csv$/i.test(file.name)) { alert("Robot şu an yalnızca CSV dosyalarını çevirir."); return; }
-    const name = file.name;
+  function startRobot(name) {
     const since = new Date(Date.now() - 120000).toISOString();
     window.open(Utils.robotUploadUrl(ROBOT_REPO, ROBOT_BRANCH, "ceviri/girdi", name), "_blank", "noopener");
     robotStatus("1) Açılan GitHub sayfasına bu dosyayı sürükleyin, 'Commit changes' düğmesine basın. 2) Bu sekmeyi açık tutun — robotu buradan izliyorum...");
@@ -420,6 +410,24 @@
     }
     robotCheck();
     robotTimer = setInterval(robotCheck, 30000);
+  }
+
+  $("#btn-robot").addEventListener("click", () => {
+    if (state.doc && state.filename && /\.csv$/i.test(state.filename)) {
+      robotStatus(state.filename + " robot için hazır — GitHub sayfası açılıyor...");
+      startRobot(state.filename);
+      return;
+    }
+    robotStatus("CSV dosyanızı seçin — siteye yüklemeniz gerekmez, dosya cihazınızda kalır.");
+    $("#robot-file").click();
+  });
+
+  $("#robot-file").addEventListener("change", () => {
+    const file = $("#robot-file").files[0];
+    $("#robot-file").value = "";
+    if (!file) return;
+    if (!/\.csv$/i.test(file.name)) { alert("Robot şu an yalnızca CSV dosyalarını çevirir."); return; }
+    startRobot(file.name);
   });
 
   /* ---------- Dışa aktarma ---------- */
