@@ -1,0 +1,111 @@
+"""tools/actions_translate.py için birim testler: python3 tests/actions_test.py"""
+from __future__ import annotations
+
+import csv
+import sys
+import tempfile
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
+
+import actions_translate as T  # noqa: E402
+
+passed = 0
+
+
+def ok(name, fn):
+    global passed
+    try:
+        fn()
+        passed += 1
+        print("PASS", name)
+    except AssertionError as e:
+        print("FAIL", name, "→", e)
+        raise SystemExit(1)
+
+
+def test_lock_unlock():
+    src = "Welcome, {player}! +%d gold <b>{0}</b>\\n"
+    locked, locks = T.lock_placeholders(src)
+    assert len(locks) == 6
+    assert "@@L" in locked and "gold" in locked
+    # birebir geri dönüşüm
+    out = T.unlock_placeholders(locked, locks)
+    assert out == src
+
+
+def test_unlock_bozuk_token():
+    locks = ["{name}"]
+    out = T.unlock_placeholders("Merhaba @@ L0 @@", locks)
+    assert out == "Merhaba {name}"
+
+
+def test_qa():
+    assert T.qa_check("Start", "Başlat", 0) == []
+    assert any("Türkçe" in w for w in T.qa_check("Start", "Start!", 0))
+    assert any("boş" in w for w in T.qa_check("Start", "  ", 0))
+    assert any("uzunluk" in w for w in T.qa_check("Start", "Başlat", 3))
+    assert any("eksik kod parçası" in w for w in T.qa_check("Hi {x}", "Selam", 0))
+
+
+def test_json_array_ayrıştırma():
+    assert T.extract_json_array('```json\n[{"i": 0, "t": "Başlat"}]\n```') == [{"i": 0, "t": "Başlat"}]
+
+
+def fake_api(provider, model, system, payload):  # noqa: ANN001
+    items = T.extract_json_array(payload)
+    ceviri = {0: "Başlat", 1: "Hoş geldin, @@L0@@!", 2: "Ayarlar"}
+    return "[" + ",".join(f'{{"i": {it["i"]}, "t": "{ceviri.get(it["i"], it["text"])}"}}' for it in items) + "]"
+
+
+def test_translate_rows_uctan_uca():
+    rows = [
+        {"key": "btn_start", "source": "Start", "tr": "", "uyari": ""},
+        {"key": "msg_welcome", "source": "Welcome, {name}!", "tr": "", "uyari": ""},
+        {"key": "menu", "source": "Settings", "tr": "Zaten dolu", "uyari": ""},
+    ]
+    original = T.call_api
+    T.call_api = fake_api
+    try:
+        rows = T.translate_rows(rows, "source", "tr", provider="mistral", model="",
+                                glossary="", tone="", max_len=0)
+    finally:
+        T.call_api = original
+    assert rows[0]["tr"] == "Başlat"
+    assert rows[1]["tr"] == "Hoş geldin, {name}!"
+    assert rows[2]["tr"] == "Zaten dolu"           # dolu satır atlandı
+    assert rows[2]["uyari"] == ""                  # dolu satıra QA uygulanmadı
+    assert rows[1]["uyari"] == ""                  # kilit korundu → uyarı yok
+
+
+def test_process_file():
+    with tempfile.TemporaryDirectory() as tmp:
+        girdi = Path(tmp) / "girdi"
+        girdi.mkdir()
+        csv_path = girdi / "ornek.csv"
+        with csv_path.open("w", newline="", encoding="utf-8") as fh:
+            w = csv.writer(fh)
+            w.writerow(["key", "source", "tr"])
+            w.writerow(["btn_start", "Start", ""])
+        original = T.call_api
+        T.call_api = fake_api
+        try:
+            done, warned = T.process_file(csv_path, Path(tmp) / "cikti", provider="mistral",
+                                          model="", glossary="", tone="", max_len=0, batch_size=8)
+        finally:
+            T.call_api = original
+        assert done == 1 and warned == 0
+        with (Path(tmp) / "cikti" / "ornek.csv").open(newline="", encoding="utf-8") as fh:
+            rows = list(csv.DictReader(fh))
+        assert rows[0]["tr"] == "Başlat"
+        assert rows[0]["uyari"] == ""
+
+
+ok("kilit/çözme", test_lock_unlock)
+ok("bozuk token kurtarma", test_unlock_bozuk_token)
+ok("QA kuralları", test_qa)
+ok("JSON ayırma", test_json_array_ayrıştırma)
+ok("çeviri döngüsü (sahte API)", test_translate_rows_uctan_uca)
+ok("dosya işleme (sahte API)", test_process_file)
+
+print(f"\n{passed} test geçti.")

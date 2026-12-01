@@ -1,0 +1,65 @@
+name: "Türkçe Çeviri (AI)"
+
+# ceviri/girdi/ klasörüne CSV ekleyince veya "Run workflow" ile elle çalıştırın.
+# Gerekli secret: Settings → Secrets and variables → Actions → MISTRAL_API_KEY
+# (OpenAI kullanacaksanız: OPENAI_API_KEY + workflow_dispatch inputs'ta provider=openai)
+
+on:
+  push:
+    branches: [main, deneme-surumu]
+    paths:
+      - "ceviri/girdi/*.csv"
+      - "ceviri/sozluk.txt"
+  workflow_dispatch:
+    inputs:
+      provider:
+        description: "AI sağlayıcı"
+        default: "mistral"
+        type: choice
+        options: [mistral, openai]
+      ton:
+        description: "Çeviri tonu"
+        default: "Oyuncuya 'sen' diliyle hitap eden samimi bir mobil oyun"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: turkce-ceviri
+  cancel-in-progress: false
+
+jobs:
+  translate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Depoyu al
+        uses: actions/checkout@v4
+
+      - name: Python kur
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: AI ile çevir
+        env:
+          MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: |
+          python3 tools/actions_translate.py \
+            --girdi "ceviri/girdi/*.csv" \
+            --cikti "ceviri/cikti" \
+            --provider "${{ github.event.inputs.provider || 'mistral' }}" \
+            --ton "${{ github.event.inputs.ton || 'Oyuncuya ''sen'' diliyle hitap eden samimi bir mobil oyun' }}" \
+            --sozluk "ceviri/sozluk.txt"
+
+      - name: Sonuçları commit'le
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ceviri
+          if git diff --cached --quiet; then
+            echo "Değişiklik yok, commit atlanıyor."
+          else
+            git commit -m "AI çeviri: ceviri/girdi işlendi [skip ci]"
+            git push
+          fi

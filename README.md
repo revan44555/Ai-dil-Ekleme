@@ -19,7 +19,17 @@ teknik rehber. Kendi oyunlarınızda veya geliştiriciden izin aldığınız iç
   ünlü uyumu + yumuşama/sertleşme kurallarıyla üretir; `{player}` gibi yer tutucuların çevirisinde kullanılır.
 - **⚖️ Kullanım Koşulları:** klasik sorumluluk reddi ve yasal uyarılar.
 
-## Komut satırı araçları (v2 + v3)
+## GitHub Actions ile çeviri (kolay yol)
+
+AI'ı tarayıcı yerine GitHub'in sunucusunda çalıştırabilirsin — anahtar repo secret'ında kalır:
+
+1. Settings → Secrets and variables → Actions → `MISTRAL_API_KEY` secret'ını ekle.
+2. Çevrilecek CSV'yi `ceviri/girdi/` klasörüne koyup push'la (veya Actions → Run workflow).
+3. Sonuç `ceviri/cikti/` klasörüne otomatik commit'lenir.
+
+Detaylı akış ve şema: [docs/ROADMAP.md](docs/ROADMAP.md)
+
+## Komut satırı araçları
 
 Web aracının yanında iki Python CLI vardır (`tools/`), apktool gerektiren adımlar için:
 
@@ -70,6 +80,7 @@ Ayrıştırıcı ve QA mantığı Node ile test edilir:
 node tests/parsers.test.js   # CSV/XLIFF/PO ayrıştırıcılar + QA (10 test)
 node tests/suffix.test.js    # ek uyumu motoru (31 test)
 python3 tests/tools_test.py  # APK/Unity CLI araçları (6 test)
+python3 tests/actions_test.py  # Actions çeviri betiği (6 test)
 ```
 
 ## Sorumluluk reddi

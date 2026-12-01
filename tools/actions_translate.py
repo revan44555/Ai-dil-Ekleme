@@ -1,0 +1,242 @@
+#!/usr/bin/env python3
+"""GitHub Actions içinde çalışmak üzere AI Türkçe çeviri betiği.
+
+Akış: ceviri/girdi/*.csv → (kilit + LLM + QA) → ceviki/cikti/<aynı-ad>.csv
+
+CSV biçimi: key,source[,tr] — 'tr' sütunu doluysa o satır atlanır (çeviri belleği etkisi).
+API anahtarı MISTRAL_API_KEY (veya OPENAI_API_KEY + --provider openai) ortam değişkeninden okunur.
+
+Örnek:
+  MISTRAL_API_KEY=... python3 tools/actions_translate.py \
+    --girdi "ceviri/girdi/*.csv" --cikti "ceviki/cikti" \
+    --sozluk ceviri/sozluk.txt --ton "Oyuncuya 'sen' diliyle samimi bir mobil oyun"
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import glob
+import json
+import os
+import re
+import sys
+import time
+import urllib.request
+from pathlib import Path
+
+PLACEHOLDER_PATTERNS = [
+    re.compile(r"\{\{[^{}]*\}\}"),
+    re.compile(r"\{[^{}\n]{1,60}\}"),
+    re.compile(r"%\d+\$[@sdfiuXxEg]"),
+    re.compile(r"%[@sdfiuXxEg]"),
+    re.compile(r"\[\[[^\[\]]+\]\]"),
+    re.compile(r"</?[A-Za-z][^<>\n]{0,40}>"),
+    re.compile(r"\\n|\\t"),
+]
+
+TURKISH_CHARS = set("çğıİöşüÇĞİÖŞÜ")
+PROVIDERS = {
+    "mistral": ("https://api.mistral.ai/v1/chat/completions", "mistral-small-latest", "MISTRAL_API_KEY"),
+    "openai": ("https://api.openai.com/v1/chat/completions", "gpt-4o-mini", "OPENAI_API_KEY"),
+}
+
+
+def lock_placeholders(text: str) -> tuple[str, list[str]]:
+    locks: list[str] = []
+    locked = text
+    for pattern in PLACEHOLDER_PATTERNS:
+        def repl(m: re.Match) -> str:
+            locks.append(m.group(0))
+            return f"@@L{len(locks) - 1}@@"
+        locked = pattern.sub(repl, locked)
+    return locked, locks
+
+
+def unlock_placeholders(text: str, locks: list[str]) -> str:
+    out = text
+    for i, original in enumerate(locks):
+        token = f"@@L{i}@@"
+        if token in out:
+            out = out.replace(token, original)
+        else:
+            out = re.sub(rf"@?@?\s*L\s*{i}\s*@?@?", original, out, flags=re.IGNORECASE)
+    return out
+
+
+def broken_locks(source: str, translated: str, locks: list[str]) -> list[str]:
+    problems: list[str] = []
+    for original in locks:
+        if original not in translated:
+            problems.append(f"eksik kod parçası: {original}")
+    for leftover in re.findall(r"@{1,2}L?\s*\d+\s*@", translated):
+        problems.append(f"artık kilit token'ı: {leftover}")
+    return problems
+
+
+def qa_check(source: str, translated: str, max_len: int) -> list[str]:
+    if not translated.strip():
+        return ["çeviri boş döndü"]
+    problems = broken_locks(source, translated, lock_placeholders(source)[1])
+    if translated == source and not lock_placeholders(source)[1]:
+        problems.append("çeviri kaynağıyla aynı")
+    if max_len and len(translated) > max_len:
+        problems.append(f"uzunluk aşımı ({len(translated)} > {max_len})")
+    if not any(ch in TURKISH_CHARS for ch in translated) and re.search(r"[A-Za-z]{2,}", source):
+        problems.append("Türkçe karakter içermiyor")
+    return problems
+
+
+def build_system_prompt(glossary: str, tone: str, max_len: int) -> str:
+    default_tone = "oyuncuya 'sen' diliyle hitap eden samimi bir oyun dili."
+    parts = [
+        "Sen profesyonel bir oyun lokalizasyon çevirmenisin. Kaynak metinleri TÜRKÇEYE çeviriyorsun.",
+        "KURALLAR:",
+        "1. @@L0@@ gibi kilitli token'lar, {değişken}ler, %s belirteçleri ve <etiket>ler KOD PARÇASIDIR; birebir koru.",
+        f"2. Ton: {tone or default_tone}",
+        '3. Yanıt yalnızca şu biçimde geçerli JSON olsun: [{"i": <num>, "t": "<çeviri>"}]',
+        "4. Kısa UI metinlerini öz çevir (Türkçe %15-30 daha uzun olabilir).",
+    ]
+    if max_len:
+        parts.append(f"5. Her çeviri en fazla {max_len} karakter olsun.")
+    if glossary:
+        parts.append("SÖZLÜK (çevrilmez, verilen karşılık kullanılır):")
+        parts.append(glossary)
+    return "\n".join(parts)
+
+
+def extract_json_array(text: str) -> list[dict]:
+    t = re.sub(r"^```(?:json)?\s*|\s*```\s*$", "", text.strip())
+    start, end = t.find("["), t.rfind("]")
+    if start == -1 or end <= start:
+        raise ValueError("Yanıtta JSON dizisi yok")
+    return json.loads(t[start:end + 1])
+
+
+def call_api(provider: str, model: str, system: str, payload: str) -> str:
+    url, default_model, key_env = PROVIDERS[provider]
+    key = os.environ.get(key_env)
+    if not key:
+        raise RuntimeError(f"{key_env} ortam değişkeni ayarlanmamış.")
+    body = json.dumps({
+        "model": model or default_model,
+        "temperature": 0.3,
+        "messages": [
+            {"role": "system", "content": system},
+            {"role": "user", "content": payload},
+        ],
+    }).encode("utf-8")
+    req = urllib.request.Request(
+        url, data=body, method="POST",
+        headers={"Content-Type": "application/json", "Authorization": f"Bearer {key}"},
+    )
+    with urllib.request.urlopen(req, timeout=120) as resp:
+        data = json.loads(resp.read().decode("utf-8"))
+    return data["choices"][0]["message"]["content"]
+
+
+def translate_rows(
+    rows: list[dict], source_col: str, tr_col: str, *, provider: str, model: str,
+    glossary: str, tone: str, max_len: int, batch_size: int = 8, retries: int = 2,
+) -> list[dict]:
+    system = build_system_prompt(glossary, tone, max_len)
+    pending = [r for r in rows if not (r.get(tr_col) or "").strip()]
+    for start in range(0, len(pending), batch_size):
+        batch = pending[start:start + batch_size]
+        items = []
+        locked_map = {}
+        for idx, row in enumerate(batch):
+            locked, locks = lock_placeholders(row.get(source_col, ""))
+            locked_map[idx] = locks
+            items.append({"i": idx, "text": locked})
+        payload = json.dumps({"task": "translate_to_turkish", "items": items}, ensure_ascii=False)
+        result_map: dict[int, str] = {}
+        for attempt in range(retries):
+            try:
+                content = call_api(provider, model, system, payload)
+                for item in extract_json_array(content):
+                    result_map[int(item["i"])] = str(item.get("t", ""))
+                break
+            except Exception as err:  # noqa: BLE001
+                if attempt == retries - 1:
+                    print(f"  hata: {err} — {len(batch)} satır çevrilemedi", file=sys.stderr)
+                else:
+                    time.sleep(1.5 * (attempt + 1))
+        for idx, row in enumerate(batch):
+            if idx in result_map:
+                translated = unlock_placeholders(result_map[idx], locked_map[idx])
+                row[tr_col] = translated
+            warnings = qa_check(row.get(source_col, ""), row.get(tr_col, ""), max_len)
+            row["uyari"] = " | ".join(warnings)
+    return rows
+
+
+def process_file(
+    in_path: Path, out_dir: Path, *, provider: str, model: str, glossary: str,
+    tone: str, max_len: int, batch_size: int,
+) -> tuple[int, int]:
+    with in_path.open(newline="", encoding="utf-8-sig") as fh:
+        reader = csv.DictReader(fh)
+        fieldnames = list(reader.fieldnames or [])
+        source_col = next((c for c in fieldnames if c.lower() in ("source", "en", "kaynak")), None)
+        if not source_col:
+            source_col = fieldnames[1] if len(fieldnames) > 1 else fieldnames[0]
+        tr_col = next((c for c in fieldnames if c.lower() in ("tr", "target", "hedef")), None)
+        if not tr_col:
+            tr_col = "tr"
+            fieldnames.append(tr_col)
+        rows = list(reader)
+
+    already = sum(1 for r in rows if (r.get(tr_col) or "").strip())
+    rows = translate_rows(
+        rows, source_col, tr_col, provider=provider, model=model, glossary=glossary,
+        tone=tone, max_len=max_len, batch_size=batch_size,
+    )
+    if "uyari" not in fieldnames:
+        fieldnames.append("uyari")
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    out_path = out_dir / in_path.name
+    with out_path.open("w", newline="", encoding="utf-8") as fh:
+        writer = csv.DictWriter(fh, fieldnames=fieldnames)
+        writer.writeheader()
+        writer.writerows(rows)
+    warned = sum(1 for r in rows if r.get("uyari"))
+    print(f"{in_path.name}: {len(rows)} satır ({already} dolu atlandı, {len(rows) - already} çevrildi, {warned} uyarı) → {out_path}")
+    return len(rows) - already, warned
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--girdi", required=True, help="girdi CSV kalıbı, ör: ceviri/girdi/*.csv")
+    parser.add_argument("--cikti", default="ceviki/cikti", help="çıktı klasörü (varsayılan: ceviki/cikti)")
+    parser.add_argument("--provider", choices=["mistral", "openai"], default="mistral")
+    parser.add_argument("--model", default="")
+    parser.add_argument("--sozluk", default="", help="sözlük dosyası (cevrilmeyecek terimler)")
+    parser.add_argument("--ton", default="")
+    parser.add_argument("--max-len", type=int, default=0)
+    parser.add_argument("--batch", type=int, default=8)
+    args = parser.parse_args()
+
+    glossary = ""
+    if args.sozluk and Path(args.sozluk).exists():
+        glossary = Path(args.sozluk).read_text(encoding="utf-8")
+
+    files = sorted(glob.glob(args.girdi))
+    if not files:
+        print(f"Girdi bulunamadı: {args.girdi}")
+        return
+
+    total = warned_total = 0
+    out_dir = Path(args.cikti)
+    for path in files:
+        done, warned = process_file(
+            Path(path), out_dir, provider=args.provider, model=args.model,
+            glossary=glossary, tone=args.ton, max_len=args.max_len, batch_size=args.batch,
+        )
+        total += done
+        warned_total += warned
+    print(f"\nToplam: {total} satır çevrildi, {warned_total} uyarı. Çıktılar: {out_dir}")
+
+
+if __name__ == "__main__":
+    main()
