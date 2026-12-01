@@ -93,6 +93,14 @@ class RateLimitError(RuntimeError):
         self.retry_after = retry_after
 
 
+class TransientError(RuntimeError):
+    """529/5xx — sunucu geçici olarak dolu/yüksek; bekleip tekrar denenebilir."""
+
+    def __init__(self, code: int, detail: str = ""):
+        super().__init__(f"API hatası {code} (geçici): {detail}")
+        self.code = code
+
+
 def broken_locks(source: str, translated: str, locks: list[str]) -> list[str]:
     problems: list[str] = []
     for original in locks:
@@ -184,6 +192,8 @@ def call_api(provider: str, model: str, system: str, payload: str) -> str:
             except (TypeError, ValueError):
                 ra_s = 0.0
             raise RateLimitError(ra_s) from err
+        if err.code in (500, 502, 503, 504, 529):
+            raise TransientError(err.code, detail) from err
         raise RuntimeError(f"API hatası {err.code}: {detail}") from err
     return data["choices"][0]["message"]["content"]
 
@@ -205,6 +215,7 @@ def translate_rows(
         payload = json.dumps({"task": "translate_to_turkish", "items": items}, ensure_ascii=False)
         result_map: dict[int, str] = {}
         rate_limited = False
+        server_busy = False
         generic_left = retries
         attempt = 0
         while attempt < retries + 2:
@@ -226,6 +237,18 @@ def translate_rows(
                 wait = max(err.retry_after, 5.0 * attempt)
                 print(f"  hız limiti (429): {wait:.0f} sn bekleniyor...", file=sys.stderr)
                 time.sleep(wait)
+            except TransientError as err:
+                if attempt >= retries + 2:
+                    server_busy = True
+                    print(
+                        f"  {err} — {len(batch)} satır boş bırakıldı; "
+                        "sunucu şu an dolu, daha sonra yeniden çalıştırın (dolu satırlar atlanır)",
+                        file=sys.stderr,
+                    )
+                    break
+                wait = 5.0 * attempt
+                print(f"  sunucu geçici olarak dolu ({err.code}): {wait:.0f} sn bekleniyor...", file=sys.stderr)
+                time.sleep(wait)
             except Exception as err:  # noqa: BLE001
                 generic_left -= 1
                 if generic_left <= 0:
@@ -239,6 +262,8 @@ def translate_rows(
                 row["uyari"] = " | ".join(qa_check(row.get(source_col, ""), row.get(tr_col, ""), max_len))
             elif rate_limited:
                 row["uyari"] = "hız limiti (429) — anahtar limiti doldu; daha sonra yeniden çalıştırın, dolu satırlar atlanır"
+            elif server_busy:
+                row["uyari"] = "sunucu geçici olarak dolu — daha sonra yeniden çalıştırın, dolu satırlar atlanır"
             else:
                 row["uyari"] = " | ".join(qa_check(row.get(source_col, ""), row.get(tr_col, ""), max_len))
     return rows

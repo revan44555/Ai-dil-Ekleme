@@ -132,6 +132,47 @@ def test_translate_rows_uctan_uca():
     assert rows[1]["uyari"] == ""                  # kilit korundu → uyarı yok
 
 
+def test_translate_rows_gecici_sunucu_hatasi():
+    """529/5xx: ilk iki deneme başarısız, üçüncüde başarılı — akıllı bekleme çalışmalı."""
+    rows = [{"key": "btn", "source": "Start", "tr": "", "uyari": ""}]
+    calls = {"n": 0}
+
+    def flaky_api(provider, model, system, payload):  # noqa: ANN001
+        calls["n"] += 1
+        if calls["n"] < 3:
+            raise T.TransientError(529, '{"message":"Service temporarily overloaded"}')
+        return '[{"i": 0, "t": "Başlat"}]'
+
+    original = T.call_api
+    T.call_api = flaky_api
+    try:
+        rows = T.translate_rows(rows, "source", "tr", provider="mistral", model="",
+                                glossary="", tone="", max_len=0)
+    finally:
+        T.call_api = original
+    assert calls["n"] == 3                          # 2 başarısız + 1 başarılı
+    assert rows[0]["tr"] == "Başlat"
+    assert rows[0]["uyari"] == ""
+
+
+def test_translate_rows_sunucu_devamli_dolu():
+    """529 sürekli devam ederse: denemeler tükenir, anlaşılır uyarı bırak."""
+    rows = [{"key": "btn", "source": "Start", "tr": "", "uyari": ""}]
+
+    def overloaded_api(provider, model, system, payload):  # noqa: ANN001
+        raise T.TransientError(529, "overloaded")
+
+    original = T.call_api
+    T.call_api = overloaded_api
+    try:
+        rows = T.translate_rows(rows, "source", "tr", provider="mistral", model="",
+                                glossary="", tone="", max_len=0)
+    finally:
+        T.call_api = original
+    assert rows[0]["tr"] == ""                      # boş bırakıldı
+    assert "sunucu geçici olarak dolu" in rows[0]["uyari"]
+
+
 def test_process_file():
     with tempfile.TemporaryDirectory() as tmp:
         girdi = Path(tmp) / "girdi"
@@ -163,6 +204,8 @@ ok("sağlayıcı tanımları", test_saglayicilar)
 ok("model listesi (sahte API)", test_model_listesi_url_ve_list_models)
 ok("model listesi anahtarsız hata", test_list_models_anahtarsiz)
 ok("çeviri döngüsü (sahte API)", test_translate_rows_uctan_uca)
+ok("geçici sunucu hatası (529) kurtarma", test_translate_rows_gecici_sunucu_hatasi)
+ok("sunucu devamlı dolu uyarısı", test_translate_rows_sunucu_devamli_dolu)
 ok("dosya işleme (sahte API)", test_process_file)
 
 print(f"\n{passed} test geçti.")
