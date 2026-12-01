@@ -366,16 +366,36 @@
     if (el) el.textContent = text;
   }
 
+  function robotStatusHtml(html) {
+    const el = $("#robot-status");
+    if (el) el.innerHTML = html;
+  }
+
+  function showRobotLink(url) {
+    const el = $("#robot-link");
+    if (!el) return;
+    el.href = url;
+    el.classList.remove("hidden");
+  }
+
+  function hideRobotLink() {
+    const el = $("#robot-link");
+    if (el) el.classList.add("hidden");
+  }
+
   function startRobot(name) {
     const since = new Date(Date.now() - 120000).toISOString();
-    window.open(Utils.robotUploadUrl(ROBOT_REPO, ROBOT_BRANCH, "ceviri/girdi", name), "_blank", "noopener");
-    robotStatus("1) Açılan GitHub sayfasına bu dosyayı sürükleyin, 'Commit changes' düğmesine basın. 2) Bu sekmeyi açık tutun — robotu buradan izliyorum...");
+    const uploadUrl = Utils.robotUploadUrl(ROBOT_REPO, ROBOT_BRANCH, "ceviri/girdi", name);
+    window.open(uploadUrl, "_blank", "noopener");
+    showRobotLink(uploadUrl);
+    robotStatus("1) GitHub sayfası açılmadıysa alttaki bağlantıya dokunun — dosyayı oraya sürükleyip 'Commit changes' düğmesine basın. 2) Bu sekmeyi açık tutun — robotu buradan izliyorum...");
     if (robotTimer) clearInterval(robotTimer);
     let polls = 0;
     async function robotCheck() {
       polls++;
       if (polls > 30) {
         clearInterval(robotTimer); robotTimer = null;
+        hideRobotLink();
         robotStatus("Robot 15 dakikadır bitmedi — GitHub'daki Actions sekmesinden kontrol edin.");
         return;
       }
@@ -399,6 +419,7 @@
           const text = await fres.text();
           if (!text.trim()) throw new Error("çıktı dosyası boş");
           clearInterval(robotTimer); robotTimer = null;
+          hideRobotLink();
           Utils.download(name, text, "text/csv");
           robotStatus("✅ Çevirin hazır — " + name + " indirildi (repo kopyası: ceviri/cikti/" + name + ").");
         } else {
