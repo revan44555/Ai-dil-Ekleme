@@ -256,17 +256,58 @@ label.inline {
 }
 .card > label { display: block; font-size: 0.89rem; color: #c3cde0; margin-top: 12px; }
 
-/* ---------- Gelişmiş ayarlar (katlanır) ---------- */
-.adv-settings {
-  border: 1px dashed var(--border); border-radius: var(--radius-sm);
-  padding: 10px 14px 14px; margin: 16px 0 4px;
+/* ---------- Adım rozetleri ---------- */
+.step-num {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 26px; height: 26px; border-radius: 8px;
+  background: var(--grad); color: #06231f;
+  font-size: 0.85rem; font-weight: 700; flex: none;
 }
-.adv-settings summary {
-  cursor: pointer; user-select: none; color: var(--muted);
-  font-size: 0.89rem; padding: 6px 0; list-style-position: inside;
+
+/* ---------- Robot alternatifi ---------- */
+.run-alt {
+  margin-top: 20px; padding-top: 16px;
+  border-top: 1px solid var(--border-soft);
 }
-.adv-settings summary:hover { color: var(--text); }
-.adv-settings[open] summary { color: var(--text); margin-bottom: 8px; }
+.run-alt-title { font-weight: 600; margin-bottom: 4px; }
+.run-alt .btn-row { margin: 8px 0 6px; }
+
+/* ---------- Ayarlar (katlanır kart) ---------- */
+details.adv-settings {
+  background: var(--panel);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius); margin-bottom: 18px;
+  backdrop-filter: blur(8px);
+  box-shadow: var(--shadow-soft);
+  overflow: hidden;
+}
+details.adv-settings > summary {
+  cursor: pointer; user-select: none;
+  list-style: none;
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  padding: 16px 24px;
+  font-weight: 600; font-size: 1.05rem;
+}
+details.adv-settings > summary::-webkit-details-marker { display: none; }
+details.adv-settings > summary::after {
+  content: "▾"; margin-left: auto; color: var(--muted);
+  transition: transform .15s; flex: none;
+}
+details.adv-settings[open] > summary::after { transform: rotate(180deg); }
+details.adv-settings > summary:hover { color: var(--teal); }
+.settings-group {
+  padding: 14px 24px 20px;
+  border-top: 1px solid var(--border-soft);
+}
+.settings-group h3 {
+  margin: 0 0 10px;
+  font-size: 0.78rem; text-transform: uppercase;
+  letter-spacing: 0.08em; color: var(--muted);
+}
+.settings-group > label.block-label {
+  display: flex; flex-direction: column; gap: 6px;
+  font-size: 0.89rem; color: #c3cde0;
+}
 
 input[type="text"], input[type="password"], input[type="number"], select, textarea {
   background: var(--bg-soft); color: var(--text);
@@ -454,7 +495,9 @@ td .key { color: var(--muted); font-family: var(--mono); font-size: 0.78rem; }
   .btn-row button { width: 100%; }
   #strings-table td:nth-child(1), #strings-table th:nth-child(1) { display: none; }
   .doc, .legal-box { padding: 20px; }
-  .adv-settings { padding: 8px 10px 12px; }
+  details.adv-settings > summary { padding: 14px 18px; }
+  .settings-group { padding: 12px 18px 16px; }
+  .step-num { width: 24px; height: 24px; font-size: 0.8rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {

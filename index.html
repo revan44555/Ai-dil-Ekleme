@@ -12,7 +12,7 @@
 <meta property="og:description" content="CSV/XLIFF/PO dosyanızı yükleyin; AI yer tutucuları koruyarak Türkçeye çevirir, QA kontrolünden geçirir. Anahtarınız yalnızca cihazınızda kalır.">
 <meta property="og:image" content="https://revan44555.github.io/Ai-dil-Ekleme/assets/hero.jpg">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="css/style.css?v=14">
+<link rel="stylesheet" href="css/style.css?v=15">
 </head>
 <body>
 
@@ -142,7 +142,7 @@
 
   <!-- Adım 1: Dosya -->
   <div class="card">
-    <h2>1. Dosya Yükle</h2>
+    <h2><span class="step-num">1</span>Dosya Yükle</h2>
     <div id="dropzone" class="dropzone">
       <p><strong>Dosyayı buraya sürükleyin</strong> veya <label for="file-input" class="file-label">seçin</label></p>
       <p class="muted">Desteklenen formatlar: <code>.csv</code> (Unity String Table exportu), <code>.xliff / .xlf</code>, <code>.po</code></p>
@@ -151,68 +151,9 @@
     <div id="file-info" class="hidden"></div>
   </div>
 
-  <!-- Adım 2: Ayarlar -->
+  <!-- Adım 2: Çevir -->
   <div class="card">
-    <h2>2. Ayarlar</h2>
-    <div id="column-config" class="hidden">
-      <div class="row">
-        <label>Kaynak sütun (çevrilecek metin): <select id="source-col"></select></label>
-        <label>Hedef sütun (Türkçe): <select id="target-col"></select>
-          <span class="muted">Yoksa otomatik oluşturulur</span></label>
-      </div>
-    </div>
-
-    <div class="row">
-      <label>AI Sağlayıcı:
-        <select id="provider">
-          <option value="nvidia" disabled>NVIDIA Riva Translate (çeviri modeli) — Actions robotu ile kullanılır, tarayıcıdan engelli (CORS)</option>
-          <option value="mistral" selected>Mistral AI (api.mistral.ai)</option>
-          <option value="openai">OpenAI (api.openai.com)</option>
-          <option value="custom">OpenAI-uyumlu özel adres</option>
-          <option value="manual">Manuel (AI yok — kendim dolduracağım)</option>
-        </select>
-      </label>
-      <label>API Anahtarı:
-        <input type="password" id="api-key" placeholder="API anahtarınız (yalnızca tarayıcınızda kalır)">
-        <label class="inline"><input type="checkbox" id="save-key" checked> Bu cihazda sakla</label>
-      </label>
-        <p class="muted">NVIDIA NIM tarayıcıdan çalışmaz (CORS — anahtarlarınızı korumak için bilinçli tasarım). Robot, NVIDIA'nın <strong>çeviriye özel Riva modelini</strong> kullanır. Siteye dosya yüklemeniz gerekmez — yukarıdaki düğmeyle dosyanızı seçin, açılan GitHub sayfasına bırakıp Commit'e basın; sonuç buraya otomatik gelir.</p>
-        <div class="btn-row" id="robot-row">
-          <button id="btn-robot">🤖 NVIDIA ile Çevir (Actions robotu)</button>
-          <input type="file" id="robot-file" accept=".csv" hidden>
-          <span id="robot-status" class="muted"></span>
-          <a id="robot-link" class="hidden" target="_blank" rel="noopener">📎 GitHub yükleme sayfasını aç →</a>
-        </div>
-    </div>
-
-    <details class="adv-settings">
-      <summary>⚙️ Gelişmiş ayarlar — çoğu kullanıcı için varsayılanlar yeterli</summary>
-      <div class="row">
-        <label id="custom-url-row" class="hidden">Özel API adresi:
-          <input type="text" id="custom-url" placeholder="https://.../v1/chat/completions">
-        </label>
-        <label>Model: <input type="text" id="model" list="model-list" placeholder="Boş bırakılırsa sağlayıcı varsayılanı kullanılır">
-          <span class="muted" id="model-hint"></span>
-          <button type="button" id="btn-models" title="Anahtarınızın erişebildiği gerçek model listesini sağlayıcıdan çeker">🔄 Modelleri Getir</button>
-        </label>
-        <datalist id="model-list"></datalist>
-      </div>
-      <div class="row">
-        <label>Ton / bağlam:
-          <input type="text" id="tone" placeholder="Örn: Oyuncuya 'sen' diliyle hitap eden samimi bir mobil oyun">
-        </label>
-        <label>Maks. hedef uzunluk (0=sınırsız): <input type="number" id="max-len" value="0" min="0"></label>
-        <label>İstek başına satır: <input type="number" id="batch-size" value="8" min="1" max="50"></label>
-      </div>
-      <label>Sözlük — çevrilmeyecek / sabit kalacak terimler (her satıra bir tane, "kelime = karşılık" veya sadece kelime):
-        <textarea id="glossary" rows="5" placeholder="Mana = Mana&#10;Ork = Ork&#10;Elrond"></textarea>
-      </label>
-    </details>
-  </div>
-
-  <!-- Adım 3: Çalıştır -->
-  <div class="card">
-    <h2>3. Çevir ve Kontrol Et</h2>
+    <h2><span class="step-num">2</span>Çevir ve Kontrol Et</h2>
     <div class="btn-row">
       <button id="btn-translate" class="primary" disabled>▶ Çeviriyi Başlat</button>
       <button id="btn-stop" class="danger" disabled>■ Durdur</button>
@@ -229,7 +170,86 @@
         <tbody id="table-body"></tbody>
       </table>
     </div>
+
+    <div class="run-alt">
+      <p class="run-alt-title">🤖 Alternatif: NVIDIA robotuyla çevir <span class="muted">— API anahtarı gerekmez, GitHub Actions sizin yerinize çevirir</span></p>
+      <div class="btn-row" id="robot-row">
+        <button id="btn-robot">🤖 NVIDIA ile Çevir (Actions robotu)</button>
+        <input type="file" id="robot-file" accept=".csv" hidden>
+        <span id="robot-status" class="muted"></span>
+        <a id="robot-link" class="hidden" target="_blank" rel="noopener">📎 GitHub yükleme sayfasını aç →</a>
+      </div>
+      <p class="muted">📎 dosyanızı seçin → açılan GitHub sayfasına bırakıp <strong>Commit</strong>'e basın → sonuç buraya otomatik gelir. Robot, NVIDIA'nın <strong>çeviriye özel Riva modelini</strong> kullanır; tarayıcı CORS kısıtı nedeniyle yalnızca Actions üzerinden çalışır.</p>
+    </div>
   </div>
+
+  <!-- Ayarlar (teknik) -->
+  <details class="card adv-settings">
+    <summary>⚙️ Ayarlar <span class="muted">— API anahtarı, sütunlar, model, sözlük · çoğu kullanıcı için varsayılanlar yeterli</span></summary>
+
+    <div class="settings-group">
+      <h3>AI sağlayıcı</h3>
+      <div class="row">
+        <label>AI Sağlayıcı:
+          <select id="provider">
+            <option value="nvidia" disabled>NVIDIA Riva Translate (çeviri modeli) — Actions robotu ile kullanılır, tarayıcıdan engelli (CORS)</option>
+            <option value="mistral" selected>Mistral AI (api.mistral.ai)</option>
+            <option value="openai">OpenAI (api.openai.com)</option>
+            <option value="custom">OpenAI-uyumlu özel adres</option>
+            <option value="manual">Manuel (AI yok — kendim dolduracağım)</option>
+          </select>
+        </label>
+        <label>API Anahtarı:
+          <input type="password" id="api-key" placeholder="API anahtarınız (yalnızca tarayıcınızda kalır)">
+          <label class="inline"><input type="checkbox" id="save-key" checked> Bu cihazda sakla</label>
+        </label>
+      </div>
+      <p class="muted">Anahtarınız yalnızca tarayıcınızda saklanır, sunucuya gitmez. Anahtarsız denemek için yukarıdaki robotu veya "Manuel" sağlayıcıyı kullanın.</p>
+    </div>
+
+    <div class="settings-group">
+      <h3>Sütunlar <span class="muted">— dosya yüklenince otomatik seçilir</span></h3>
+      <div id="column-config" class="hidden">
+        <div class="row">
+          <label>Kaynak sütun (çevrilecek metin): <select id="source-col"></select></label>
+          <label>Hedef sütun (Türkçe): <select id="target-col"></select>
+            <span class="muted">Yoksa otomatik oluşturulur</span></label>
+        </div>
+      </div>
+    </div>
+
+    <div class="settings-group">
+      <h3>Model ve bağlantı</h3>
+      <div class="row">
+        <label id="custom-url-row" class="hidden">Özel API adresi:
+          <input type="text" id="custom-url" placeholder="https://.../v1/chat/completions">
+        </label>
+        <label>Model: <input type="text" id="model" list="model-list" placeholder="Boş bırakılırsa sağlayıcı varsayılanı kullanılır">
+          <span class="muted" id="model-hint"></span>
+          <button type="button" id="btn-models" title="Anahtarınızın erişebildiği gerçek model listesini sağlayıcıdan çeker">🔄 Modelleri Getir</button>
+        </label>
+        <datalist id="model-list"></datalist>
+      </div>
+    </div>
+
+    <div class="settings-group">
+      <h3>Çeviri davranışı</h3>
+      <div class="row">
+        <label>Ton / bağlam:
+          <input type="text" id="tone" placeholder="Örn: Oyuncuya 'sen' diliyle hitap eden samimi bir mobil oyun">
+        </label>
+        <label>Maks. hedef uzunluk (0=sınırsız): <input type="number" id="max-len" value="0" min="0"></label>
+        <label>İstek başına satır: <input type="number" id="batch-size" value="8" min="1" max="50"></label>
+      </div>
+    </div>
+
+    <div class="settings-group">
+      <h3>Sözlük — çevrilmeyecek / sabit kalacak terimler</h3>
+      <label class="block-label"><span class="muted">Her satıra bir tane, "kelime = karşılık" veya sadece kelime:</span>
+        <textarea id="glossary" rows="5" placeholder="Mana = Mana&#10;Ork = Ork&#10;Elrond"></textarea>
+      </label>
+    </div>
+  </details>
 </section>
 
 <!-- ==================== EK UYUMU ==================== -->
@@ -292,10 +312,10 @@
   </div>
 </footer>
 
-<script src="js/utils.js?v=14"></script>
-<script src="js/parsers.js?v=14"></script>
-<script src="js/suffix.js?v=14"></script>
-<script src="js/translate.js?v=14"></script>
-<script src="js/app.js?v=14"></script>
+<script src="js/utils.js?v=15"></script>
+<script src="js/parsers.js?v=15"></script>
+<script src="js/suffix.js?v=15"></script>
+<script src="js/translate.js?v=15"></script>
+<script src="js/app.js?v=15"></script>
 </body>
 </html>
