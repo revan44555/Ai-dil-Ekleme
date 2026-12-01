@@ -710,6 +710,15 @@ textarea { resize: vertical; font-family: var(--mono); font-size: .86rem; line-h
   color: var(--primary); background: var(--primary-soft); border: 1px solid var(--primary-line);
 }
 
+.dots-btn {
+  width: 40px; height: 40px; flex-shrink: 0;
+  display: grid; place-items: center;
+  border: 1px solid var(--border-strong); border-radius: 10px;
+  background: var(--surface); color: var(--text-2); cursor: pointer;
+  transition: background .15s, color .15s;
+}
+.dots-btn:hover { background: var(--surface-2); color: var(--text); }
+
 </style>
 <script>
 (function () {
@@ -726,16 +735,13 @@ textarea { resize: vertical; font-family: var(--mono); font-size: .86rem; line-h
 
 <header class="site-header">
   <div class="container header-inner">
-    <a class="brand" href="#" data-goto="guide" aria-label="Ana sayfa">
-      <span class="brand-mark" aria-hidden="true">TR</span>
-    </a>
+    <button id="btn-menu" class="dots-btn" type="button" aria-label="Menüyü aç" aria-expanded="false" aria-controls="drawer">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
+    </button>
     <div class="header-actions">
       <button id="btn-settings" class="settings-pill" type="button" aria-label="Ayarlar" title="Ayarlar">
         <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
         <span>Ayarlar</span>
-      </button>
-      <button id="btn-menu" class="menu-btn" type="button" aria-label="Menüyü aç" aria-expanded="false" aria-controls="drawer">
-        <span></span><span></span><span></span>
       </button>
     </div>
   </div>
