@@ -28,20 +28,22 @@
 
 <header class="site-header">
   <div class="container header-inner">
-    <a class="brand" href="#" data-goto="guide" aria-label="Ana sayfa">
-      <span class="brand-mark" aria-hidden="true">TR</span>
-      <span class="brand-text">
-        <strong>AI Dil Ekleme</strong>
-        <span class="tagline">Unity için Türkçe lokalizasyon</span>
-      </span>
-    </a>
+    <div class="brand-block">
+      <a class="brand" href="#" data-goto="guide" aria-label="Ana sayfa">
+        <span class="brand-mark" aria-hidden="true">TR</span>
+        <span class="brand-text">
+          <strong>AI Dil Ekleme</strong>
+          <span class="tagline">Unity için Türkçe lokalizasyon</span>
+        </span>
+      </a>
+      <button id="btn-menu" class="menu-btn" type="button" aria-label="Menüyü aç" aria-expanded="false" aria-controls="drawer">
+        <span></span><span></span><span></span>
+      </button>
+    </div>
     <div class="header-actions">
       <button id="btn-settings" class="settings-pill" type="button" aria-label="Ayarlar" title="Ayarlar">
         <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
         <span>Ayarlar</span>
-      </button>
-      <button id="btn-menu" class="menu-btn" type="button" aria-label="Menüyü aç" aria-expanded="false" aria-controls="drawer">
-        <span></span><span></span><span></span>
       </button>
     </div>
   </div>
@@ -196,29 +198,41 @@
 </section>
 
 <!-- ==================== ÇEVİRİ ARACI ==================== -->
-<section id="tab-tool" class="tab-panel">
+<section id="tab-tool" class="tab-panel tool">
   <header class="page-head">
     <h1>Çeviri Aracı</h1>
-    <p class="muted">Dosyanızı yükleyin, çeviriyi başlatın, sonucu kontrol edip indirin.</p>
+    <p class="muted">Dosyayı yükleyin, çevirin, kontrol edip indirin.</p>
   </header>
 
-  <div class="card">
-    <div class="card-head"><span class="step-num">1</span><div><h2>Dosya yükle</h2><p class="muted">Unity String Table dışa aktarımı: <code>.csv</code>, <code>.xliff</code>, <code>.xlf</code> veya <code>.po</code></p></div></div>
+  <div class="card" id="card-upload">
+    <div class="card-head">
+      <span class="step-num">1</span>
+      <div><h2>Dosya</h2><p class="muted">.csv · .xliff · .xlf · .po</p></div>
+    </div>
     <div id="dropzone" class="dropzone">
-      <p class="dz-title">Dosyayı buraya sürükleyin</p>
-      <p class="muted">veya <label for="file-input" class="file-label">bilgisayarınızdan seçin</label></p>
+      <p>Dosyayı buraya sürükleyin veya <label for="file-input" class="file-label">seçin</label></p>
       <input type="file" id="file-input" accept=".csv,.xliff,.xlf,.po" hidden>
     </div>
     <div id="file-info" class="file-info hidden"></div>
   </div>
 
-  <div class="card">
-    <div class="card-head"><span class="step-num">2</span><div><h2>Çevir ve kontrol et</h2><p class="muted">Her satır: kilitli yer tutucu → AI çevirisi → QA kontrolü.</p></div></div>
+  <div class="card" id="card-translate">
+    <div class="card-head">
+      <span class="step-num">2</span>
+      <div><h2>Çevir</h2><p class="muted">Yer tutucu koruma → AI → QA kontrolü</p></div>
+    </div>
+
+    <div class="runinfo">
+      <span>Sağlayıcı <strong id="run-provider">—</strong></span>
+      <span>Varsayılan model <strong id="run-model">—</strong></span>
+      <button type="button" class="linkish" data-goto="settings">Değiştir</button>
+    </div>
+
     <div class="btn-row">
       <button id="btn-translate" class="btn primary" disabled>Çeviriyi başlat</button>
       <button id="btn-stop" class="btn danger" disabled>Durdur</button>
-      <button id="btn-export" class="btn" disabled>Çevrilmiş dosyayı indir</button>
-      <button id="btn-export-report" class="btn" disabled>QA raporu (CSV)</button>
+      <button id="btn-export" class="btn" disabled>Çıktıyı indir</button>
+      <button id="btn-export-report" class="btn" disabled>QA raporu</button>
     </div>
     <div id="progress-wrap" class="hidden">
       <div class="progress"><div id="progress-bar"></div></div>
@@ -230,19 +244,24 @@
         <tbody id="table-body"></tbody>
       </table>
     </div>
+  </div>
 
-    <div class="run-alt">
-      <div class="run-alt-head">
-        <h3>Alternatif: GitHub Actions robotu</h3>
-        <span class="muted">API anahtarı gerekmez</span>
-      </div>
-      <p class="muted">Dosyanızı seçin, açılan GitHub sayfasına bırakıp <strong>Commit</strong> düğmesine basın. Sonuç otomatik olarak buraya gelir. Robot, NVIDIA'nın çeviriye özel modelini kullanır.</p>
-      <div class="btn-row" id="robot-row">
-        <button id="btn-robot" class="btn">NVIDIA ile çevir</button>
-        <input type="file" id="robot-file" accept=".csv" hidden>
-        <span id="robot-status" class="muted"></span>
-        <a id="robot-link" class="link-btn hidden" target="_blank" rel="noopener">GitHub yükleme sayfasını aç →</a>
-      </div>
+  <div class="card hidden" id="card-robot">
+    <div class="card-head">
+      <span class="step-num">⚡</span>
+      <div><h2>NVIDIA ile çevir</h2><p class="muted">GitHub Actions üzerinde NVIDIA Riva çevirir. API anahtarınız gerekmez.</p></div>
+    </div>
+    <ol class="steps-min">
+      <li>1. Çevrilecek CSV dosyasını seçin.</li>
+      <li>2. Açılan GitHub sayfasına dosyayı bırakıp <strong>Commit</strong> düğmesine basın.</li>
+      <li>3. Sonuç bu sayfaya otomatik gelir ve indirilir.</li>
+    </ol>
+    <p class="hint">Riva saf çeviri modelidir; sözlük ve ton ayarı bu yolda uygulanmaz.</p>
+    <div class="btn-row" id="robot-row">
+      <button id="btn-robot" class="btn primary">CSV seç ve çevir</button>
+      <input type="file" id="robot-file" accept=".csv" hidden>
+      <span id="robot-status" class="muted"></span>
+      <a id="robot-link" class="link-btn hidden" target="_blank" rel="noopener">GitHub yükleme sayfası →</a>
     </div>
   </div>
 </section>
@@ -274,10 +293,11 @@
 
     <div class="settings-group">
       <h3>AI sağlayıcı</h3>
+      <p class="hint hidden" id="nvidia-note">NVIDIA Riva seçildiğinde çeviri GitHub Actions robotuyla, Riva çeviri modeliyle yapılır. Anahtar GitHub'da (NVIDIA_API_KEY) saklanır, buraya girmeniz gerekmez. Riva saf bir çeviri modeli olduğundan sözlük ve ton ayarları uygulanmaz.</p>
       <div class="grid-2">
         <label>AI sağlayıcı
           <select id="provider">
-            <option value="nvidia" disabled>NVIDIA Riva — yalnızca Actions robotuyla kullanılır</option>
+            <option value="nvidia">NVIDIA Riva — GitHub Actions robotu (anahtar GitHub'da)</option>
             <option value="openrouter" selected>OpenRouter — tek anahtarla birçok model (ücretsiz modelleri var)</option>
             <option value="google">Google AI Studio (Gemma/Gemini) — ücretsiz kota, tarayıcıdan çalışır</option>
             <option value="mistral">Mistral AI</option>
@@ -286,12 +306,12 @@
             <option value="manual">Manuel — AI yok, kendim dolduracağım</option>
           </select>
         </label>
-        <label>API anahtarı
+        <label id="field-apikey">API anahtarı
           <input type="password" id="api-key" placeholder="API anahtarınız (yalnızca tarayıcınızda kalır)" autocomplete="off">
           <span class="check"><input type="checkbox" id="save-key"> Bu cihazda sakla (isteğe bağlı)</span>
         </label>
       </div>
-      <p class="hint">Anahtarınız yalnızca tarayıcınızda saklanır ve sunucuya gitmez. Anahtar almak için: OpenRouter → openrouter.ai/keys, Google AI Studio → aistudio.google.com/apikey (kredi kartı gerekmez).</p>
+      <p class="hint" id="key-note">Anahtarınız yalnızca tarayıcınızda saklanır ve sunucuya gitmez. Anahtar almak için: OpenRouter → openrouter.ai/keys, Google AI Studio → aistudio.google.com/apikey (kredi kartı gerekmez).</p>
     </div>
 
     <div class="settings-group">
@@ -305,7 +325,7 @@
       </div>
     </div>
 
-    <div class="settings-group">
+    <div class="settings-group" id="group-model">
       <h3>Model ve bağlantı</h3>
       <div class="grid-2">
         <label id="custom-url-row" class="hidden">Özel API adresi
@@ -525,6 +545,38 @@
   applyTheme(saved === "light" || saved === "dark" ? saved : "system");
 
   /* Esc, menü kapalıyken de tema/ayar için bir şey yapmaz; yalnızca menüyü kapatır */
+})();
+</script>
+<script>
+(function () {
+  var sel = document.getElementById("provider");
+  var saved = null;
+  try { saved = localStorage.getItem("aide-provider"); } catch (e) { /* yok say */ }
+  if (saved === "nvidia") sel.value = "nvidia";
+
+  function show(id, on) { var el = document.getElementById(id); if (el) el.classList.toggle("hidden", !on); }
+
+  function render() {
+    var p = sel.value, isN = p === "nvidia";
+    // Çeviri sayfası: NVIDIA'da dosya yükleme ve yerel çeviri yerine robot kartı
+    show("card-upload", !isN);
+    show("card-translate", !isN);
+    show("card-robot", isN);
+    // Ayarlar: NVIDIA'da anahtar/model alanları gerekmez (robot GitHub secret kullanır)
+    show("field-apikey", !isN);
+    show("key-note", !isN);
+    show("group-model", !isN);
+    show("nvidia-note", isN);
+    // Çeviri kartında hangi sağlayıcı/model kullanılacağı
+    var prov = window.Translator && window.Translator.PROVIDERS && window.Translator.PROVIDERS[p];
+    var name = sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].text.split(" — ")[0] : p;
+    document.getElementById("run-provider").textContent = name;
+    document.getElementById("run-model").textContent = isN ? "NVIDIA Riva (Actions robotu)" : (prov ? prov.defaultModel : "—");
+  }
+
+  sel.addEventListener("change", function () { setTimeout(render, 0); });
+  render();
+  if (saved === "nvidia") sel.dispatchEvent(new Event("change"));
 })();
 </script>
 </body>
