@@ -5,61 +5,67 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>AI Dil Ekleme — Unity Oyunlarına Türkçe Lokalizasyon</title>
 <meta name="description" content="Unity oyunlarınız için Türkçe dil paketi hazırlama aracı: CSV/XLIFF/PO çeviri, yer tutucu koruması, QA kontrolü ve Türkçe lokalizasyon rehberi.">
-<meta name="theme-color" content="#0a0e1a">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎮</text></svg>">
+<meta name="theme-color" content="#4338ca">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%234338ca'/><text x='50' y='64' font-size='42' font-family='Arial' font-weight='700' text-anchor='middle' fill='white'>TR</text></svg>">
 <meta property="og:type" content="website">
 <meta property="og:title" content="AI Dil Ekleme — Unity Oyunlarına Türkçe Lokalizasyon">
 <meta property="og:description" content="CSV/XLIFF/PO dosyanızı yükleyin; AI yer tutucuları koruyarak Türkçeye çevirir, QA kontrolünden geçirir. Anahtarınız yalnızca cihazınızda kalır.">
 <meta property="og:image" content="https://revan44555.github.io/Ai-dil-Ekleme/assets/hero.jpg">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="css/style.css?v=22">
+<link rel="stylesheet" href="css/style.css?v=23">
 </head>
 <body>
 
+<a class="skip-link" href="#main">İçeriğe geç</a>
+
 <header class="site-header">
   <div class="container header-inner">
-    <div class="logo">🇹🇷 <strong>AI Dil Ekleme</strong><span class="tagline">Unity oyunları için Türkçe lokalizasyon aracı</span></div>
-    <nav>
-      <button class="tab-btn active" data-tab="guide">📖 Rehber</button>
-      <button class="tab-btn" data-tab="tool">🔧 Çeviri Aracı</button>
-      <button class="tab-btn" data-tab="suffix">🧩 Ek Uyumu</button>
-      <button class="tab-btn" data-tab="settings">⚙️ Ayarlar</button>
-      <button class="tab-btn" data-tab="legal">⚖️ Kullanım Koşulları</button>
+    <a class="brand" href="#" data-goto="guide" aria-label="Ana sayfa">
+      <span class="brand-mark" aria-hidden="true">TR</span>
+      <span class="brand-text">
+        <strong>AI Dil Ekleme</strong>
+        <span class="tagline">Unity için Türkçe lokalizasyon</span>
+      </span>
+    </a>
+    <nav class="tabs" aria-label="Ana menü">
+      <button class="tab-btn active" data-tab="guide">Rehber</button>
+      <button class="tab-btn" data-tab="tool">Çeviri Aracı</button>
+      <button class="tab-btn" data-tab="suffix">Ek Uyumu</button>
+      <button class="tab-btn" data-tab="settings">Ayarlar</button>
+      <button class="tab-btn" data-tab="legal">Kullanım Koşulları</button>
     </nav>
-    <button id="btn-settings" class="settings-btn" title="Ayarları aç">⚙️</button>
+    <button id="btn-settings" class="icon-btn" title="Ayarları aç" aria-label="Ayarları aç">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+    </button>
   </div>
 </header>
 
 <div id="legal-popup" class="legal-popup hidden" role="dialog" aria-label="Yasal uyarı">
-  <p>⚠️ Bu aracı <strong>yalnızca kendi oyunlarınızda veya yazılı izin aldığınız oyunlarda</strong> kullanın. Sorumluluk kullanıcıya aittir.</p>
+  <p><strong>Uyarı:</strong> Bu aracı yalnızca kendi oyunlarınızda veya yazılı izin aldığınız oyunlarda kullanın. Sorumluluk kullanıcıya aittir.</p>
   <div class="legal-popup-actions">
     <a href="#" data-goto="legal">Detaylar</a>
-    <button type="button" id="legal-close" title="Kapat">✕</button>
+    <button type="button" id="legal-close" class="icon-btn small" title="Kapat" aria-label="Kapat">✕</button>
   </div>
 </div>
 
-<main class="container">
+<main id="main" class="container">
 
 <!-- ==================== REHBER ==================== -->
 <section id="tab-guide" class="tab-panel active">
   <div class="hero">
-    <div class="hero-bg" aria-hidden="true"></div>
-    <div class="hero-content">
-      <span class="hero-badge">🇹🇷 Unity oyunlarına Türkçe</span>
-      <h1 class="hero-title">Oyununuza <span class="grad">Türkçe</span> katmanın en kolay yolu</h1>
-      <p class="hero-sub">CSV/XLIFF/PO dosyanızı yükleyin; AI, kod parçalarını koruyarak Türkçeye çevirir
-      ve otomatik QA kontrolünden geçirir. API anahtarınız yalnızca sizin cihazınızda kalır.</p>
-      <div class="hero-cta">
-        <a href="#" class="cta-primary" data-goto="tool">🔧 Çeviri Aracı'nı Aç</a>
-        <a href="#" class="cta-ghost" data-goto="suffix">🧩 Ek Uyumu Deneyin</a>
-      </div>
-      <div class="hero-chips">
-        <span>🔒 Anahtar cihazında kalır</span>
-        <span>🧩 Yer tutucu kilidi</span>
-        <span>✅ Otomatik QA</span>
-        <span>🎮 Oyuncu tonu ayarı</span>
-      </div>
+    <span class="eyebrow">Unity oyunları için Türkçe lokalizasyon</span>
+    <h1 class="hero-title">Oyununuza <span class="grad">Türkçe</span> katmanı, en kolay yoldan</h1>
+    <p class="hero-sub">CSV, XLIFF veya PO dosyanızı yükleyin. Yapay zekâ kod parçalarını koruyarak Türkçeye çevirir ve otomatik kalite kontrolünden geçirir. API anahtarınız yalnızca kendi cihazınızda kalır.</p>
+    <div class="hero-cta">
+      <button class="btn primary lg" data-goto="tool">Çeviri Aracı'nı aç</button>
+      <button class="btn lg" data-goto="suffix">Ek Uyumu'nu dene</button>
     </div>
+    <ul class="hero-points">
+      <li>Anahtar cihazınızda kalır</li>
+      <li>Yer tutucu kilidi</li>
+      <li>Otomatik QA kontrolü</li>
+      <li>Oyuncu tonu ayarı</li>
+    </ul>
   </div>
   <article class="doc">
     <h1>Unity Oyunlarına Türkçe Dil Ekleme — Derin Analiz Rehberi</h1>
@@ -142,33 +148,34 @@
 
 <!-- ==================== ÇEVİRİ ARACI ==================== -->
 <section id="tab-tool" class="tab-panel">
-  <h1>🔧 Çeviri Aracı</h1>
+  <header class="page-head">
+    <h1>Çeviri Aracı</h1>
+    <p class="muted">Dosyanızı yükleyin, çeviriyi başlatın, sonucu kontrol edip indirin.</p>
+  </header>
 
-  <!-- Adım 1: Dosya -->
   <div class="card">
-    <h2><span class="step-num">1</span>Dosya Yükle</h2>
+    <div class="card-head"><span class="step-num">1</span><div><h2>Dosya yükle</h2><p class="muted">Unity String Table dışa aktarımı: <code>.csv</code>, <code>.xliff</code>, <code>.xlf</code> veya <code>.po</code></p></div></div>
     <div id="dropzone" class="dropzone">
-      <p><strong>Dosyayı buraya sürükleyin</strong> veya <label for="file-input" class="file-label">seçin</label></p>
-      <p class="muted">Desteklenen formatlar: <code>.csv</code> (Unity String Table exportu), <code>.xliff / .xlf</code>, <code>.po</code></p>
+      <p class="dz-title">Dosyayı buraya sürükleyin</p>
+      <p class="muted">veya <label for="file-input" class="file-label">bilgisayarınızdan seçin</label></p>
       <input type="file" id="file-input" accept=".csv,.xliff,.xlf,.po" hidden>
     </div>
-    <div id="file-info" class="hidden"></div>
+    <div id="file-info" class="file-info hidden"></div>
   </div>
 
-  <!-- Adım 2: Çevir -->
   <div class="card">
-    <h2><span class="step-num">2</span>Çevir ve Kontrol Et</h2>
+    <div class="card-head"><span class="step-num">2</span><div><h2>Çevir ve kontrol et</h2><p class="muted">Her satır: kilitli yer tutucu → AI çevirisi → QA kontrolü.</p></div></div>
     <div class="btn-row">
-      <button id="btn-translate" class="primary" disabled>▶ Çeviriyi Başlat</button>
-      <button id="btn-stop" class="danger" disabled>■ Durdur</button>
-      <button id="btn-export" disabled>⬇ Çevrilmiş Dosyayı İndir</button>
-      <button id="btn-export-report" disabled>⬇ QA Raporu (CSV)</button>
+      <button id="btn-translate" class="btn primary" disabled>Çeviriyi başlat</button>
+      <button id="btn-stop" class="btn danger" disabled>Durdur</button>
+      <button id="btn-export" class="btn" disabled>Çevrilmiş dosyayı indir</button>
+      <button id="btn-export-report" class="btn" disabled>QA raporu (CSV)</button>
     </div>
     <div id="progress-wrap" class="hidden">
       <div class="progress"><div id="progress-bar"></div></div>
       <div id="progress-text" class="muted"></div>
     </div>
-    <div id="table-wrap" class="hidden">
+    <div id="table-wrap" class="table-wrap hidden">
       <table id="strings-table">
         <thead><tr><th>#</th><th>Anahtar</th><th>Kaynak</th><th>Hedef (TR)</th><th>Durum</th></tr></thead>
         <tbody id="table-body"></tbody>
@@ -176,29 +183,35 @@
     </div>
 
     <div class="run-alt">
-      <p class="run-alt-title">🤖 Alternatif: NVIDIA robotuyla çevir <span class="muted">— API anahtarı gerekmez, GitHub Actions sizin yerinize çevirir</span></p>
+      <div class="run-alt-head">
+        <h3>Alternatif: GitHub Actions robotu</h3>
+        <span class="muted">API anahtarı gerekmez</span>
+      </div>
+      <p class="muted">Dosyanızı seçin, açılan GitHub sayfasına bırakıp <strong>Commit</strong> düğmesine basın. Sonuç otomatik olarak buraya gelir. Robot, NVIDIA'nın çeviriye özel modelini kullanır.</p>
       <div class="btn-row" id="robot-row">
-        <button id="btn-robot">🤖 NVIDIA ile Çevir (Actions robotu)</button>
+        <button id="btn-robot" class="btn">NVIDIA ile çevir</button>
         <input type="file" id="robot-file" accept=".csv" hidden>
         <span id="robot-status" class="muted"></span>
-        <a id="robot-link" class="hidden" target="_blank" rel="noopener">📎 GitHub yükleme sayfasını aç →</a>
+        <a id="robot-link" class="link-btn hidden" target="_blank" rel="noopener">GitHub yükleme sayfasını aç →</a>
       </div>
-      <p class="muted">📎 dosyanızı seçin → açılan GitHub sayfasına bırakıp <strong>Commit</strong>'e basın → sonuç buraya otomatik gelir. Robot, NVIDIA'nın <strong>çeviriye özel Riva modelini</strong> kullanır; tarayıcı CORS kısıtı nedeniyle yalnızca Actions üzerinden çalışır.</p>
     </div>
   </div>
 </section>
 
 <!-- ==================== AYARLAR + LOG ==================== -->
 <section id="tab-settings" class="tab-panel">
-  <h1>⚙️ Ayarlar ve Log</h1>
+  <header class="page-head">
+    <h1>Ayarlar ve log</h1>
+    <p class="muted">Çoğu kullanıcı için varsayılanlar yeterlidir.</p>
+  </header>
 
-  <div class="card settings-card">
-    <h2>⚙️ Çeviri Ayarları <span class="muted">— çoğu kullanıcı için varsayılanlar yeterli</span></h2>
+  <div class="card">
+    <div class="card-head"><div><h2>Çeviri ayarları</h2></div></div>
 
     <div class="settings-group">
       <h3>AI sağlayıcı</h3>
-      <div class="row">
-        <label>AI Sağlayıcı:
+      <div class="grid-2">
+        <label>AI sağlayıcı
           <select id="provider">
             <option value="nvidia" disabled>NVIDIA Riva — yalnızca Actions robotuyla kullanılır</option>
             <option value="openrouter" selected>OpenRouter — tek anahtarla birçok model (ücretsiz modelleri var)</option>
@@ -209,34 +222,37 @@
             <option value="manual">Manuel — AI yok, kendim dolduracağım</option>
           </select>
         </label>
-        <label>API Anahtarı:
-          <input type="password" id="api-key" placeholder="API anahtarınız (yalnızca tarayıcınızda kalır)">
-          <label class="inline"><input type="checkbox" id="save-key"> Bu cihazda sakla (isteğe bağlı)</label>
+        <label>API anahtarı
+          <input type="password" id="api-key" placeholder="API anahtarınız (yalnızca tarayıcınızda kalır)" autocomplete="off">
+          <span class="check"><input type="checkbox" id="save-key"> Bu cihazda sakla (isteğe bağlı)</span>
         </label>
       </div>
-      <p class="muted">Anahtarınız yalnızca tarayıcınızda saklanır, sunucuya gitmez. Anahtar almak: OpenRouter → openrouter.ai/keys, Google AI Studio → aistudio.google.com/apikey (kredi kartı gerekmez; Gemma modellerinde günde ~14.400 istek). Anahtarsız denemek için Çeviri Aracı'ndaki robotu kullanın.</p>
+      <p class="hint">Anahtarınız yalnızca tarayıcınızda saklanır ve sunucuya gitmez. Anahtar almak için: OpenRouter → openrouter.ai/keys, Google AI Studio → aistudio.google.com/apikey (kredi kartı gerekmez).</p>
     </div>
 
     <div class="settings-group">
-      <h3>Sütunlar <span class="muted">— dosya yüklenince otomatik seçilir</span></h3>
+      <h3>Sütunlar <span class="muted">dosya yüklenince otomatik seçilir</span></h3>
       <div id="column-config" class="hidden">
-        <div class="row">
-          <label>Kaynak sütun (çevrilecek metin): <select id="source-col"></select></label>
-          <label>Hedef sütun (Türkçe): <select id="target-col"></select>
-            <span class="muted">Yoksa otomatik oluşturulur</span></label>
+        <div class="grid-2">
+          <label>Kaynak sütun (çevrilecek metin) <select id="source-col"></select></label>
+          <label>Hedef sütun (Türkçe) <select id="target-col"></select>
+            <span class="hint">Yoksa otomatik oluşturulur</span></label>
         </div>
       </div>
     </div>
 
     <div class="settings-group">
       <h3>Model ve bağlantı</h3>
-      <div class="row">
-        <label id="custom-url-row" class="hidden">Özel API adresi:
+      <div class="grid-2">
+        <label id="custom-url-row" class="hidden">Özel API adresi
           <input type="text" id="custom-url" placeholder="https://.../v1/chat/completions">
         </label>
-        <label>Model: <input type="text" id="model" list="model-list" placeholder="Boş bırakılırsa sağlayıcı varsayılanı kullanılır">
-          <span class="muted" id="model-hint"></span>
-          <button type="button" id="btn-models" title="Anahtarınızın erişebildiği gerçek model listesini sağlayıcıdan çeker">🔄 Modelleri Getir</button>
+        <label>Model
+          <div class="input-with-btn">
+            <input type="text" id="model" list="model-list" placeholder="Boş bırakılırsa sağlayıcı varsayılanı kullanılır">
+            <button type="button" id="btn-models" class="btn" title="Anahtarınızın erişebildiği gerçek model listesini sağlayıcıdan çeker">Modelleri getir</button>
+          </div>
+          <span class="hint" id="model-hint"></span>
         </label>
         <datalist id="model-list"></datalist>
       </div>
@@ -244,38 +260,41 @@
 
     <div class="settings-group">
       <h3>Çeviri davranışı</h3>
-      <div class="row">
-        <label>Ton / bağlam:
+      <div class="grid-3">
+        <label>Ton / bağlam
           <input type="text" id="tone" placeholder="Örn: Oyuncuya 'sen' diliyle hitap eden samimi bir mobil oyun">
         </label>
-        <label>En uzun çeviri (0 = sınır yok): <input type="number" id="max-len" value="0" min="0"></label>
-        <label>Paket büyüklüğü (istek başına satır): <input type="number" id="batch-size" value="8" min="1" max="50"></label>
+        <label>En uzun çeviri (0 = sınır yok)
+          <input type="number" id="max-len" value="0" min="0">
+        </label>
+        <label>Paket büyüklüğü (istek başına satır)
+          <input type="number" id="batch-size" value="8" min="1" max="50">
+        </label>
       </div>
     </div>
 
     <div class="settings-group">
-      <h3>Oturum <span class="muted">— çalışmanız bu tarayıcıda otomatik kaydedilir</span></h3>
-      <p class="muted">Yüklediğiniz dosya ve çeviriler otomatik saklanır; siteye yeniden girdiğinizde kaldığınız yerden devam edersiniz. Veriler yalnızca kendi tarayıcınızda tutulur.</p>
+      <h3>Oturum</h3>
+      <p class="hint">Yüklediğiniz dosya ve çeviriler bu tarayıcıda otomatik kaydedilir; siteye yeniden girdiğinizde kaldığınız yerden devam edersiniz.</p>
       <div class="btn-row">
-        <button type="button" id="btn-session-clear" class="danger">🗑 Oturumu Sıfırla</button>
+        <button type="button" id="btn-session-clear" class="btn danger">Oturumu sıfırla</button>
       </div>
     </div>
 
     <div class="settings-group">
-      <h3>Sözlük — çevrilmeyecek / sabit kalacak terimler</h3>
-      <label class="block-label"><span class="muted">Her satıra bir tane, "kelime = karşılık" veya sadece kelime:</span>
+      <h3>Sözlük <span class="muted">çevrilmeyecek veya sabit kalacak terimler</span></h3>
+      <label class="block-label">
+        <span class="hint">Her satıra bir terim: "kelime = karşılık" ya da yalnızca kelime.</span>
         <textarea id="glossary" rows="5" placeholder="Mana = Mana&#10;Ork = Ork&#10;Elrond"></textarea>
       </label>
     </div>
   </div>
 
   <div class="card">
-    <h2>📋 Log</h2>
-    <p class="muted">Çeviri sırasında hata, uyarı ve önemli olayların zaman damgalı kaydı.
-    Bir hata çıktığında <strong>sebebi burada yazar</strong> — ekran uyarılarının sebebini göstermediği durumda önce buraya bakın.</p>
+    <div class="card-head"><div><h2>Log</h2><p class="muted">Hata, uyarı ve önemli olayların zaman damgalı kaydı. Bir sorun çıktığında nedeni burada yazar.</p></div></div>
     <div class="btn-row">
-      <button id="btn-log-download">⬇ Log'u İndir (txt)</button>
-      <button id="btn-log-clear" class="danger">✕ Log'u Temizle</button>
+      <button id="btn-log-download" class="btn">Log'u indir (txt)</button>
+      <button id="btn-log-clear" class="btn danger">Log'u temizle</button>
     </div>
     <div id="log-box" class="log-box" aria-live="polite"></div>
   </div>
@@ -283,30 +302,34 @@
 
 <!-- ==================== EK UYUMU ==================== -->
 <section id="tab-suffix" class="tab-panel">
-  <h1>🧩 Türkçe Ek Uyumu Yardımcısı</h1>
+  <header class="page-head">
+    <h1>Türkçe ek uyumu</h1>
+    <p class="muted">Yer tutucu içeren cümlelerde ekin doğru biçimini üretir.</p>
+  </header>
   <div class="card">
-    <p class="muted">Yer tutucu içeren cümleler Türkçeye çevrilirken en büyük sorun ekdir:
-    <code>"Attack {player}!"</code> cümlesinde <code>{player}</code>'a ek gelecekse ek, ismin son harfine göre değişir.
-    Bu araç doğru çekimi üretir; sonuçları kopyalayıp çeviri tablosunda kullanabilirsiniz.</p>
-    <div class="row">
-      <label>Kelime:
+    <p class="muted">Örnek: <code>"Attack {player}!"</code> cümlesinde <code>{player}</code>'a ek gelecekse, ek ismin son harfine göre değişir. Bu araç doğru çekimi üretir; sonuçları çeviri tablosunda kullanabilirsiniz.</p>
+    <div class="grid-2 suffix-form">
+      <label>Kelime
         <input type="text" id="suffix-word" placeholder="Örn: oyuncu, kitap, İstanbul">
       </label>
-      <label class="inline" style="margin-bottom:8px"><input type="checkbox" id="suffix-proper"> Özel isim (kesme işareti: İstanbul'a)</label>
+      <label class="check check-solo"><input type="checkbox" id="suffix-proper"> Özel isim (kesme işareti: İstanbul'a)</label>
     </div>
-    <div id="suffix-results" class="hidden">
+    <div id="suffix-results" class="table-wrap hidden">
       <table id="suffix-table">
         <thead><tr><th>Ek</th><th>Sonuç</th><th></th></tr></thead>
         <tbody id="suffix-body"></tbody>
       </table>
     </div>
-    <p class="muted" id="suffix-note" style="margin-top:10px">Sınır: <code>gök → göğü</code> gibi k→ğ dönüşümleri ve bazı düzensiz alıntılar kapsam dışıdır; önerileri oyun metninizde kontrol edin.</p>
+    <p class="hint note">Sınır: <code>gök → göğü</code> gibi k→ğ dönüşümleri ve bazı düzensiz alıntılar kapsam dışıdır. Önerileri oyun metninizde kontrol edin.</p>
   </div>
 </section>
 
 <!-- ==================== YASAL ==================== -->
 <section id="tab-legal" class="tab-panel">
-  <article class="doc">
+  <header class="page-head">
+    <h1>Kullanım koşulları ve yasal uyarı</h1>
+  </header>
+  <article class="doc legal">
     <h1>⚖️ Kullanım Koşulları ve Yasal Uyarı</h1>
     <div class="legal-box">
       <h2>Kısa özet</h2>
@@ -335,9 +358,9 @@
 </main>
 
 <footer class="site-footer">
-  <div class="container">
-    <p>AI Dil Ekleme · Unity için Türkçe lokalizasyon aracı · Tamamen istemci taraflı çalışır, hiçbir veri sunucuya gönderilmez.</p>
-    <p><a href="https://github.com/revan44555/Ai-dil-Ekleme" target="_blank" rel="noopener">GitHub deposu</a> · <a href="#" data-goto="legal">Kullanım Koşulları</a></p>
+  <div class="container footer-inner">
+    <p>AI Dil Ekleme · Tamamen istemci taraflı çalışır; hiçbir veri sunucuya gönderilmez.</p>
+    <p><a href="https://github.com/revan44555/Ai-dil-Ekleme" target="_blank" rel="noopener">GitHub deposu</a> · <a href="#" data-goto="legal">Kullanım koşulları</a></p>
   </div>
 </footer>
 
