@@ -49,8 +49,16 @@
   /** Çevrilmiş metinde eksik/bozuk kilit var mı? */
   function findBrokenLocks(text, locks) {
     const missing = [];
-    for (let i = 0; i < locks.length; i++) {
-      if (!text.includes(locks[i])) missing.push(locks[i]);
+    // Aynı placeholder kaynakta tekrarlanıyorsa her kullanımı doğrula.
+    const expectedCounts = new Map();
+    for (const lock of locks) expectedCounts.set(lock, (expectedCounts.get(lock) || 0) + 1);
+    for (const [lock, expected] of expectedCounts) {
+      let actual = 0, from = 0;
+      while (lock && (from = text.indexOf(lock, from)) !== -1) {
+        actual++;
+        from += lock.length;
+      }
+      for (let n = actual; n < expected; n++) missing.push(lock);
     }
     // fazladan kalan @@...@@ token'ları
     const leftover = text.match(new RegExp("@{1,2}L?\\s*\\d+\\s*@{1,2}", "g")) || [];
