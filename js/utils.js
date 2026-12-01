@@ -54,7 +54,7 @@
       if (!text.includes(locks[i])) missing.push(locks[i]);
     }
     // fazladan kalan @@...@@ token'ları
-    const leftover = text.match(new RegExp("@{1,2}L?\\s*\\d+\\s*@", "g")) || [];
+    const leftover = text.match(new RegExp("@{1,2}L?\\s*\\d+\\s*@{1,2}", "g")) || [];
     return { missing, leftover };
   }
 
