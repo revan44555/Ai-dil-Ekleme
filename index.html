@@ -719,6 +719,13 @@ textarea { resize: vertical; font-family: var(--mono); font-size: .86rem; line-h
 }
 .dots-btn:hover { background: var(--surface-2); color: var(--text); }
 
+.span-all { grid-column: 1 / -1; }
+.model-selected { font-size: .86rem; font-weight: 600; color: var(--text-2); margin: 0; }
+.model-item.is-on { box-shadow: inset 3px 0 0 var(--primary); }
+.model-item.is-on::after { content: "✓"; font-weight: 700; color: var(--primary); margin-left: auto; }
+.model-item.is-on .model-tag { margin-left: 0; }
+.runinfo .normal { font-style: normal; }
+
 </style>
 <script>
 (function () {
@@ -922,7 +929,7 @@ textarea { resize: vertical; font-family: var(--mono); font-size: .86rem; line-h
 
     <div class="runinfo">
       <span>Sağlayıcı <strong id="run-provider">—</strong></span>
-      <span>Varsayılan model <strong id="run-model">—</strong></span>
+      <span><em class="label-model normal">Varsayılan model</em> <strong id="run-model">—</strong></span>
       <button type="button" class="linkish" data-goto="settings">Değiştir</button>
     </div>
 
@@ -1029,7 +1036,7 @@ textarea { resize: vertical; font-family: var(--mono); font-size: .86rem; line-h
         <label id="custom-url-row" class="hidden">Özel API adresi
           <input type="text" id="custom-url" placeholder="https://.../v1/chat/completions">
         </label>
-        <label>Model
+        <label class="span-all">Model
           <div class="input-with-btn">
             <input type="text" id="model" list="model-list" placeholder="Boş bırakılırsa sağlayıcı varsayılanı kullanılır">
             <button type="button" id="btn-models" class="btn" title="Anahtarınızın erişebildiği gerçek model listesini sağlayıcıdan çeker">Modelleri getir</button>
@@ -1037,6 +1044,7 @@ textarea { resize: vertical; font-family: var(--mono); font-size: .86rem; line-h
           <span class="hint" id="model-hint"></span>
         </label>
         <div class="model-pick" id="model-pick">
+          <p class="model-selected" id="model-selected"></p>
           <input type="search" id="model-filter" placeholder="Listede ara" autocomplete="off">
           <div class="model-list-box" id="model-items" role="listbox" aria-label="Kullanılabilir modeller"></div>
           <p class="hint" id="model-pick-empty">Model listesi boş. "Modelleri getir" ile sağlayıcının modellerini çekin.</p>
@@ -3013,10 +3021,17 @@ textarea { resize: vertical; font-family: var(--mono); font-size: .86rem; line-h
     var prov = window.Translator && window.Translator.PROVIDERS && window.Translator.PROVIDERS[p];
     var name = sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].text.split(" — ")[0] : p;
     document.getElementById("run-provider").textContent = name;
-    document.getElementById("run-model").textContent = isN ? "NVIDIA Riva (Actions robotu)" : (prov ? prov.defaultModel : "—");
+    var chosen = (document.getElementById("model").value || "").trim();
+    var runModel = document.getElementById("run-model");
+    if (isN) { runModel.textContent = "NVIDIA Riva (Actions robotu)"; }
+    else if (chosen) { runModel.textContent = chosen; }
+    else { runModel.textContent = prov ? prov.defaultModel + " (varsayılan)" : "—"; }
+    document.querySelector(".runinfo .label-model") && (document.querySelector(".runinfo .label-model").textContent = chosen ? "Model" : "Varsayılan model");
   }
 
   sel.addEventListener("change", function () { setTimeout(render, 0); });
+  document.getElementById("model").addEventListener("input", render);
+  document.getElementById("model").addEventListener("change", render);
   render();
   if (saved === "nvidia") sel.dispatchEvent(new Event("change"));
 })();
@@ -3029,6 +3044,7 @@ textarea { resize: vertical; font-family: var(--mono); font-size: .86rem; line-h
   var filter = document.getElementById("model-filter");
   var empty = document.getElementById("model-pick-empty");
   var sel = document.getElementById("provider");
+  var selEl = document.getElementById("model-selected");
 
   function allModels() {
     return Array.prototype.map.call(dl.querySelectorAll("option"), function (o) { return o.value; });
@@ -3068,6 +3084,8 @@ textarea { resize: vertical; font-family: var(--mono); font-size: .86rem; line-h
       });
       box.appendChild(b);
     });
+    var cur = (input.value || "").trim();
+    selEl.textContent = cur ? "Seçili model: " + cur : "Model seçilmedi — sağlayıcının varsayılanı kullanılır.";
     empty.classList.toggle("hidden", allModels().length > 0);
     box.classList.toggle("hidden", allModels().length === 0);
     filter.parentElement.querySelector("input").classList.toggle("hidden", allModels().length === 0);
@@ -3077,7 +3095,18 @@ textarea { resize: vertical; font-family: var(--mono); font-size: .86rem; line-h
   input.addEventListener("input", render);
   // app.js datalist'i her sağlayıcı değişiminde ve model çekiminde yeniden doldurur
   new MutationObserver(render).observe(dl, { childList: true });
-  sel.addEventListener("change", function () { setTimeout(render, 0); });
+  sel.addEventListener("change", function () {
+    setTimeout(function () {
+      var list = allModels();
+      var v = (input.value || "").trim();
+      // Yeni sağlayıcının listesinde olmayan eski model adını temizle
+      if (v && list.length && list.indexOf(v) === -1) {
+        input.value = "";
+        input.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+      render();
+    }, 0);
+  });
   render();
 })();
 </script>
