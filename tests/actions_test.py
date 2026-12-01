@@ -42,7 +42,10 @@ def test_unlock_bozuk_token():
 
 def test_qa():
     assert T.qa_check("Start", "Başlat", 0) == []
-    assert any("Türkçe" in w for w in T.qa_check("Start", "Start!", 0))
+    # Kaynakta özel karakter (ç/ğ/ı/ö/ş/ü) varsa uyarı anlamlıdır;
+    # "Ayarlar" gibi geçerli ama özel karaktersiz çeviriler uyarı almamalı.
+    assert any("Türkçe" in w for w in T.qa_check("Güncelleme hazır", "Guncelleme hazir", 0))
+    assert T.qa_check("Settings", "Ayarlar", 0) == []
     assert any("boş" in w for w in T.qa_check("Start", "  ", 0))
     assert any("uzunluk" in w for w in T.qa_check("Start", "Başlat", 3))
     assert any("eksik kod parçası" in w for w in T.qa_check("Hi {x}", "Selam", 0))

@@ -85,6 +85,14 @@ def unlock_placeholders(text: str, locks: list[str]) -> str:
     return out
 
 
+class RateLimitError(RuntimeError):
+    """429 — Retry-After bilgisini taşır."""
+
+    def __init__(self, retry_after: float = 0.0):
+        super().__init__(f"hız limiti (429), {retry_after:.0f} sn beklenmeli")
+        self.retry_after = retry_after
+
+
 def broken_locks(source: str, translated: str, locks: list[str]) -> list[str]:
     problems: list[str] = []
     for original in locks:
@@ -103,7 +111,11 @@ def qa_check(source: str, translated: str, max_len: int) -> list[str]:
         problems.append("çeviri kaynağıyla aynı")
     if max_len and len(translated) > max_len:
         problems.append(f"uzunluk aşımı ({len(translated)} > {max_len})")
-    if not any(ch in TURKISH_CHARS for ch in translated) and re.search(r"[A-Za-z]{2,}", source):
+    if (
+        not any(ch in TURKISH_CHARS for ch in translated)
+        and any(ch in TURKISH_CHARS for ch in source)
+        and re.search(r"[A-Za-z]{2,}", source)
+    ):
         problems.append("Türkçe karakter içermiyor")
     return problems
 
@@ -165,6 +177,13 @@ def call_api(provider: str, model: str, system: str, payload: str) -> str:
                 f"Model bulunamadı ({err.code}) — sağlayıcı bu modeli emekli etmiş olabilir. "
                 f"Güncel liste: python3 tools/actions_translate.py --list-models --provider {provider}"
             ) from err
+        if err.code == 429:
+            ra = err.headers.get("Retry-After") if err.headers else None
+            try:
+                ra_s = float(ra) if ra else 0.0
+            except (TypeError, ValueError):
+                ra_s = 0.0
+            raise RateLimitError(ra_s) from err
         raise RuntimeError(f"API hatası {err.code}: {detail}") from err
     return data["choices"][0]["message"]["content"]
 
@@ -185,24 +204,54 @@ def translate_rows(
             items.append({"i": idx, "text": locked})
         payload = json.dumps({"task": "translate_to_turkish", "items": items}, ensure_ascii=False)
         result_map: dict[int, str] = {}
-        for attempt in range(retries):
+        rate_limited = False
+        generic_left = retries
+        attempt = 0
+        while attempt < retries + 2:
+            attempt += 1
             try:
                 content = call_api(provider, model, system, payload)
                 for item in extract_json_array(content):
                     result_map[int(item["i"])] = str(item.get("t", ""))
                 break
+            except RateLimitError as err:
+                if attempt >= retries + 2:
+                    rate_limited = True
+                    print(
+                        f"  hız limiti: {err} — {len(batch)} satır boş bırakıldı; "
+                        "dosyayı daha sonra yeniden çalıştırın (dolu satırlar atlanır)",
+                        file=sys.stderr,
+                    )
+                    break
+                wait = max(err.retry_after, 5.0 * attempt)
+                print(f"  hız limiti (429): {wait:.0f} sn bekleniyor...", file=sys.stderr)
+                time.sleep(wait)
             except Exception as err:  # noqa: BLE001
-                if attempt == retries - 1:
+                generic_left -= 1
+                if generic_left <= 0:
                     print(f"  hata: {err} — {len(batch)} satır çevrilemedi", file=sys.stderr)
-                else:
-                    time.sleep(1.5 * (attempt + 1))
+                    break
+                time.sleep(1.5 * (retries - generic_left))
         for idx, row in enumerate(batch):
             if idx in result_map:
                 translated = unlock_placeholders(result_map[idx], locked_map[idx])
                 row[tr_col] = translated
-            warnings = qa_check(row.get(source_col, ""), row.get(tr_col, ""), max_len)
-            row["uyari"] = " | ".join(warnings)
+                row["uyari"] = " | ".join(qa_check(row.get(source_col, ""), row.get(tr_col, ""), max_len))
+            elif rate_limited:
+                row["uyari"] = "hız limiti (429) — anahtar limiti doldu; daha sonra yeniden çalıştırın, dolu satırlar atlanır"
+            else:
+                row["uyari"] = " | ".join(qa_check(row.get(source_col, ""), row.get(tr_col, ""), max_len))
     return rows
+
+
+HEADER_KNOWN = {"key", "id", "source", "en", "english", "text", "kaynak", "metin",
+                "tr", "target", "hedef", "turkish", "türkçe", "turkce", "çeviri"}
+
+
+def looks_like_header(cells: list[str]) -> bool:
+    """İlk satır başlık mı? Bilinen sütun adlarından biri geçiyorsa başlıktır.
+    Başlıksız dosyalarda ilk satır sessizce kaybolmasın diye gerekli."""
+    return any((c or "").strip().lower() in HEADER_KNOWN for c in cells)
 
 
 def process_file(
@@ -210,16 +259,28 @@ def process_file(
     tone: str, max_len: int, batch_size: int,
 ) -> tuple[int, int]:
     with in_path.open(newline="", encoding="utf-8-sig") as fh:
-        reader = csv.DictReader(fh)
-        fieldnames = list(reader.fieldnames or [])
-        source_col = next((c for c in fieldnames if c.lower() in ("source", "en", "kaynak")), None)
-        if not source_col:
-            source_col = fieldnames[1] if len(fieldnames) > 1 else fieldnames[0]
-        tr_col = next((c for c in fieldnames if c.lower() in ("tr", "target", "hedef")), None)
-        if not tr_col:
-            tr_col = "tr"
-            fieldnames.append(tr_col)
-        rows = list(reader)
+        all_rows = [r for r in csv.reader(fh) if any((c or "").strip() for c in r)]
+    if not all_rows:
+        raise SystemExit(f"hata: {in_path.name} boş görünüyor.")
+    if looks_like_header(all_rows[0]):
+        fieldnames = [c.strip() for c in all_rows[0]]
+        data = all_rows[1:]
+    else:
+        fieldnames = ["key", "source", "tr"]
+        data = all_rows
+    if not data:
+        raise SystemExit(
+            f"hata: {in_path.name} içinde veri satırı yok — ilk satır başlık sayıldı. "
+            "Başlığın altına çevrilecek satırları ekleyin."
+        )
+    rows = [dict(zip(fieldnames, r)) for r in data]
+    source_col = next((c for c in fieldnames if c.lower() in ("source", "en", "english", "text", "kaynak", "metin")), None)
+    if not source_col:
+        source_col = fieldnames[1] if len(fieldnames) > 1 else fieldnames[0]
+    tr_col = next((c for c in fieldnames if c.lower() in ("tr", "target", "hedef", "turkish", "turkce")), None)
+    if not tr_col:
+        tr_col = "tr"
+        fieldnames.append(tr_col)
 
     already = sum(1 for r in rows if (r.get(tr_col) or "").strip())
     rows = translate_rows(
