@@ -319,7 +319,10 @@
   const saveKeyChk = $("#save-key");
   try {
     const saved = localStorage.getItem("aide-api-key");
-    if (saved) keyInput.value = saved;
+    if (saved) {
+      keyInput.value = saved;
+      saveKeyChk.checked = true; // Kullanıcının önceden saklamayı seçtiği anahtar
+    }
     const savedModel = localStorage.getItem("aide-model");
     if (savedModel) $("#model").value = savedModel;
     const savedProvider = localStorage.getItem("aide-provider");
@@ -331,7 +334,13 @@
 
   keyInput.addEventListener("change", () => {
     try {
-      if (saveKeyChk.checked) localStorage.setItem("aide-api-key", keyInput.value);
+      if (saveKeyChk.checked && keyInput.value) localStorage.setItem("aide-api-key", keyInput.value);
+      else localStorage.removeItem("aide-api-key");
+    } catch (e) { void e; }
+  });
+  saveKeyChk.addEventListener("change", () => {
+    try {
+      if (saveKeyChk.checked && keyInput.value) localStorage.setItem("aide-api-key", keyInput.value);
       else localStorage.removeItem("aide-api-key");
     } catch (e) { void e; }
   });
@@ -536,7 +545,7 @@
 
   /* ---------- NVIDIA Actions robotu akışı ---------- */
   const ROBOT_REPO = "revan44555/Ai-dil-Ekleme";
-  const ROBOT_BRANCH = "deneme-surumu";
+  const ROBOT_BRANCH = "main";
   let robotTimer = null;
   let robotDelay = 30000;
 
