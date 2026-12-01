@@ -39,6 +39,11 @@ test("robotCommitsUrl sha/path/since parametrelerini kodlar", () => {
   assert.ok(url.includes("per_page=1"));
 });
 
+test("robotCommitUrl tek commit detay adresi üretir", () => {
+  const url = U.robotCommitUrl("o/r", "abc123");
+  assert.strictEqual(url, "https://api.github.com/repos/o/r/commits/abc123");
+});
+
 test("robotRawUrl ham dosya adresi üretir", () => {
   const url = U.robotRawUrl("o/r", "dal", "ceviri/cikti", "language.csv");
   assert.equal(url, "https://raw.githubusercontent.com/o/r/dal/ceviri/cikti/language.csv");

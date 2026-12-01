@@ -393,18 +393,26 @@
         const res = await fetch(Utils.robotCommitsUrl(ROBOT_REPO, ROBOT_BRANCH, "ceviri/cikti", since));
         if (!res.ok) throw new Error("HTTP " + res.status);
         const commits = await res.json();
+        const waiting = () => {
+          const dk = Math.floor((polls - 1) / 2);
+          robotStatus("Robot çalışıyor... (" + dk + " dk) — dosyayı GitHub'a bırakıp Commit'e bastıysanız beklemeye devam edin.");
+        };
         if (Array.isArray(commits) && commits.length) {
-          clearInterval(robotTimer); robotTimer = null;
+          const dres = await fetch(Utils.robotCommitUrl(ROBOT_REPO, commits[0].sha));
+          if (!dres.ok) throw new Error("HTTP " + dres.status);
+          const detail = await dres.json();
+          const files = (detail.files || []).map((f) => f.filename);
+          if (!files.includes("ceviri/cikti/" + name)) { waiting(); return; }
           robotStatus("Robot çeviriyi bitirdi — dosyanız indiriliyor...");
           const fres = await fetch(Utils.robotRawUrl(ROBOT_REPO, ROBOT_BRANCH, "ceviri/cikti", name));
           if (!fres.ok) throw new Error("HTTP " + fres.status);
           const text = await fres.text();
           if (!text.trim()) throw new Error("çıktı dosyası boş");
+          clearInterval(robotTimer); robotTimer = null;
           Utils.download(name, text, "text/csv");
           robotStatus("✅ Çevirin hazır — " + name + " indirildi (repo kopyası: ceviri/cikti/" + name + ").");
         } else {
-          const dk = Math.floor((polls - 1) / 2);
-          robotStatus("Robot çalışıyor... (" + dk + " dk) — dosyayı GitHub'a bırakıp Commit'e bastıysanız beklemeye devam edin.");
+          waiting();
         }
       } catch (err) {
         robotStatus("Durum kontrolü başarısız (" + err.message + ") — tekrar denenecek.");

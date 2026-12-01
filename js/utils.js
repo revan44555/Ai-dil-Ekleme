@@ -103,6 +103,10 @@
       "&path=" + encodeURIComponent(dir) + "&since=" + encodeURIComponent(sinceIso) + "&per_page=1";
   }
 
+  function robotCommitUrl(repo, sha) {
+    return "https://api.github.com/repos/" + repo + "/commits/" + encodeURIComponent(sha);
+  }
+
   function robotRawUrl(repo, branch, path, filename) {
     const dir = String(path).replace(/^\/+|\/+$/g, "");
     return "https://raw.githubusercontent.com/" + repo + "/" + branch + "/" + dir + "/" +
@@ -120,6 +124,7 @@
     sleep,
     robotUploadUrl,
     robotCommitsUrl,
+    robotCommitUrl,
     robotRawUrl
   };
 

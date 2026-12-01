@@ -310,7 +310,7 @@ def looks_like_header(cells: list[str]) -> bool:
 def process_file(
     in_path: Path, out_dir: Path, *, provider: str, model: str, glossary: str,
     tone: str, max_len: int, batch_size: int,
-) -> tuple[int, int]:
+) -> tuple[int, int, int]:
     with in_path.open(newline="", encoding="utf-8-sig") as fh:
         all_rows = [r for r in csv.reader(fh) if any((c or "").strip() for c in r)]
     if not all_rows:
