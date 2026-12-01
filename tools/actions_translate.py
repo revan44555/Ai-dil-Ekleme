@@ -37,7 +37,7 @@ PLACEHOLDER_PATTERNS = [
 
 TURKISH_CHARS = set("çğıİöşüÇĞİÖŞÜ")
 PROVIDERS = {
-    "nvidia": ("https://integrate.api.nvidia.com/v1/chat/completions", "moonshotai/kimi-k3.1-pro", "NVIDIA_API_KEY"),
+    "nvidia": ("https://integrate.api.nvidia.com/v1/chat/completions", "nvidia/riva-translate-4b-instruct-v2", "NVIDIA_API_KEY"),
     "mistral": ("https://api.mistral.ai/v1/chat/completions", "mistral-small-latest", "MISTRAL_API_KEY"),
     "openai": ("https://api.openai.com/v1/chat/completions", "gpt-4o-mini", "OPENAI_API_KEY"),
 }
@@ -154,18 +154,33 @@ def extract_json_array(text: str) -> list[dict]:
     return json.loads(t[start:end + 1])
 
 
+def is_riva(provider: str, model: str) -> bool:
+    return "riva-translate" in (model or PROVIDERS[provider][1])
+
+
+def build_messages(model: str, system: str, payload: str) -> list[dict]:
+    if "riva-translate" in (model or ""):
+        return [
+            {"role": "system", "content": "en-tr"},
+            {"role": "user", "content": payload},
+        ]
+    return [
+        {"role": "system", "content": system},
+        {"role": "user", "content": payload},
+    ]
+
+
 def call_api(provider: str, model: str, system: str, payload: str) -> str:
     url, default_model, key_env = PROVIDERS[provider]
     key = os.environ.get(key_env)
     if not key:
         raise RuntimeError(f"{key_env} ortam değişkeni ayarlanmamış.")
+    resolved = model or default_model
+    messages = build_messages(resolved, system, payload)
     body = json.dumps({
-        "model": model or default_model,
+        "model": resolved,
         "temperature": 0.3,
-        "messages": [
-            {"role": "system", "content": system},
-            {"role": "user", "content": payload},
-        ],
+        "messages": messages,
     }).encode("utf-8")
     req = urllib.request.Request(
         url, data=body, method="POST",
@@ -203,6 +218,14 @@ def translate_rows(
     glossary: str, tone: str, max_len: int, batch_size: int = 8, retries: int = 2,
 ) -> list[dict]:
     system = build_system_prompt(glossary, tone, max_len)
+    riva = is_riva(provider, model)
+    if riva:
+        batch_size = 1
+        if glossary.strip():
+            print(
+                "  riva notu: bu model saf çeviri modelidir; sözlük/ton prompt ile uygulanamaz.",
+                file=sys.stderr,
+            )
     pending = [r for r in rows if not (r.get(tr_col) or "").strip()]
     for start in range(0, len(pending), batch_size):
         batch = pending[start:start + batch_size]
@@ -212,7 +235,9 @@ def translate_rows(
             locked, locks = lock_placeholders(row.get(source_col, ""))
             locked_map[idx] = locks
             items.append({"i": idx, "text": locked})
-        payload = json.dumps({"task": "translate_to_turkish", "items": items}, ensure_ascii=False)
+        payload = items[0]["text"] if riva else json.dumps(
+            {"task": "translate_to_turkish", "items": items}, ensure_ascii=False
+        )
         result_map: dict[int, str] = {}
         rate_limited = False
         server_busy = False
@@ -222,8 +247,11 @@ def translate_rows(
             attempt += 1
             try:
                 content = call_api(provider, model, system, payload)
-                for item in extract_json_array(content):
-                    result_map[int(item["i"])] = str(item.get("t", ""))
+                if riva:
+                    result_map[0] = str(content).strip()
+                else:
+                    for item in extract_json_array(content):
+                        result_map[int(item["i"])] = str(item.get("t", ""))
                 break
             except RateLimitError as err:
                 if attempt >= retries + 2:

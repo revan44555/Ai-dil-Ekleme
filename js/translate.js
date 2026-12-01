@@ -7,12 +7,12 @@
     nvidia: {
       url: "https://integrate.api.nvidia.com/v1/chat/completions",
       modelsUrl: "https://integrate.api.nvidia.com/v1/models",
-      defaultModel: "moonshotai/kimi-k3.1-pro",
+      defaultModel: "nvidia/riva-translate-4b-instruct-v2",
       suggestedModels: [
+        "nvidia/riva-translate-4b-instruct-v2",
         "moonshotai/kimi-k3.1-pro",
         "minimaxai/minimax-m3.1-flash",
-        "nvidia/nemotron-3.5-lightning-30b-a3b",
-        "mistralai/mistral-large-4-1t-a52b"
+        "nvidia/nemotron-3.5-lightning-30b-a3b"
       ],
       buildHeaders: (key) => ({ "Authorization": "Bearer " + key })
     },

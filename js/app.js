@@ -367,9 +367,16 @@
   }
 
   $("#btn-robot").addEventListener("click", () => {
-    if (!state.filename) { alert("Önce CSV dosyanızı yükleyin."); return; }
-    if (!/\.csv$/i.test(state.filename)) { alert("Robot şu an yalnızca CSV dosyalarını çevirir."); return; }
-    const name = state.filename.replace(/^.*[\\/]/, "");
+    robotStatus("CSV dosyanızı seçin — siteye yüklemeniz gerekmez, dosya cihazınızda kalır.");
+    $("#robot-file").click();
+  });
+
+  $("#robot-file").addEventListener("change", () => {
+    const file = $("#robot-file").files[0];
+    $("#robot-file").value = "";
+    if (!file) return;
+    if (!/\.csv$/i.test(file.name)) { alert("Robot şu an yalnızca CSV dosyalarını çevirir."); return; }
+    const name = file.name;
     const since = new Date(Date.now() - 120000).toISOString();
     window.open(Utils.robotUploadUrl(ROBOT_REPO, ROBOT_BRANCH, "ceviri/girdi", name), "_blank", "noopener");
     robotStatus("1) Açılan GitHub sayfasına bu dosyayı sürükleyin, 'Commit changes' düğmesine basın. 2) Bu sekmeyi açık tutun — robotu buradan izliyorum...");

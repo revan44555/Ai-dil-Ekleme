@@ -222,6 +222,30 @@ def test_check_key_anahtarli_gecer():
             os.environ.pop("NVIDIA_API_KEY", None)
 
 
+def test_riva_modu_duz_metin():
+    rows = [{"key": "a", "source": "Start", "tr": "", "uyari": ""}]
+
+    msgs = T.build_messages("nvidia/riva-translate-4b-instruct-v2", "SYS", "Start")
+    assert msgs[0] == {"role": "system", "content": "en-tr"}   # riva biçimi: dil çifti
+    assert msgs[1] == {"role": "user", "content": "Start"}
+    genel = T.build_messages("mistral-small-latest", "SYS", "P")
+    assert genel[0] == {"role": "system", "content": "SYS"}     # diğer modellerde prompt aynen
+
+    def fake_riva(provider, model, system, payload):  # noqa: ANN001
+        assert provider == "nvidia"
+        assert payload == "Start"          # düz metin, JSON değil
+        return "Başlat"
+
+    original = T.call_api
+    T.call_api = fake_riva
+    try:
+        rows = T.translate_rows(rows, "source", "tr", provider="nvidia", model="",
+                                glossary="", tone="", max_len=0)
+    finally:
+        T.call_api = original
+    assert rows[0]["tr"] == "Başlat"       # düz metin yanıtı doğrudan alındı
+
+
 def test_process_file_cevrilemeyen_sayar():
     """API tamamen başarısızsa: failed > 0 — 'çevrildi' sayacı dürüst kalmalı."""
     with tempfile.TemporaryDirectory() as tmp:
@@ -262,5 +286,6 @@ ok("dosya işleme (sahte API)", test_process_file)
 ok("anahtarsız exit 1 (sessiz başarı tuzağı)", test_check_key_anahtarsiz_exit1)
 ok("anahtarlı check_key geçer", test_check_key_anahtarli_gecer)
 ok("çevrilemeyen satır sayacı", test_process_file_cevrilemeyen_sayar)
+ok("riva modu (düz metin + en-tr)", test_riva_modu_duz_metin)
 
 print(f"\n{passed} test geçti.")

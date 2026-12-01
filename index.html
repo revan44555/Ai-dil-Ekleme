@@ -12,7 +12,7 @@
 <meta property="og:description" content="CSV/XLIFF/PO dosyanızı yükleyin; AI yer tutucuları koruyarak Türkçeye çevirir, QA kontrolünden geçirir. Anahtarınız yalnızca cihazınızda kalır.">
 <meta property="og:image" content="https://revan44555.github.io/Ai-dil-Ekleme/assets/hero.jpg">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="css/style.css?v=9">
+<link rel="stylesheet" href="css/style.css?v=10">
 </head>
 <body>
 
@@ -165,7 +165,7 @@
     <div class="row">
       <label>AI Sağlayıcı:
         <select id="provider">
-          <option value="nvidia" disabled>NVIDIA NIM — tarayıcıdan engelli (CORS), Actions yolu ile kullanılır</option>
+          <option value="nvidia" disabled>NVIDIA Riva Translate (çeviri modeli) — Actions robotu ile kullanılır, tarayıcıdan engelli (CORS)</option>
           <option value="mistral" selected>Mistral AI (api.mistral.ai)</option>
           <option value="openai">OpenAI (api.openai.com)</option>
           <option value="custom">OpenAI-uyumlu özel adres</option>
@@ -176,9 +176,10 @@
         <input type="password" id="api-key" placeholder="API anahtarınız (yalnızca tarayıcınızda kalır)">
         <label class="inline"><input type="checkbox" id="save-key" checked> Bu cihazda sakla</label>
       </label>
-        <p class="muted">NVIDIA NIM ücretsizdir ancak tarayıcıdan çalışmaz (NVIDIA, CORS'a izin vermiyor — anahtarlarınızı korumak için). NVIDIA ile çevirmek için CSV'yi repo'daki <code>ceviri/girdi/</code> klasörüne yükleyin; GitHub Actions robotu çevirir. Detay: README "GitHub Actions ile çeviri".</p>
+        <p class="muted">NVIDIA NIM tarayıcıdan çalışmaz (CORS — anahtarlarınızı korumak için bilinçli tasarım). Robot, NVIDIA'nın <strong>çeviriye özel Riva modelini</strong> kullanır. Siteye dosya yüklemeniz gerekmez — yukarıdaki düğmeyle dosyanızı seçin, açılan GitHub sayfasına bırakıp Commit'e basın; sonuç buraya otomatik gelir.</p>
         <div class="btn-row" id="robot-row">
           <button id="btn-robot">🤖 NVIDIA ile Çevir (Actions robotu)</button>
+          <input type="file" id="robot-file" accept=".csv" hidden>
           <span id="robot-status" class="muted"></span>
         </div>
     </div>
@@ -290,10 +291,10 @@
   </div>
 </footer>
 
-<script src="js/utils.js?v=9"></script>
-<script src="js/parsers.js?v=9"></script>
-<script src="js/suffix.js?v=9"></script>
-<script src="js/translate.js?v=9"></script>
-<script src="js/app.js?v=9"></script>
+<script src="js/utils.js?v=10"></script>
+<script src="js/parsers.js?v=10"></script>
+<script src="js/suffix.js?v=10"></script>
+<script src="js/translate.js?v=10"></script>
+<script src="js/app.js?v=10"></script>
 </body>
 </html>
