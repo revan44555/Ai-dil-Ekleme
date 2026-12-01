@@ -40,7 +40,7 @@ siteyi başkalarına denettirmek/tek tık çeviri için tarayıcı yolunu kullan
 GitHub'da: **Settings → Secrets and variables → Actions → New repository secret** →
 secret adını yukarıdaki tablodan seç → Value: anahtarın → **Add secret**.
 Elle tetiklerken sağlayıcıyı **ve model kimliğini** (boş bırakılırsa varsayılan) seçebilirsin;
-otomatik tetiklemede varsayılan `nvidia` + `meta/llama-3.3-70b-instruct`.
+otomatik tetiklemede varsayılan `nvidia` + `moonshotai/kimi-k3.1-pro`.
 Model kısmının derin detayları ve kalite araştırması: [docs/MODELLER.md](MODELLER.md).
 Anahtar yoksa koşu net bir hata mesajıyla durur, kısmi çeviri kaydetmez.
 

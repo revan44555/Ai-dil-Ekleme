@@ -37,7 +37,7 @@ PLACEHOLDER_PATTERNS = [
 
 TURKISH_CHARS = set("çğıİöşüÇĞİÖŞÜ")
 PROVIDERS = {
-    "nvidia": ("https://integrate.api.nvidia.com/v1/chat/completions", "meta/llama-3.3-70b-instruct", "NVIDIA_API_KEY"),
+    "nvidia": ("https://integrate.api.nvidia.com/v1/chat/completions", "moonshotai/kimi-k3.1-pro", "NVIDIA_API_KEY"),
     "mistral": ("https://api.mistral.ai/v1/chat/completions", "mistral-small-latest", "MISTRAL_API_KEY"),
     "openai": ("https://api.openai.com/v1/chat/completions", "gpt-4o-mini", "OPENAI_API_KEY"),
 }
@@ -242,7 +242,7 @@ def process_file(
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--girdi", required=True, help="girdi CSV kalıbı, ör: ceviri/girdi/*.csv")
+    parser.add_argument("--girdi", default="", help="girdi CSV kalıbı, ör: ceviri/girdi/*.csv (--list-models ile kullanılmıyorsa zorunlu)")
     parser.add_argument("--cikti", default="ceviki/cikti", help="çıktı klasörü (varsayılan: ceviki/cikti)")
     parser.add_argument("--provider", choices=["nvidia", "mistral", "openai"], default="nvidia")
     parser.add_argument("--model", default="")
@@ -258,6 +258,9 @@ def main() -> None:
         for mid in list_models(args.provider):
             print(mid)
         return
+
+    if not args.girdi:
+        parser.error("--girdi gerekli (ya da --list-models kullanın)")
 
     glossary = ""
     if args.sozluk and Path(args.sozluk).exists():

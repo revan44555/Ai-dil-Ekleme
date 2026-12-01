@@ -28,16 +28,20 @@ Sağlayıcılar (özellikle NVIDIA NIM) kataloglarını sürekli günceller; esk
 - Bir model emekli edilirse çeviri hatası artık bunu açıkça söyler ve listeyi nasıl
   çekeceğinizi gösterir — sessiz bozukluk yok.
 
-## 2. Varsayılan model: `meta/llama-3.3-70b-instruct` (neden?)
+## 2. Varsayılan model: `moonshotai/kimi-k3.1-pro` (neden?)
 
-NVIDIA sağlayıcısında boş model kutusunun kullanıldığı varsayılan:
+NVIDIA sağlayıcısında boş model kutusunun kullanıldığı varsayılan. **Aralık 2026 güncellemesi:**
+katalog döndü ve `meta/llama-3.3-70b-instruct` emekli edildi (410). Gerçek anahtarla yapılan
+uçtan uca karşılaştırmada yeni varsayılan seçildi:
 
-| Özellik | Değer ve neden önemli |
-|---|---|
-| Diller | Açıkça **çok dilli** olarak ince ayarlı (Meta'nın resmi tanımı); Türkçe desteği 8B değil 70B seviyesinde |
-| Bağlam | 128K token — uzun sözlük + toplu satır istekleri rahat sığar |
-| Talimat uyumu | JSON dizi yanıtı ve `@@L0@@` kilit token'ı gibi katı format kurallarına uyumu güçlü |
-| Maliyet | NIM ücretsiz deneme katmanında çalışır |
+| Model | 3 satırlık gerçek test | Sonuç |
+|---|---|---|
+| `moonshotai/kimi-k3.1-pro` | 39 sn, 0 QA uyarısı, doğal Türkçe | ✅ **varsayılan** |
+| `minimaxai/minimax-m3.1-flash` | 76 sn, 0 QA uyarısı, iyi Türkçe | hızlı alternatif |
+| `mistralai/mistral-large-4-1t-a52b` | 120 sn+ (zaman aşımı) | büyük dosyalar için pratik değil |
+
+Kimi K3.1 Pro: çok dilli MoE mimarisi, uzun bağlam, katı JSON format kurallarına güçlü uyum,
+NIM ücretsiz katmanında çalışır.
 
 ## 3. Araştırma özeti: Türkçe çeviri kalitesi sıralaması
 
@@ -91,7 +95,7 @@ Araştırmalar model seçimi kadar şunların kaliteyi belirlediğini gösteriyo
 
 - NIM ücretsiz katmanı **kredi değil, istek hızı (rate limit)** ile sınırlıdır; limitler
   modele göre değişir ve **yayımlanmaz**. Sıkışınca araç zaten yeniden dener.
-- Katalog döndükçe `meta/llama-3.3-70b-instruct` bir gün emekli edilebilir; o gün
-  "Modelleri Getir" ile yenisini seçmen yeterli — kod değişikliği gerekmez.
+- Katalog döndükçe varsayılan model bir gün yeniden emekli edilebilir (llama-3.3 başına
+  geldi); o gün "Modelleri Getir" ile yenisini seçmen yeterli — kod değişikliği gerekmez.
 - 8B sınıfı küçük modeller JSON formatını bozabilir (açıklama metni ekler); araç kod
   çitini temizler ama en iyi sonucu 32B+ modellerde alırsın.

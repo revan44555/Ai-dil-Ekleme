@@ -5,7 +5,7 @@ const T = require("../js/translate.js");
 
 test("nvidia öneri listesi ve modelsUrl tanımlı", () => {
   assert.ok(T.PROVIDERS.nvidia.modelsUrl.endsWith("/v1/models"));
-  assert.ok(T.PROVIDERS.nvidia.suggestedModels.includes("meta/llama-3.3-70b-instruct"));
+  assert.ok(T.PROVIDERS.nvidia.suggestedModels.includes("moonshotai/kimi-k3.1-pro"));
   assert.ok(T.PROVIDERS.mistral.modelsUrl.endsWith("/v1/models"));
   assert.ok(T.PROVIDERS.openai.modelsUrl.endsWith("/v1/models"));
 });
@@ -18,12 +18,12 @@ test("listModels yanıtı sıralı kimlik listesine dönüşür", async () => {
     return {
       ok: true,
       status: 200,
-      json: async () => ({ data: [{ id: "qwen/qwen2.5-72b-instruct" }, { id: "meta/llama-3.3-70b-instruct" }] })
+      json: async () => ({ data: [{ id: "minimaxai/minimax-m3.1-flash" }, { id: "moonshotai/kimi-k3.1-pro" }] })
     };
   };
   try {
     const ids = await T.listModels({ provider: "nvidia", apiKey: "test-key" });
-    assert.deepEqual(ids, ["meta/llama-3.3-70b-instruct", "qwen/qwen2.5-72b-instruct"]);
+    assert.deepEqual(ids, ["minimaxai/minimax-m3.1-flash", "moonshotai/kimi-k3.1-pro"]);
   } finally {
     globalThis.fetch = originalFetch;
   }

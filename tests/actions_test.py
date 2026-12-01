@@ -67,7 +67,7 @@ def test_model_listesi_url_ve_list_models():
             return False
 
         def read(self):
-            return b'{"data": [{"id": "meta/llama-3.3-70b-instruct"}, {"id": "qwen/qwen2.5-72b-instruct"}]}'
+            return b'{"data": [{"id": "moonshotai/kimi-k3.1-pro"}, {"id": "minimaxai/minimax-m3.1-flash"}]}'
 
     import os
     import urllib.request as _ur
@@ -83,7 +83,7 @@ def test_model_listesi_url_ve_list_models():
             os.environ.pop("NVIDIA_API_KEY", None)
         else:
             os.environ["NVIDIA_API_KEY"] = saved
-    assert ids == ["meta/llama-3.3-70b-instruct", "qwen/qwen2.5-72b-instruct"]
+    assert ids == ["minimaxai/minimax-m3.1-flash", "moonshotai/kimi-k3.1-pro"]
 
 
 def test_list_models_anahtarsiz():
