@@ -157,4 +157,8 @@ ok("CSV: veri satırı yoksa açıklayıcı hata", () => {
   assert.throws(() => P.parseCsvDoc("Key,English,Turkish\n"), /veri satırı bulunamadı/);
 });
 
+ok("QA: özel karaktersiz geçerli Türkçe uyarı almaz, bozuk çeviri alır", () => {
+  assert.strictEqual(T.qaCheck("Settings", "Ayarlar", 0).length, 0);
+  assert.ok(T.qaCheck("Güncelleme hazır", "Guncelleme hazir", 0).some(w => w.includes("Türkçe karakter")));
+});
 console.log("\n" + passed + " test geçti.");

@@ -210,7 +210,10 @@
       warnings.push("Uzunluk sınırı aşıldı (" + translated.length + " > " + maxLen + ").");
     }
     const wordCount = (source.match(/[A-Za-zÇĞİıÖŞüçğöÜ]{2,}/g) || []).length;
-    if (wordCount >= 1 && !U.hasTurkishChars(translated)) {
+    // Yalnızca kaynakta özel Türkçe karakteri geçen sözcükler varken anlamlıdır:
+    // "Ayarlar" gibi ç/ğ/ı/ö/ş/ü içermeyen geçerli çeviriler uyarı almamalı.
+    const sourceHasSpecial = U.hasTurkishChars(source);
+    if (wordCount >= 1 && sourceHasSpecial && !U.hasTurkishChars(translated)) {
       warnings.push("Türkçe karakter (ç/ğ/ı/ö/ş/ü) içermiyor — kontrol et.");
     }
     return warnings;
