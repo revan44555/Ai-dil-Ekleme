@@ -9,11 +9,11 @@
     rawText: null,
     running: false,
     abort: null,
-    run: { active: false, done: 0, total: 0 }
+    run: { active: false, done: 0, total: 0, paused: false, reason: "" }
   };
 
   function resetRun() {
-    state.run = { active: false, done: 0, total: 0 };
+    state.run = { active: false, done: 0, total: 0, paused: false, reason: "" };
     saveRunFlag();
   }
 
@@ -24,7 +24,9 @@
     try {
       if (state.run.active) {
         localStorage.setItem(RUN_FLAG_KEY, JSON.stringify({
-          active: true, done: state.run.done, total: state.run.total, filename: state.filename
+          active: true, done: state.run.done, total: state.run.total,
+          paused: !!state.run.paused, reason: String(state.run.reason || ""),
+          filename: state.filename
         }));
       } else {
         localStorage.removeItem(RUN_FLAG_KEY);
@@ -209,6 +211,18 @@
     if (resumeBanner) resumeBanner.classList.add("hidden");
   }
 
+  function showResumeBanner(progressText, noteText) {
+    if (!resumeBanner) return;
+    $("#resume-progress").textContent = progressText;
+    const keyNote = $("#resume-key-note");
+    if (keyNote) {
+      const hasKey = (() => { try { return !!(localStorage.getItem("aide-api-key") || $("#api-key").value.trim()); } catch (e) { return !!$("#api-key").value.trim(); } })();
+      keyNote.classList.toggle("hidden", hasKey);
+    }
+    resumeBanner.classList.remove("hidden");
+    if (noteText) logMsg("warn", noteText);
+  }
+
   function handleInterruptedRun(snap, filled) {
     if (!resumeBanner) return;
     // Taze kaynak senkron bayraktır (yenileme anındaki durum); IndexedDB yedeği onun hiç kaydedilemediği
@@ -220,17 +234,17 @@
     const done = Number(runInfo.done) || 0;
     const empty = state.doc.entries.length - filled;
     if (total <= 0 || empty <= 0) return;
-    state.run = { active: true, done, total };
-    $("#resume-progress").textContent = done + "/" + total + " satır çevrilmişti, " + empty + " satır kaldı.";
-    const hasKey = (() => { try { return !!(localStorage.getItem("aide-api-key") || $("#api-key").value.trim()); } catch (e) { return !!$("#api-key").value.trim(); } })();
-    const keyNote = $("#resume-key-note");
-    if (keyNote) keyNote.classList.toggle("hidden", hasKey);
-    resumeBanner.classList.remove("hidden");
+    state.run = { active: true, done, total, paused: !!runInfo.paused, reason: String(runInfo.reason || "") };
+    showResumeBanner(
+      done + "/" + total + " satır çevrilmişti, " + empty + " satır kaldı.",
+      "Çeviri sayfa yenilenmesiyle yarıda kaldı: " + done + "/" + total +
+      " satır çevrilmişti. Devam etmek için 'Devam et'e basın — çevrilen satırlar korunur."
+    );
     $("#progress-wrap").classList.remove("hidden");
     $("#progress-bar").style.width = Math.round((done / total) * 100) + "%";
-    $("#progress-text").textContent = "Kesilen çeviri: " + done + "/" + total + " satır (sayfa yenilendi).";
-    logMsg("warn", "Çeviri sayfa yenilenmesiyle yarıda kaldı: " + done + "/" + total +
-      " satır çevrilmişti. Devam etmek için 'Devam et'e basın — çevrilen satırlar korunur.");
+    $("#progress-text").textContent =
+      (state.run.paused && state.run.reason ? state.run.reason + " " : "") +
+      "Kesilen çeviri: " + done + "/" + total + " satır (sayfa yenilendi).";
   }
 
   const btnResumeContinue = $("#btn-resume-continue");
@@ -506,7 +520,8 @@
 
     state.running = true;
     state.abort = new AbortController();
-    state.run = { active: true, done: 0, total: pending.length };
+    state.pauseRequested = false;
+    state.run = { active: true, done: 0, total: pending.length, paused: false, reason: "" };
     saveRunFlag();
     $("#btn-translate").disabled = true;
     $("#btn-stop").disabled = false;
@@ -548,6 +563,14 @@
           console.error(err);
           const reason = (err && err.message) ? err.message : String(err || "bilinmeyen hata");
           logMsg("err", batch.length + " satır çevrilemedi — sebep: " + reason);
+          // Hız limiti (dakika limiti): diğer batch'ler de düşeceği için sonsuza dek
+          // deneme yerine geçici duraklat — çevrilen satırlar korunur, Devam et ile sürer.
+          if (/429|hız limiti/i.test(reason)) {
+            state.run.paused = true;
+            state.run.reason = "Hız limiti (dakika limiti) — kısa bir bekleyişten sonra devam edebilirsiniz.";
+            appendProgress("Hız limiti: geçici durduruldu — çevrilen satırlar korundu.");
+            break;
+          }
           appendProgress("Hata: " + reason + " — devam ediliyor...");
           continue;
         }
@@ -569,17 +592,32 @@
         scheduleSessionSave();
       }
     } finally {
-      state.run.active = false;
+      // Duraklatma (buton ya da hız limiti): 'active' kalır ki Devam et akışı
+      // çevrilen satırları kabul edip kaldığı yerden sürebilsin.
+      const paused = !!(state.pauseRequested || state.run.paused);
+      state.run.active = paused;
       state.run.done = done;
+      state.run.paused = paused;
+      if (paused && !state.run.reason) state.run.reason = "Geçici olarak durduruldu — Devam et ile kaldığınız yerden sürdürün.";
       saveRunFlag();
       persistSession();
+      state.pauseRequested = false;
       state.running = false;
       state.abort = null;
       $("#btn-translate").disabled = false;
       $("#btn-stop").disabled = true;
       $("#btn-export-report").disabled = false;
-      logMsg("info", "Çeviri bitti: " + done + "/" + total + " satır işlendi. QA raporunu indirip uyarıları kontrol edin.");
-      appendProgress("Bitti. QA raporunu indirip uyarıları kontrol edin.");
+      if (paused) {
+        showResumeBanner(
+          done + "/" + total + " satır çevrildi, " + Math.max(0, total - done) + " satır kaldı.",
+          "Çeviri geçici durduruldu: " + done + "/" + total + " satır çevrildi. 'Devam et' derseniz çevrilen satırlar kabul edilir ve kaldığı yerden sürer."
+        );
+        appendProgress("Geçici durduruldu: " + done + "/" + total + " satır — " + state.run.reason);
+      } else {
+        hideResumeBanner();
+        logMsg("info", "Çeviri bitti: " + done + "/" + total + " satır işlendi. QA raporunu indirip uyarıları kontrol edin.");
+        appendProgress("Bitti. QA raporunu indirip uyarıları kontrol edin.");
+      }
     }
   }
 
@@ -705,8 +743,10 @@
   };
 
   function stopTranslate() {
+    // Geçici durdurma: abort yalnızca döngüyü kılar; 'active' durumu finally'de
+    // korunur ve çevrilen satırlarla Devam et mümkün olur.
+    state.pauseRequested = true;
     if (state.abort) state.abort.abort();
-    state.running = false;
   }
 
   function updateTargetCell(idx, value) {

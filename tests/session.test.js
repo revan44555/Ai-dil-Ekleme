@@ -37,14 +37,15 @@ test("snapshotFromDoc hedefleri ve sütun seçimini taşır", () => {
 
 test("snapshotFromDoc çeviri oturum durumunu (run) taşır ve temizler", () => {
   const doc = makeDoc([["k1", "Start", "Başlat"], ["k2", "Quit", ""]]);
-  const active = S.snapshotFromDoc(doc, "o.csv", "metin", null, { active: true, done: 7, total: 20 });
-  assert.deepEqual(active.run, { active: true, done: 7, total: 20 });
+  const active = S.snapshotFromDoc(doc, "o.csv", "metin", null,
+    { active: true, done: 7, total: 20, paused: true, reason: "Hız limiti" });
+  assert.deepEqual(active.run, { active: true, done: 7, total: 20, paused: true, reason: "Hız limiti" });
   const idle = S.snapshotFromDoc(doc, "o.csv", "metin", null, { active: false, done: 20, total: 20 });
   assert.equal(idle.run.active, false);
   const none = S.snapshotFromDoc(doc, "o.csv", "metin", null);
   assert.equal(none.run, null);
   const garbage = S.snapshotFromDoc(doc, "o.csv", "metin", null, { active: "evet", done: "x" });
-  assert.deepEqual(garbage.run, { active: true, done: 0, total: 0 });
+  assert.deepEqual(garbage.run, { active: true, done: 0, total: 0, paused: false, reason: "" });
 });
 
 test("snapshotFromDoc null/undefined hedefleri boş dizeye çevirir", () => {

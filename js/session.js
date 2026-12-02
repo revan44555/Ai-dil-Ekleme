@@ -98,7 +98,13 @@
       kind: doc.kind,
       text,
       colSel: colSel || null,
-      run: runInfo ? { active: !!runInfo.active, done: Number(runInfo.done) || 0, total: Number(runInfo.total) || 0 } : null,
+      run: runInfo ? {
+        active: !!runInfo.active,
+        done: Number(runInfo.done) || 0,
+        total: Number(runInfo.total) || 0,
+        paused: !!runInfo.paused,
+        reason: String(runInfo.reason || "")
+      } : null,
       targets: doc.entries.map((e) => (e.target == null ? "" : String(e.target))),
       savedAt: new Date().toISOString()
     };

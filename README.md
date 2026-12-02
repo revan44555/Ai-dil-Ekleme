@@ -20,6 +20,10 @@ teknik rehber. Kendi oyunlarınızda veya geliştiriciden izin aldığınız iç
     (kaç satır çevrilmişti) hem IndexedDB hem senkron localStorage bayrağıyla kaydedilir;
     dönüşte "Çeviri yarıda kaldı" bildirimi çıkar: **Devam et** (yalnızca boş satırlar çevrilir)
     veya **Şimdilik durdur**.
+  - **Geçici durdurma + hız limiti önbelleği:** "Duraklat" çeviriyi tamamen durdurmaz —
+    çevrilen satırlar korunur, "Devam et" ile gerçekten kaldığı yerden sürer. API dakika
+    limiti (429) dolunca çeviri otomatik geçici durdurulur; kalan batch'lere hatalı istek
+    atılmaz ve yeniden başlatınca 0'dan başlanmaz, çevrilen satırlar kabul edilir.
   - **Log paneli:** hata ve uyarıların zaman damgalı kaydı — her hatanın sebebi yazar;
     log'u indirebilir veya sıfırlayabilirsiniz.
   - API anahtarı tarayıcıda tutulur. Çeviri ve APK metin sınıflandırması için ilgili metinler seçilen AI sağlayıcısına API isteğiyle gönderilir; APK dosyasının kendisi siteye yüklenmez.
