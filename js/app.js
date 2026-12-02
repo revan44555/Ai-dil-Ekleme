@@ -156,10 +156,17 @@
       state.doc.entries.forEach((e, i) => {
         if (e.target && e.target.trim()) setStatus(i, "ok", "tamam");
       });
+      const filled = state.doc.entries.filter((e) => e.target && e.target.trim()).length;
       $("#table-wrap").classList.remove("hidden");
+      $("#file-info").classList.remove("hidden");
+      $("#file-info").innerHTML =
+        "📄 <strong>" + Utils.escapeHtml(snap.filename) + "</strong> · " +
+        state.doc.kind.toUpperCase() + " · " + state.doc.entries.length + " satır · " +
+        filled + " çevrili (oturumdan geri yüklendi)";
       $("#btn-translate").disabled = false;
       $("#btn-export").disabled = false;
-      const filled = state.doc.entries.filter((e) => e.target && e.target.trim()).length;
+      // Çevrilmiş satır varsa QA raporu da hemen indirilebilir olsun.
+      $("#btn-export-report").disabled = filled === 0;
       logMsg("info", "Önceki oturum geri yüklendi: " + snap.filename + " · " +
         state.doc.entries.length + " satır · " + filled + " çevrili (kayıt zamanı: " + snap.savedAt + ")");
     } catch (err) {
@@ -262,7 +269,17 @@
 
     applyColumns();
     srcSel.onchange = applyColumns;
-    tgtSel.onchange = applyColumns;
+    // Hedef sütun değişimi mevcut çevirileri siler: dolu satır varken kullanıcı onayı iste.
+    let prevTgtVal = tgtSel.value;
+    tgtSel.onchange = () => {
+      const filled = doc.entries.filter((e) => e.target && String(e.target).trim()).length;
+      if (filled > 0 && !confirm("Hedef sütun değişince " + filled + " satırdaki mevcut çeviri, yeni sütunun içeriğiyle değişecek. Devam edilsin mi?")) {
+        tgtSel.value = prevTgtVal;
+        return;
+      }
+      prevTgtVal = tgtSel.value;
+      applyColumns();
+    };
   }
 
   function applyColumns() {
@@ -271,12 +288,18 @@
     const srcIdx = Number($("#source-col").value);
     const tgtVal = $("#target-col").value;
     const tgtIdx = tgtVal === "__new" ? -1 : Number(tgtVal);
+    const prevTgt = typeof doc.tgtIdx === "number" ? doc.tgtIdx : null;
+    const tgtChanged = prevTgt !== null && prevTgt !== tgtIdx;
     doc.srcIdx = srcIdx;
     doc.tgtIdx = tgtIdx;
     doc.tgtName = tgtVal === "__new" ? "tr" : (doc.header[tgtIdx] || "tr");
     for (const e of doc.entries) {
       e.source = e._cells[srcIdx] || "";
-      e.target = tgtIdx >= 0 && e._cells.length > tgtIdx ? (e._cells[tgtIdx] || "") : "";
+      // Hedef sütun değişmedikçe elle girilen / AI çevirileri hücre içeriğiyle ezilmez;
+      // yalnız gerçekten sütun değişince (onaylı) yeni sütunun içeriği alınır.
+      if (tgtChanged || prevTgt === null) {
+        e.target = tgtIdx >= 0 && e._cells.length > tgtIdx ? (e._cells[tgtIdx] || "") : "";
+      }
     }
     renderTable();
     scheduleSessionSave();
@@ -402,7 +425,7 @@
     if (provider === "manual") { runQaOnly(); return; }
 
     const apiKey = keyInput.value.trim();
-    if (!apiKey && provider !== "manual") { alert("API anahtarı gerekli."); keyInput.focus(); return; }
+    if (!apiKey) { alert("API anahtarı gerekli."); keyInput.focus(); return; }
 
     // Zaten çevrilmiş satırları atla (boş hedefler çevrilir)
     const pending = doc.entries.filter((e) => !e.target || !e.target.trim());
@@ -479,6 +502,128 @@
       appendProgress("Bitti. QA raporunu indirip uyarıları kontrol edin.");
     }
   }
+
+  // APK analizi: AI aday metinleri seçer; ardından aynı çeviri motoru çalışır.
+  window.ApkTranslationBridge = {
+    async translateRows(rows, filename) {
+      if (!Array.isArray(rows) || !rows.length) return false;
+      if (state.running) {
+        logMsg("warn", "Başka bir çeviri devam ettiği için APK metinleri yüklenemedi.");
+        return false;
+      }
+      const fields = [
+        "key", "source", "target", "source_path", "object_type",
+        "field_path", "asset_name", "candidate_kind", "category", "confidence", "reason"
+      ];
+      state.doc = {
+        kind: "apk",
+        entries: rows.map((row, idx) => ({
+          id: "apk-" + idx,
+          key: row.key || ("satir-" + (idx + 1)),
+          source: String(row.source || ""),
+          target: String(row.target || ""),
+          sourcePath: String(row.sourcePath || row.source_path || ""),
+          objectType: String(row.objectType || row.object_type || ""),
+          fieldPath: String(row.fieldPath || row.field_path || ""),
+          assetName: String(row.assetName || row.asset_name || ""),
+          candidateKind: String(row.candidateKind || row.candidate_kind || ""),
+          category: String(row.category || ""),
+          confidence: row.confidence == null ? "" : String(row.confidence),
+          reason: String(row.reason || "")
+        }))
+      };
+      state.filename = (filename || "oyun.apk").replace(/\.apk$/i, "") + ".csv";
+      const csvRows = [fields.join(",")].concat(state.doc.entries.map((entry) => [
+        entry.key, entry.source, entry.target, entry.sourcePath, entry.objectType,
+        entry.fieldPath, entry.assetName, entry.candidateKind, entry.category,
+        entry.confidence, entry.reason
+      ].map((value) => Parsers.csvEscape(value)).join(",")));
+      state.rawText = csvRows.join("\r\n");
+      $("#file-info").classList.remove("hidden");
+      $("#file-info").textContent = state.filename + " · AI tarafından seçilen APK metinleri · " + rows.length + " satır";
+      $("#table-wrap").classList.remove("hidden");
+      $("#btn-translate").disabled = false;
+      $("#btn-export").disabled = false;
+      $("#btn-export-report").disabled = true;
+      renderTable();
+      scheduleSessionSave();
+      logMsg("info", "AI'nın seçtiği APK metinleri çeviri tablosuna aktarıldı: " + rows.length + " satır.");
+      await startTranslate();
+      rows.forEach((row, idx) => {
+        if (state.doc && state.doc.entries[idx]) row.target = state.doc.entries[idx].target;
+      });
+      return true;
+    },
+
+    async analyzeAndTranslateRows(candidates, filename, onProgress) {
+      if (!Array.isArray(candidates) || !candidates.length) {
+        return { rows: [], candidateCount: 0, keptCount: 0 };
+      }
+      if (state.running) throw new Error("Başka bir AI çevirisi devam ediyor. Önce onu durdurun.");
+      const provider = $("#provider").value;
+      const apiKey = keyInput.value.trim();
+      if (provider === "manual") throw new Error("APK metinlerini AI ile seçmek için Ayarlar'dan bir AI sağlayıcısı seçin.");
+      if (provider === "nvidia") throw new Error("NVIDIA seçeneği GitHub Actions robotudur ve tarayıcıya API anahtarı vermez. APK için OpenRouter, Google, Mistral, OpenAI veya doğrudan API anahtarı olan Özel sağlayıcıyı seçin.");
+      if (!apiKey) throw new Error("AI analizi için API anahtarı gerekli. Ayarlar bölümünden anahtarınızı girin.");
+
+      const opts = {
+        provider,
+        baseUrl: provider === "custom" ? $("#custom-url").value.trim() : "",
+        model: $("#model").value.trim(),
+        apiKey,
+        signal: null
+      };
+      const analysisModel = await Translator.resolveAnalysisModel(opts);
+      opts.model = analysisModel;
+      const batchSize = 20;
+      const accepted = [];
+      let processed = 0;
+
+      for (let offset = 0; offset < candidates.length; offset += batchSize) {
+        const batch = candidates.slice(offset, offset + batchSize);
+        const decisions = await Translator.classifyGameTextBatch(batch.map((row) => ({
+          text: row.source,
+          resourcePath: row.sourcePath || row.source_path || "",
+          objectType: row.objectType || row.object_type || "",
+          fieldPath: row.fieldPath || row.field_path || "",
+          assetName: row.assetName || row.asset_name || "",
+          candidateKind: row.candidateKind || row.candidate_kind || ""
+        })), opts);
+
+        decisions.forEach((decision, index) => {
+          const candidate = batch[index];
+          if (!candidate || !decision || !decision.keep || decision.confidence < 0.60) return;
+          accepted.push(Object.assign({}, candidate, {
+            target: "",
+            category: decision.category,
+            confidence: decision.confidence.toFixed(3),
+            reason: decision.reason
+          }));
+        });
+        processed += batch.length;
+        if (typeof onProgress === "function") {
+          onProgress({
+            processed,
+            total: candidates.length,
+            accepted: accepted.length,
+            model: analysisModel
+          });
+        }
+      }
+
+      logMsg("info", "AI APK metin analizi tamamlandı: " + accepted.length + "/" + candidates.length +
+        " aday kabul edildi · analiz modeli=" + analysisModel);
+      if (accepted.length) {
+        await window.ApkTranslationBridge.translateRows(accepted, filename);
+      }
+      return {
+        rows: accepted,
+        candidateCount: candidates.length,
+        keptCount: accepted.length,
+        analysisModel
+      };
+    }
+  };
 
   function stopTranslate() {
     if (state.abort) state.abort.abort();
@@ -708,7 +853,16 @@
           doc.rows[e._row] = e._cells;
         }
       }
-      Utils.download(Utils.baseName(state.filename) + "-tr.csv", Parsers.exportCsvDoc(doc), "text/csv");
+      // BOM: Excel UTF-8 CSV'yi BOM olmadan bozuk gösterir (Türkçe karakterler için kritik).
+      Utils.download(Utils.baseName(state.filename) + "-tr.csv", "\uFEFF" + Parsers.exportCsvDoc(doc), "text/csv;charset=utf-8");
+    } else if (doc.kind === "apk") {
+      const fields = ["key", "source", "target", "source_path", "object_type", "field_path", "asset_name", "candidate_kind", "category", "confidence", "reason"];
+      const lines = [fields.join(",")].concat(doc.entries.map((e) => [
+        e.key || "", e.source || "", e.target || "", e.sourcePath || "", e.objectType || "",
+        e.fieldPath || "", e.assetName || "", e.candidateKind || "", e.category || "",
+        e.confidence || "", e.reason || ""
+      ].map((v) => Parsers.csvEscape(v)).join(",")));
+      Utils.download(Utils.baseName(state.filename) + "-tr.csv", "\uFEFF" + lines.join("\r\n"), "text/csv;charset=utf-8");
     } else if (doc.kind === "xliff") {
       Utils.download(Utils.baseName(state.filename) + "-tr.xliff", Parsers.exportXliffDoc(doc), "application/xml");
     } else if (doc.kind === "po") {
@@ -729,6 +883,6 @@
         : Translator.qaCheck(e.source, e.target, maxLen).join(" | ");
       lines.push([idx + 1, e.key || "", status, w].map(Parsers.csvEscape).join(","));
     });
-    Utils.download(Utils.baseName(state.filename) + "-qa-raporu.csv", lines.join("\r\n"), "text/csv");
+    Utils.download(Utils.baseName(state.filename) + "-qa-raporu.csv", "\uFEFF" + lines.join("\r\n"), "text/csv;charset=utf-8");
   });
 })();
