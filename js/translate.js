@@ -240,7 +240,6 @@
 
   /** APK metin adaylarını AI ile sınıflandırır; kaynak metni değiştirmez. */
   async function resolveAnalysisModel(opts) {
-    if (opts.provider === "manual") throw new Error("APK metin analizi için AI sağlayıcısı seçin.");
     const provider = PROVIDERS[opts.provider];
     let model = String(opts.model || (provider && provider.defaultModel) || "gpt-4o-mini").trim();
     if (!/riva-translate/i.test(model)) return model;

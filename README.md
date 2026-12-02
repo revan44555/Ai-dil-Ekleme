@@ -13,7 +13,6 @@ teknik rehber. Kendi oyunlarınızda veya geliştiriciden izin aldığınız iç
     ve bozulması imkânsızlaşır.
   - Otomatik QA: eksik yer tutucu, boş çeviri, uzunluk aşımı, Türkçe karakter kontrolü.
   - Sözlük (çevrilmeyecek terimler) ve ton ayarı.
-  - Manuel mod: AI'sız elle doldurup QA çalıştırma.
   - **Ayarlar sekmesi:** teknik ayarlar (sağlayıcı, anahtar, sütun, model, davranış, sözlük) ayrı menüde.
   - **Otomatik oturum kaydı:** yüklenen dosya ve çeviriler tarayıcıda (IndexedDB) saklanır;
     siteye yeniden girince kaldığınız yerden devam edersiniz. Ayarlar'da sıfırlama düğmesi var.

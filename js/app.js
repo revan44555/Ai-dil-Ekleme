@@ -398,16 +398,9 @@
         '<td>' + (idx + 1) + '</td>' +
         '<td><span class="key">' + Utils.escapeHtml(e.key || "") + '</span></td>' +
         '<td>' + Utils.escapeHtml(e.source || "") + '</td>' +
-        '<td class="target-cell" data-idx="' + idx + '" contenteditable="true">' + Utils.escapeHtml(e.target || "") + '</td>' +
+        '<td class="target-cell" data-idx="' + idx + '">' + Utils.escapeHtml(e.target || "") + '</td>' +
         '<td><span class="status pending" id="st-' + idx + '">bekliyor</span></td>';
       tbody.appendChild(tr);
-    });
-    tbody.querySelectorAll(".target-cell").forEach((td) => {
-      td.addEventListener("input", () => {
-        const idx = Number(td.dataset.idx);
-        state.doc.entries[idx].target = td.textContent;
-        scheduleSessionSave();
-      });
     });
   }
 
@@ -503,7 +496,6 @@
     if (!doc || state.running) return;
 
     const provider = $("#provider").value;
-    if (provider === "manual") { runQaOnly(); return; }
 
     const apiKey = keyInput.value.trim();
     if (!apiKey) { alert("API anahtarı gerekli."); keyInput.focus(); return; }
@@ -650,7 +642,6 @@
       if (state.running) throw new Error("Başka bir AI çevirisi devam ediyor. Önce onu durdurun.");
       const provider = $("#provider").value;
       const apiKey = keyInput.value.trim();
-      if (provider === "manual") throw new Error("APK metinlerini AI ile seçmek için Ayarlar'dan bir AI sağlayıcısı seçin.");
       if (provider === "nvidia") throw new Error("NVIDIA seçeneği GitHub Actions robotudur ve tarayıcıya API anahtarı vermez. APK için OpenRouter, Google, Mistral, OpenAI veya doğrudan API anahtarı olan Özel sağlayıcıyı seçin.");
       if (!apiKey) throw new Error("AI analizi için API anahtarı gerekli. Ayarlar bölümünden anahtarınızı girin.");
 
