@@ -732,6 +732,15 @@ textarea { resize: vertical; font-family: var(--mono); font-size: .86rem; line-h
 .apk-drop p { margin: 0 0 12px; }
 .apk-report { margin-top: 16px; padding: 14px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); color: var(--text-2); font: .82rem/1.65 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 .apk-warning { color: var(--warn); font-size: .88rem; }
+.apk-progress-wrap { margin-top: 16px; padding: 14px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); }
+.apk-progress-meta, .apk-progress-stats { display: flex; justify-content: space-between; gap: 12px; align-items: center; font-size: .84rem; }
+.apk-progress-meta { margin-bottom: 9px; }
+.apk-progress-stats { margin-top: 8px; color: var(--text-2); }
+.apk-progress-track { height: 12px; overflow: hidden; border-radius: 999px; background: var(--border); }
+.apk-progress-bar { width: 0; height: 100%; border-radius: inherit; background: var(--primary); transition: width .18s ease; }
+.apk-progress-bar.is-indeterminate { width: 35%; animation: apk-progress-move 1.15s ease-in-out infinite alternate; }
+@keyframes apk-progress-move { from { transform: translateX(0); } to { transform: translateX(185%); } }
+@media (prefers-reduced-motion: reduce) { .apk-progress-bar { transition: none; } .apk-progress-bar.is-indeterminate { animation: none; width: 65%; } }
 </style>
 <script>
 (function () {
@@ -939,6 +948,11 @@ textarea { resize: vertical; font-family: var(--mono); font-size: .86rem; line-h
       <p class="hint" style="margin-top:12px">Maksimum 1,5 GB. Büyük dosyalarda telefon belleği yetersiz kalabilir.</p>
     </div>
     <p id="apk-status" class="hint" role="status" aria-live="polite">Henüz APK seçilmedi.</p>
+    <div class="apk-progress-wrap" aria-label="APK analiz ilerlemesi">
+      <div class="apk-progress-meta"><span id="apk-stage">Beklemede</span><strong id="apk-percent">0%</strong></div>
+      <div class="apk-progress-track" role="progressbar" aria-label="APK analiz ilerlemesi" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="apk-progress"><div class="apk-progress-bar" id="apk-progress-bar"></div></div>
+      <div class="apk-progress-stats"><span id="apk-progress-count">0 / 0 dosya</span><span id="apk-progress-found">0 metin satırı</span></div>
+    </div>
     <pre id="apk-report" class="apk-report" aria-live="polite"></pre>
     <div class="btn-row" style="margin-top:14px">
       <button type="button" id="apk-export" class="btn" disabled>Bulunan metinleri CSV indir</button>
