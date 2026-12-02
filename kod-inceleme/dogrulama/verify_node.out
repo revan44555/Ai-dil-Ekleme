@@ -3,13 +3,13 @@
 "Apple" yorumlar: ["#. comment-for-A","#. comment-for-B"]
 "Banana" yorumlar: []
 
-=== PO: unquotePo kacis sirasi (kaynak: a\\nb = harfi harfine \n yazan metin)
+=== PO: unquotePo kacis sirasi (kaynak: a\\nb = harfi harfe \n yazan metin)
 beklenen: a\nb (tersboluk + n)  gercek: "a\\\nb"
 
 === QA: Turkce karakter kontrolu Ingilizce kaynakta calisiyor mu
 qaCheck('Update ready', 'Guncelleme hazir') -> []
 qaCheck('Update ready', 'Update ready')  -> ["Çeviri kaynağıyla aynı (çevrilmemiş olabilir)."]
-qaCheck('Güncelleme hazır', 'Guncelleme hazir') -> ["Türkçe karakter (ç/ğ/ı/öşü) içermiyor — kontrol et."] (yalniz bu durumda calisir)
+qaCheck('Güncelleme hazır', 'Guncelleme hazir') -> ["Türkçe karakter (ç/ğ/ı/ö/ş/ü) içermiyor — kontrol et."] (yalniz bu durumda calisir)
 
 === PO cogul: hedef yazilinca msgstr[1]
 msgid "one apple"

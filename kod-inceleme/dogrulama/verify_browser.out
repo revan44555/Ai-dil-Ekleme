@@ -2,7 +2,7 @@
 === A: 'Ciktiyi indir' iki kez tiklanirsa
 1. indirme: "key,en,tr\r\na.start,Start,Başlat\r\nb.stop,Stop,"
 2. indirme: "key,en,tr,tr\r\na.start,Start,Başlat,Başlat\r\nb.stop,Stop,,"
-3. indirme: "key,en,tr,tr,tr\r\na.start,Start,Başlat,Başlat,Başlat\r\nb.stop,Stop,,"
+3. indirme: "key,en,tr,tr,tr\r\na.start,Start,Başlat,Başlat,Başlat\r\nb.stop,Stop,,,"
 
 === B: XLIFF satir ici <x/> etiketi ve alt-trans
 tablo kaynak hucre 1: "Hello  and %s!"

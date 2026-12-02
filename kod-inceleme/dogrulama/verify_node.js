@@ -21,7 +21,7 @@ const entries = P.parsePo(poDense);
 for (const e of entries) console.log(JSON.stringify(e.source), "yorumlar:", JSON.stringify(e._raw.comments));
 
 /* 2. PO: unquotePo \\n sirasi */
-section("PO: unquotePo kacis sirasi (kaynak: a\\\\nb = harfi harfine \\n yazan metin)");
+section("PO: unquotePo kacis sirasi (kaynak: a\\\\nb = harfi harfe \\n yazan metin)");
 const e2 = P.parsePo('msgid "a\\\\nb"\nmsgstr ""\n');
 console.log("beklenen: a\\nb (tersboluk + n)  gercek:", JSON.stringify(e2[0].source));
 
