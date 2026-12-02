@@ -726,6 +726,12 @@ textarea { resize: vertical; font-family: var(--mono); font-size: .86rem; line-h
 .model-item.is-on .model-tag { margin-left: 0; }
 .runinfo .normal { font-style: normal; }
 
+
+/* ---------- APK inceleme kartı ---------- */
+.apk-drop { border: 1.5px dashed var(--border-strong); border-radius: var(--radius); background: var(--surface-2); padding: 24px 18px; text-align: center; }
+.apk-drop p { margin: 0 0 12px; }
+.apk-report { margin-top: 16px; padding: 14px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); color: var(--text-2); font: .82rem/1.65 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.apk-warning { color: var(--warn); font-size: .88rem; }
 </style>
 <script>
 (function () {
@@ -919,6 +925,25 @@ textarea { resize: vertical; font-family: var(--mono); font-size: .86rem; line-h
       <input type="file" id="file-input" accept=".csv,.xliff,.xlf,.po" hidden>
     </div>
     <div id="file-info" class="file-info hidden"></div>
+  </div>
+
+  <div class="card" id="card-apk-inspector">
+    <div class="card-head">
+      <span class="step-num">APK</span>
+      <div><h2>Android oyun APK'sını incele</h2><p class="muted">Cihazındaki APK dosyasını seç; Unity izlerini ve okunabilir metin kaynaklarını tara.</p></div>
+    </div>
+    <div class="apk-drop">
+      <p><strong>APK dosyası cihazından seçilir.</strong> Dosya herhangi bir sunucuya yüklenmez.</p>
+      <label for="apk-input" class="btn primary">APK seç</label>
+      <input type="file" id="apk-input" accept=".apk,application/vnd.android.package-archive" hidden>
+      <p class="hint" style="margin-top:12px">Maksimum 1,5 GB. Büyük dosyalarda telefon belleği yetersiz kalabilir.</p>
+    </div>
+    <p id="apk-status" class="hint" role="status" aria-live="polite">Henüz APK seçilmedi.</p>
+    <pre id="apk-report" class="apk-report" aria-live="polite"></pre>
+    <div class="btn-row" style="margin-top:14px">
+      <button type="button" id="apk-export" class="btn" disabled>Bulunan metinleri CSV indir</button>
+    </div>
+    <p class="apk-warning">Bu ilk aşama APK'yı açıp okunabilir metin dosyalarını çıkarır. Unity .assets/.bundle, IL2CPP ve imzalama işlemleri henüz desteklenmez; APK'yı değiştirilmiş şekilde yeniden oluşturmaz.</p>
   </div>
 
   <div class="card" id="card-translate">
@@ -3110,5 +3135,7 @@ textarea { resize: vertical; font-family: var(--mono); font-size: .86rem; line-h
   render();
 })();
 </script>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<script src="apk-inspector.js"></script>
 </body>
 </html>
