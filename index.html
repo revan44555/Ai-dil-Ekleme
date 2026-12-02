@@ -12,8 +12,7 @@
 <meta property="og:description" content="CSV/XLIFF/PO dosyanızı yükleyin; AI yer tutucuları koruyarak Türkçeye çevirir, QA kontrolünden geçirir. Anahtarınız yalnızca cihazınızda kalır.">
 <meta property="og:image" content="https://revan44555.github.io/Ai-dil-Ekleme/assets/hero.jpg">
 <meta name="twitter:card" content="summary_large_image">
-<style>
-</style>
+<link rel="stylesheet" href="css/style.css">
 <script>
 (function () {
   try {
@@ -92,12 +91,379 @@
 </div>
 
 <main id="main" class="container">
+<!-- ==================== REHBER ==================== -->
+<section id="tab-guide" class="tab-panel active">
+  <div class="hero">
+    <span class="eyebrow">Unity oyunları için Türkçe lokalizasyon</span>
+    <h1 class="hero-title">Oyununuza <span class="grad">Türkçe</span> katmanı, en kolay yoldan</h1>
+    <p class="hero-sub">CSV, XLIFF veya PO dosyanızı yükleyin. Yapay zekâ kod parçalarını koruyarak Türkçeye çevirir ve otomatik kalite kontrolünden geçirir. API anahtarınız yalnızca kendi cihazınızda kalır.</p>
+    <div class="hero-cta">
+      <button class="btn primary lg" data-goto="tool">Çeviri Aracı'nı aç</button>
+      <button class="btn lg" data-goto="suffix">Ek Uyumu'nu dene</button>
+    </div>
+    <ul class="hero-points">
+      <li>Anahtar cihazınızda kalır</li>
+      <li>Yer tutucu kilidi</li>
+      <li>Otomatik QA kontrolü</li>
+      <li>Oyuncu tonu ayarı</li>
+    </ul>
+  </div>
+  <article class="doc">
+    <h1>Unity Oyunlarına Türkçe Dil Ekleme — Derin Analiz Rehberi</h1>
+    <p class="lead">Bu rehber, bir Unity oyununun Türkçeleştirilmesi için bilmenız gereken her şeyi içerir:
+    Unity metni nasıl saklar, hangi dosyalarla çalışılır, Türkçeye özel tuzaklar nelerdir ve bu sitedeki araç nasıl bir akışla kullanılır.</p>
+
+    <h2>1. Unity metni nerede saklar?</h2>
+    <p>Bir Unity oyunundaki metinler tek bir yerde değildir. Kaynak kodu olmayan bir oyunun (yani başkasının build'ini) analiz ederken
+    ve kendi oyununuzu hazırlarken şu katmanları bilmelisiniz:</p>
+    <div class="doc-table-scroll">
+    <table>
+      <tr><th>Katman</th><th>Nerede durur</th><th>Açıklama</th></tr>
+      <tr><td><strong>String literal'ler</strong></td><td>C# kodu → IL kodu (Assembly-CSharp.dll)</td><td><code>label.text = "Start"</code> gibi kodun içine gömülü metinler. Build sonrası Mono oyunlarda <code>Assembly-CSharp.dll</code> içinde (ILSpy/dnSpy ile okunur), IL2CPP oyunlarda derlenmiş makine koduna dönüşür — stringler <code>global-metadata.dat</code> dosyasında durur.</td></tr>
+      <tr><td><strong>Unity Localization String Table</strong></td><td>ScriptableObject → <code>assets/…/SharedData</code> + <code>…_SharedString Table</code></td><td>Resmi <em>com.unity.localization</em> paketi kullanılıyorsa tüm metinler String Table Collection'larda tutulur. Bu, çeviri için <strong>en ideal</strong> durumdur: CSV/XLIFF/PO olarak dışa aktarılabilir.</td></tr>
+      <tr><td><strong>ScriptableObject verileri</strong></td><td><code>.asset</code> dosyaları → serialized YAML (editor) veya ikili (build)</td><td>Item tanımları, quest metinleri, diyalog verileri. Build'de <code>resources.assets</code> / <code>sharedassets*.assets</code> içine paketlenir; <strong>AssetRipper</strong> veya <strong>AssetStudio</strong> ile incelenir.</td></tr>
+      <tr><td><strong>TextMeshPro font asset'leri</strong></td><td><code>.asset</code> (TMP_FontAsset)</td><td>Hangi karakterlerin (glyph) oyun içi fontta var olduğunu belirler. Türkçe için kritik — aşağıya bakın.</td></tr>
+      <tr><td><strong>Dış dosyalar</strong></td><td><code>assets/</code>, <code>StreamingAssets/</code>: JSON, CSV, SQLite, XML</td><td>Birçok oyun metni ayrı veri dosyalarında tutar. Bunlar en kolay çevrilen kısımdır: doğrudan düzenlenip APK'ya geri konabilir.</td></tr>
+    </table>
+    </div>
+
+    <h2>2. Mono mu, IL2CPP mi? (Neden önemli)</h2>
+    <ul>
+      <li><strong>Mono:</strong> Kod <code>Assembly-CSharp.dll</code> içinde okunabilir IL olarak durur. Metinler ve string tabloları kolayca bulunur; bazı araçlarla decompile → edit → recompile mümkündür.</li>
+      <li><strong>IL2CPP:</strong> Kod C++'a çevrilip makine koduna derlenir. C# metinleri <code>assets/bin/Data/Managed/Resources/global-metadata.dat</code> içinde string havuzu olarak durur (Il2CppDumper ile çıkarılır). <em>Kod değiştirmek</em> neredeyse imkânsızdır; <em>veri dosyalarını</em> değiştirmek ise hâlâ mümkündür.</li>
+      <li>Hangisi olduğunu anlamak: APK içinde <code>assets/bin/Data/Managed/Metadata/global-metadata.dat</code> varsa → <strong>IL2CPP</strong>; <code>assets/bin/Data/Managed/Assembly-CSharp.dll</code> varsa → <strong>Mono</strong>.</li>
+    </ul>
+
+    <h2>3. Unity Localization paketi akışı (kendi oyununuz için doğru yol)</h2>
+    <ol>
+      <li>Package Manager → <code>com.unity.localization</code> kurun.</li>
+      <li>Window → Text → Localization → <strong>Locale Generator</strong>: <code>en</code> ve <code>tr</code> ekleyin.</li>
+      <li>String Table Collection oluşturun; tüm UI metinlerini ve diyalogları anahtarlarla buraya taşıyın (kodda <code>GetString("key").GetLocalizedString()</code>).</li>
+      <li><strong>Export</strong>: Tablo penceresinde → Export → <em>CSV</em>, <em>XLIFF</em> veya <em>PO</em>. İşte bu dosyayı bu sitedeki <a href="#" data-goto="tool">Çeviri Aracı</a>'na yükleyin.</li>
+      <li>Çevrilmiş dosyayı <strong>Import</strong> edin — <code>tr</code> sütunu/locale'i otomatik dolar.</li>
+      <li>Fallback olarak <code>en</code> belirleyin: çevirisi olmayan metin İngilizce görünür, bozuk görünmez.</li>
+    </ol>
+
+    <h2>4. Türkçeye özel tuzaklar (en kritik bölüm)</h2>
+    <h3>4.1. İ / ı problemi</h3>
+    <p>Türkçede <code>i ↔ İ</code> ve <code>ı ↔ I</code> olmak üzere iki ayrı harf çifti vardır; İngilizcede tek çift (<code>i ↔ I</code>) vardır.
+    Kod, cihaz Türkçe locale'deyken <code>ToLower()</code> çağırırsa <code>I</code> → <code>ı</code> olur ve string eşleşmeleri bozulur (save dosyaları, achievement ID'leri, arama).</p>
+    <ul>
+      <li>Kod içindeki ID/karşılaştırma dönüşümleri locale'siz olmalı: C# için <code>ToLowerInvariant()</code> / <code>ToUpperInvariant()</code> / <code>StringComparison.OrdinalIgnoreCase</code>.</li>
+      <li>Oyunu çeviri biterken <strong>sistem dili Türkçe bir cihazda</strong> test edin — bu hataların çoğu orada çıkar.</li>
+    </ul>
+
+    <h3>4.2. Font desteği</h3>
+    <p>Türkçe karakterler (<code>ç ğ ı İ ö ş ü</code>) oyunun fontunda yoksa ekranda kutu (□) görünür.</p>
+    <ul>
+      <li>TextMeshPro: TMP_FontAsset'in <em>Character Set</em> = <strong>Unicode Range (Latin-1 Supplement + Latin Extended-A)</strong> olacak şekilde yeniden oluşturun; veya <em>Dynamic</em> mod + <em>Multi Atlas</em> açın (kullanılan karakterleri otomatik ekler).</li>
+      <li>Eski Unity UI (legacy): Font import ayarında <em>Character</em> = Unicode yerine ihtiyaç duyulan karakterleri ekleyin veya Türkçe destekli bir TTF (Inter, Noto Sans, Roboto) kullanın.</li>
+      <li>Bazı oyunlar metni font yerine <strong>PNG resim</strong> olarak çizer — bu durumda o metinler çevrilemez, yeniden çizim gerekir.</li>
+    </ul>
+
+    <h3>4.3. Metin uzunluğu</h3>
+    <p>Türkçe, İngilizceden ortalama <strong>%15–30 daha uzun</strong> yazılır. Buton metinleri kesilebilir. Kurallar:
+    sabit genişlik yerine auto-size/buton kullanın, satır sonu kelimeleri bölmesin, uzun metin için QA kontrolünü kullanın (araç otomatik uyarır).</p>
+
+    <h3>4.4. Ek uyumu (agglutinasyon) ve yer tutucular</h3>
+    <p><code>"Attack {player}!"</code> tarzı şablonlar Türkçede sorunludur: ek, ismin son harfine göre değişir (Ahmet'in / Merve'nin / kaleye).
+    Çözüm: değişken içeren cümleleri ek gerektirmeyecek şekilde kurun (<code>"Saldırı hedefi: {player}"</code>) veya cümlede değişkeni başa alın.
+    Bu araç, <code>{x}</code>, <code>%s</code>, <code>&lt;b&gt;</code> gibi kod parçalarını çeviriye göndermeden <strong>kilitler</strong> ve geri koyar — LLM'in bozması imkânsızlaşır.</p>
+
+    <h3>4.5. Çoğullar ve sen/siz</h3>
+    <ul>
+      <li>Türkçede yalnızca <code>one</code> ve <code>other</code> çoğul formları gerekir (1 elma / 2 elma); <code>few/many</code> formu yoktur.</li>
+      <li>Tona karar verin: oyuncuya <strong>sen</strong>, resmî anlatıcıya <strong>siz</strong>. Çeviri ayarlarındaki "Ton" alanına bunu yazın; AI prompt'a işler.</li>
+    </ul>
+
+    <h2>5. Bu araçla çalışma akışı</h2>
+    <ol>
+      <li><strong>Rehber</strong> (bu sayfa) → Unity projenizi iki dilli hale getirin, CSV/XLIFF/PO dışa aktarın.</li>
+      <li><strong>Çeviri Aracı</strong>'nda dosyayı yükleyin, kaynak/hedef sütunlarını seçin.</li>
+      <li>Sözlük (çevrilmeyecek terimler) ve ton tanımlayın; API anahtarınızı girin (yalnızca sizin tarayıcınızda saklanır, sunucuya gitmez — bu site tamamen istemci taraflıdır).</li>
+      <li>Çeviriyi çalıştırın; her satır <em>kilitli yer tutucu → AI çevirisi → QA kontrolü</em> zincirinden geçer.</li>
+      <li>QA raporunu kontrol edin, gereken satırları elle düzeltin, dosyayı indirip Unity'ye geri aktarın.</li>
+    </ol>
+  </article>
+</section>
+
+<!-- ==================== ÇEVİRİ ARACI ==================== -->
+<section id="tab-tool" class="tab-panel tool">
+  <header class="page-head">
+    <h1>Çeviri Aracı</h1>
+    <p class="muted">Dosyayı yükleyin, çevirin, kontrol edip indirin.</p>
+  </header>
+
+  <div class="card" id="card-upload">
+    <div class="card-head">
+      <span class="step-num">1</span>
+      <div><h2>Dosya</h2><p class="muted">.csv · .xliff · .xlf · .po</p></div>
+    </div>
+    <div id="dropzone" class="dropzone">
+      <p>Dosyayı buraya sürükleyin veya <label for="file-input" class="file-label">seçin</label></p>
+      <input type="file" id="file-input" accept=".csv,.xliff,.xlf,.po" hidden>
+    </div>
+    <div id="file-info" class="file-info hidden"></div>
+  </div>
+
+  <div class="card" id="card-apk-inspector">
+    <div class="card-head">
+      <span class="step-num">APK</span>
+      <div><h2>Android oyun APK'sını AI ile analiz et</h2><p class="muted">APK içindeki metin adaylarını çıkarır; AI oyun içi diyalog, arayüz, görev ve eşya metinlerini seçer, ardından çevirir.</p></div>
+    </div>
+    <div class="apk-drop">
+      <p><strong>APK dosyası cihazında açılır.</strong> Dosyanın kendisi yüklenmez. Bulunan metin adayları ve kaynak konumları, AI tarafından sınıflandırılmak üzere seçtiğin sağlayıcıya gönderilir; seçilen metinler aynı ayarlardaki AI ile çevrilir.</p><p class="hint">Ayarlar bölümündeki sağlayıcı ve API anahtarı kullanılır. NVIDIA Riva GitHub Actions robotu bu tarayıcı akışında çalışmaz; APK analizi için OpenRouter, Google, Mistral, OpenAI veya Özel API sağlayıcısı seçin.</p>
+      <label for="apk-input" class="btn primary">APK seç</label>
+      <input type="file" id="apk-input" accept=".apk,application/vnd.android.package-archive" hidden>
+      <p class="hint" style="margin-top:12px">Maksimum 1,5 GB. Büyük dosyalarda telefon belleği yetersiz kalabilir.</p>
+    </div>
+    <p id="apk-status" class="hint" role="status" aria-live="polite">Henüz APK seçilmedi.</p>
+    <div class="apk-progress-wrap" aria-label="APK analiz ilerlemesi">
+      <div class="apk-progress-meta"><span id="apk-stage">Beklemede</span><strong id="apk-percent">0%</strong></div>
+      <div class="apk-progress-track" role="progressbar" aria-label="APK analiz ilerlemesi" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="apk-progress"><div class="apk-progress-bar" id="apk-progress-bar"></div></div>
+      <div class="apk-progress-stats"><span id="apk-progress-count">0 / 0 dosya</span><span id="apk-progress-found">0 metin satırı</span></div>
+    </div>
+    <pre id="apk-report" class="apk-report" aria-live="polite"></pre>
+    <div class="btn-row" style="margin-top:14px">
+      <button type="button" id="apk-export" class="btn" disabled>AI seçilen metinleri CSV indir</button>
+    </div>
+    <p class="apk-warning">Tarayıcı sürümü okunabilir kaynakları ve seçilmiş ikili dosyalardaki metin dizelerini tarar; Unity SerializedFile nesnelerini doğrudan çözmez. Tam Unity TextAsset/MonoBehaviour analizi için depo içindeki yerel UnityPy aracını kullan. AI, ham APK yerine yalnızca bulunan aday metinleri görür. APK yeniden paketleme ve imzalama bu akışta yoktur.</p>
+  </div>
+
+  <div class="card" id="card-translate">
+    <div class="card-head">
+      <span class="step-num">2</span>
+      <div><h2>Çevir</h2><p class="muted">Yer tutucu koruma → AI → QA kontrolü</p></div>
+    </div>
+
+    <div class="runinfo">
+      <span>Sağlayıcı <strong id="run-provider">—</strong></span>
+      <span><em class="label-model normal">Varsayılan model</em> <strong id="run-model">—</strong></span>
+      <button type="button" class="linkish" data-goto="settings">Değiştir</button>
+    </div>
+
+    <div class="btn-row">
+      <button id="btn-translate" class="btn primary" disabled>Çeviriyi başlat</button>
+      <button id="btn-stop" class="btn danger" disabled>Durdur</button>
+      <button id="btn-export" class="btn" disabled>Çıktıyı indir</button>
+      <button id="btn-export-report" class="btn" disabled>QA raporu</button>
+    </div>
+    <div id="progress-wrap" class="hidden">
+      <div class="progress"><div id="progress-bar"></div></div>
+      <div id="progress-text" class="muted"></div>
+    </div>
+    <div id="table-wrap" class="table-wrap hidden">
+      <table id="strings-table">
+        <thead><tr><th>#</th><th>Anahtar</th><th>Kaynak</th><th>Hedef (TR)</th><th>Durum</th></tr></thead>
+        <tbody id="table-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card hidden" id="card-robot">
+    <div class="card-head">
+      <span class="step-num">⚡</span>
+      <div><h2>NVIDIA ile çevir</h2><p class="muted">GitHub Actions üzerinde NVIDIA Riva çevirir. API anahtarınız gerekmez.</p></div>
+    </div>
+    <ol class="steps-min">
+      <li>1. Çevrilecek CSV dosyasını seçin.</li>
+      <li>2. Açılan GitHub sayfasına dosyayı bırakıp <strong>Commit</strong> düğmesine basın.</li>
+      <li>3. Sonuç bu sayfaya otomatik gelir ve indirilir.</li>
+    </ol>
+    <p class="hint">Riva saf çeviri modelidir; sözlük ve ton ayarı bu yolda uygulanmaz.</p>
+    <div class="btn-row" id="robot-row">
+      <button id="btn-robot" class="btn primary">CSV seç ve çevir</button>
+      <input type="file" id="robot-file" accept=".csv" hidden>
+      <span id="robot-status" class="muted"></span>
+      <a id="robot-link" class="link-btn hidden" target="_blank" rel="noopener">GitHub yükleme sayfası →</a>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== AYARLAR + LOG ==================== -->
+<section id="tab-settings" class="tab-panel">
+  <header class="page-head">
+    <h1>Ayarlar ve log</h1>
+    <p class="muted">Çoğu kullanıcı için varsayılanlar yeterlidir.</p>
+  </header>
+
+  <div class="card">
+    <div class="card-head"><div><h2>Görünüm</h2><p class="muted">Sistem seçiliyse cihazınızın açık/koyu ayarını izler.</p></div></div>
+    <div class="appearance">
+      <div class="appearance-text">
+        <h3>Tema</h3>
+        <p>Koyu modda gerçek siyah zemin kullanılır.</p>
+      </div>
+      <div class="seg" role="radiogroup" aria-label="Tema seçimi">
+        <button type="button" class="seg-btn" role="radio" aria-checked="false" data-theme-choice="system">Sistem</button>
+        <button type="button" class="seg-btn" role="radio" aria-checked="false" data-theme-choice="light">Açık</button>
+        <button type="button" class="seg-btn" role="radio" aria-checked="false" data-theme-choice="dark">Koyu</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><div><h2>Çeviri ayarları</h2></div></div>
+
+    <div class="settings-group">
+      <h3>AI sağlayıcı</h3>
+      <p class="hint hidden" id="nvidia-note">NVIDIA Riva seçildiğinde çeviri GitHub Actions robotuyla, Riva çeviri modeliyle yapılır. Anahtar GitHub'da (NVIDIA_API_KEY) saklanır, buraya girmeniz gerekmez. Riva saf bir çeviri modeli olduğundan sözlük ve ton ayarları uygulanmaz.</p>
+      <div class="grid-2">
+        <label>AI sağlayıcı
+          <select id="provider">
+            <option value="nvidia">NVIDIA Riva — GitHub Actions robotu (anahtar GitHub'da)</option>
+            <option value="openrouter" selected>OpenRouter — tek anahtarla birçok model (ücretsiz modelleri var)</option>
+            <option value="google">Google AI Studio (Gemma/Gemini) — ücretsiz kota, tarayıcıdan çalışır</option>
+            <option value="mistral">Mistral AI</option>
+            <option value="openai">OpenAI</option>
+            <option value="custom">Özel adres (OpenAI-uyumlu, gelişmiş)</option>
+            <option value="manual">Manuel — AI yok, kendim dolduracağım</option>
+          </select>
+        </label>
+        <label id="field-apikey">API anahtarı
+          <input type="password" id="api-key" placeholder="API anahtarınız (yalnızca tarayıcınızda kalır)" autocomplete="off">
+          <span class="check"><input type="checkbox" id="save-key"> Bu cihazda sakla (isteğe bağlı)</span>
+        </label>
+      </div>
+      <p class="hint" id="key-note">Anahtarınız yalnızca tarayıcınızda saklanır ve sunucuya gitmez. Anahtar almak için: OpenRouter → openrouter.ai/keys, Google AI Studio → aistudio.google.com/apikey (kredi kartı gerekmez).</p>
+    </div>
+
+    <div class="settings-group">
+      <h3>Sütunlar <span class="muted">dosya yüklenince otomatik seçilir</span></h3>
+      <div id="column-config" class="hidden">
+        <div class="grid-2">
+          <label>Kaynak sütun (çevrilecek metin) <select id="source-col"></select></label>
+          <label>Hedef sütun (Türkçe) <select id="target-col"></select>
+            <span class="hint">Yoksa otomatik oluşturulur</span></label>
+        </div>
+      </div>
+    </div>
+
+    <div class="settings-group" id="group-model">
+      <h3>Model ve bağlantı</h3>
+      <div class="grid-2">
+        <label id="custom-url-row" class="hidden">Özel API adresi
+          <input type="text" id="custom-url" placeholder="https://.../v1/chat/completions">
+        </label>
+        <label class="span-all">Model
+          <div class="input-with-btn">
+            <input type="text" id="model" list="model-list" placeholder="Boş bırakılırsa sağlayıcı varsayılanı kullanılır">
+            <button type="button" id="btn-models" class="btn" title="Anahtarınızın erişebildiği gerçek model listesini sağlayıcıdan çeker">Modelleri getir</button>
+          </div>
+          <span class="hint" id="model-hint"></span>
+        </label>
+        <div class="model-pick" id="model-pick">
+          <p class="model-selected" id="model-selected"></p>
+          <input type="search" id="model-filter" placeholder="Listede ara" autocomplete="off">
+          <div class="model-list-box" id="model-items" role="listbox" aria-label="Kullanılabilir modeller"></div>
+          <p class="hint" id="model-pick-empty">Model listesi boş. "Modelleri getir" ile sağlayıcının modellerini çekin.</p>
+        </div>
+        <datalist id="model-list"></datalist>
+      </div>
+    </div>
+
+    <div class="settings-group">
+      <h3>Çeviri davranışı</h3>
+      <div class="grid-3">
+        <label>Ton / bağlam
+          <input type="text" id="tone" placeholder="Örn: Oyuncuya 'sen' diliyle hitap eden samimi bir mobil oyun">
+        </label>
+        <label>En uzun çeviri (0 = sınır yok)
+          <input type="number" id="max-len" value="0" min="0">
+        </label>
+        <label>Paket büyüklüğü (istek başına satır)
+          <input type="number" id="batch-size" value="8" min="1" max="50">
+        </label>
+      </div>
+    </div>
+
+    <div class="settings-group">
+      <h3>Oturum</h3>
+      <p class="hint">Yüklediğiniz dosya ve çeviriler bu tarayıcıda otomatik kaydedilir; siteye yeniden girdiğinizde kaldığınız yerden devam edersiniz.</p>
+      <div class="btn-row">
+        <button type="button" id="btn-session-clear" class="btn danger">Oturumu sıfırla</button>
+      </div>
+    </div>
+
+    <div class="settings-group">
+      <h3>Sözlük <span class="muted">çevrilmeyecek veya sabit kalacak terimler</span></h3>
+      <label class="block-label">
+        <span class="hint">Her satıra bir terim: "kelime = karşılık" ya da yalnızca kelime.</span>
+        <textarea id="glossary" rows="5" placeholder="Mana = Mana&#10;Ork = Ork&#10;Elrond"></textarea>
+      </label>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><div><h2>Log</h2><p class="muted">Hata, uyarı ve önemli olayların zaman damgalı kaydı. Bir sorun çıktığında nedeni burada yazar.</p></div></div>
+    <div class="btn-row">
+      <button id="btn-log-download" class="btn">Log'u indir (txt)</button>
+      <button id="btn-log-clear" class="btn danger">Log'u temizle</button>
+    </div>
+    <div id="log-box" class="log-box" aria-live="polite"></div>
+  </div>
+</section>
+
+<!-- ==================== EK UYUMU ==================== -->
+<section id="tab-suffix" class="tab-panel">
+  <header class="page-head">
+    <h1>Türkçe ek uyumu</h1>
+    <p class="muted">Yer tutucu içeren cümlelerde ekin doğru biçimini üretir.</p>
+  </header>
+  <div class="card">
+    <p class="muted">Örnek: <code>"Attack {player}!"</code> cümlesinde <code>{player}</code>'a ek gelecekse, ek ismin son harfine göre değişir. Bu araç doğru çekimi üretir; sonuçları çeviri tablosunda kullanabilirsiniz.</p>
+    <div class="grid-2 suffix-form">
+      <label>Kelime
+        <input type="text" id="suffix-word" placeholder="Örn: oyuncu, kitap, İstanbul">
+      </label>
+      <label class="check check-solo"><input type="checkbox" id="suffix-proper"> Özel isim (kesme işareti: İstanbul'a)</label>
+    </div>
+    <div id="suffix-results" class="table-wrap hidden">
+      <table id="suffix-table">
+        <thead><tr><th>Ek</th><th>Sonuç</th><th></th></tr></thead>
+        <tbody id="suffix-body"></tbody>
+      </table>
+    </div>
+    <p class="hint note">Sınır: <code>gök → göğü</code> gibi k→ğ dönüşümleri ve bazı düzensiz alıntılar kapsam dışıdır. Önerileri oyun metninizde kontrol edin.</p>
+  </div>
+</section>
+
+<!-- ==================== YASAL ==================== -->
+<section id="tab-legal" class="tab-panel">
+  <header class="page-head">
+    <h1>Kullanım koşulları ve yasal uyarı</h1>
+  </header>
+  <article class="doc legal">
+    <h1>⚖️ Kullanım Koşulları ve Yasal Uyarı</h1>
+    <div class="legal-box">
+      <h2>Kısa özet</h2>
+      <p>Bu aracı <strong>yalnızca aşağıdaki durumlarda</strong> kullanın:</p>
+      <ul>
+        <li>✅ <strong>Kendi oyunlarınızda</strong> — siz geliştirdiyseniz veya hak sahibi sizseniz.</li>
+        <li>✅ <strong>Yazılı izin aldığınız oyunlarda</strong> — geliştirici/yayıncıdan çeviri için açık izin aldığınızda. (Birçok indie geliştirici Türkçe yama talebini memnuniyetle karşılar; önce sorun.)</li>
+        <li>✅ <strong>Açık kaynak lisanslı oyunlarda</strong> — lisans (MIT, GPL vb.) modifikasyona izin veriyorsa.</li>
+      </ul>
+      <p>Bu araç, oyun dosyalarınızdaki <em>kendi hazırladığınız çeviri dosyalarınızı</em> (CSV/XLIFF/PO) yapay zekâ ile çevirmeye yarar.
+      Herhangi bir oyunun korunan dosyalarını kırma, DRM aşma, imzasız dağıtım yapma yeteneği <strong>içermez</strong> ve içermemelidir.</p>
+
+      <h2>Sorumluluk reddi</h2>
+      <ul>
+        <li>Bu yazılım <strong>"olduğu gibi"</strong> sunulur; hiçbir garanti verilmemektedir. Kullanımdan doğan tüm risk kullanıcıya aittir.</li>
+        <li>Yapay zekâ çevirileri hatalı olabilir; yayınlamadan önce mutlaka gözden geçirin. Çeviri kalitesinden doğan sonuçlardan (oyun içi hatalar, yanlış anlaşılırlar) sorumluluk kabul edilmez.</li>
+        <li>API anahtarlarınız <strong>yalnızca tarayıcınızda</strong> saklanır ve seçtiğiniz sağlayıcıya gönderilir; bu site hiçbir sunucuya veri iletmez (tam istemci taraflı çalışır). Yine de anahtarlarınızı kimseyle paylaşmayın.</li>
+        <li>Telif hakkıyla korunan bir oyunu izinsiz değiştirmek, Türkçeleştirmek ve dağıtmak; 5846 sayılı Fikir ve Sanat Eserleri Kanunu (Türkiye) ve DMCA (ABD) dâhil yasalara aykırı olabilir. Bu tür kullanımların tüm hukuki sonuçları kullanıcıya aittir.</li>
+        <li>Oyun platformlarının (Google Play, Steam vb.) değiştirilmiş dosya/mod politikalarına uymak kullanıcının sorumluluğundadır.</li>
+      </ul>
+      <p class="muted">Bu metin hukuki danışmanlık değildir. Ticari kullanım planlıyorsanız bir avukata danışın.</p>
+    </div>
+  </article>
+</section>
 
 </main>
 
 <footer class="site-footer">
   <div class="container footer-inner">
-    <p>AI Dil Ekleme · Sürüm <span id="build-id">26</span> · Tamamen istemci taraflı çalışır; hiçbir veri sunucuya gönderilmez.</p>
+    <p>AI Dil Ekleme · Sürüm <span id="build-id">27</span> · Tamamen istemci taraflı çalışır; hiçbir veri sunucuya gönderilmez.</p>
     <p><a href="https://github.com/revan44555/Ai-dil-Ekleme" target="_blank" rel="noopener">GitHub deposu</a> · <a href="#" data-goto="legal">Kullanım koşulları</a></p>
   </div>
 </footer>
