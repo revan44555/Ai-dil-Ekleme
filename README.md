@@ -74,6 +74,31 @@ python3 tools/apk_strings.py inject oyun-apk/ -i android-metinleri-tr.csv --buil
 
 Not: apk_strings.py için apktool ve Java gerekir; imzalama zipalign + apksigner ile ayrıca yapılır.
 
+### Uçtan uca Türkçe APK üretimi (sök → AI çevir → paketle → imzala)
+
+tools/build_tr_apk.py bu adımların tamamını tek komutta çalıştırır:
+
+~~~bash
+# Gereksinimler PATH'te: apktool, java, keytool, zipalign, apksigner (SDK build-tools)
+# AI anahtarı: MISTRAL_API_KEY / OPENAI_API_KEY / NVIDIA_API_KEY ortam değişkeni
+
+# Tam hatı: APK'yı söker, strings.xml'i AI ile Türkçeleştirir, values-tr yazar,
+# yeniden paketler, zipalign + apksigner ile imzalar ve doğrular:
+MISTRAL_API_KEY=... python3 tools/build_tr_apk.py oyun.apk -o oyun-tr.apk
+
+# Hazır çeviri CSV'niz varsa AI'yı atlayıp paketle + imzala:
+python3 tools/build_tr_apk.py oyun.apk -o oyun-tr.apk --csv hazir-tr.csv --no-translate
+
+# Kendi keystore ile imzala:
+python3 tools/build_tr_apk.py oyun.apk -o oyun-tr.apk --ks benim.jks --ks-pass pass:sifrem --ks-alias anahtaring
+~~~
+
+- Keystore verilmezse `aide-debug.keystore` üretilir; **güncellemeler için bu dosyayı saklayın**
+  (Play Store'a yüklemede kendi imza anahtarınızı kullanın).
+- Çeviri sonuçları `<çıktı-adı>.ceviri.csv` dosyasına da yazılır; uyarıları buradan denetleyebilirsiniz.
+- Oyunun metinleri Android kaynaklarında değil Unity veri dosyalarındaysa önce
+  `tools/unity_strings.py` ile adayları çıkarın; bu araç sizi yönlendirir.
+
 ## Kullanım
 
 1. Unity projenize [Unity Localization paketini](https://docs.unity3d.com/Packages/com.unity.localization@latest) kurun,
@@ -112,6 +137,7 @@ node tests/utils.test.js       # yer tutucu kilidi + robot URL'leri (9 test)
 node --test tests/dom.test.js  # index.html ↔ JS DOM bağlantısı (5 test)
 python3 tests/tools_test.py    # APK/UnityPy/AI sınıflandırma CLI testleri
 python3 tests/actions_test.py  # Actions çeviri betiği (19 test)
+python3 tests/build_apk_test.py # uçtan uca APK hattı: sök→çevir→paketle→imzala (9 test)
 ```
 
 Push ve PR'larda testler GitHub Actions'ta da koşar (`.github/workflows/test.yml`).
@@ -129,4 +155,5 @@ sitedeki Kullanım Koşulları sekmesi ve [docs/unity-analiz.md](docs/unity-anal
 - [x] v2: APK `values-tr/strings.xml` otomasyonu (`tools/apk_strings.py`)
 - [x] v3: UnityPy ile gerçek TextAsset/MonoBehaviour nesne çıkarımı + ham ikili tarama + AI aday sınıflandırması (tools/unity_strings.py)
 - [x] v4: Ek uyumu (agglutinasyon) yardımcısı (site + `js/suffix.js`)
+- [x] v4.5: Android tarafı uçtan uca otomasyon: AI çeviri + yeniden paketleme + zipalign + imzalama (`tools/build_tr_apk.py`)
 - [ ] v5: AssetRipper/Cpp2IL derin yedek analizi, Unity asset içeriğine güvenli geri yazma ve APK yeniden paketleme/imzalama

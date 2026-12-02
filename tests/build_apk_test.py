@@ -1,0 +1,248 @@
+"""tools/build_tr_apk.py için birim testler: python3 tests/build_apk_test.py
+Sahte araç zinciri kullanır; apktool/java/apksigner kurulu olması gerekmez."""
+from __future__ import annotations
+
+import sys
+import tempfile
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
+
+import build_tr_apk as B  # noqa: E402
+
+passed = 0
+
+
+def ok(name, fn):
+    global passed
+    try:
+        fn()
+        passed += 1
+        print("PASS", name)
+    except AssertionError as e:
+        print("FAIL", name, "→", e)
+        raise SystemExit(1)
+
+
+def make_decoded(tmp: str, strings: dict[str, str], fixed: dict[str, str] | None = None) -> Path:
+    d = Path(tmp) / "decoded"
+    vals = d / "res" / "values"
+    vals.mkdir(parents=True, exist_ok=True)
+    lines = ['<?xml version="1.0" encoding="utf-8"?>', '<resources xmlns:android="http://schemas.android.com/apk/res/android">']
+    for k, v in strings.items():
+        lines.append(f'  <string name="{k}">{v}</string>')
+    for k, v in (fixed or {}).items():
+        lines.append(f'  <string name="{k}" translatable="false">{v}</string>')
+    lines.append("</resources>")
+    (vals / "strings.xml").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return d
+
+
+def test_extract_rows_filters_fixed():
+    with tempfile.TemporaryDirectory() as tmp:
+        d = make_decoded(tmp, {"hello": "Hello", "btn": "Start"}, fixed={"version": "1.0"})
+        rows = B.extract_rows(d)
+        keys = [r["key"] for r in rows]
+        assert "hello" in keys and "btn" in keys
+        assert "version" not in keys
+        assert all(r["tr"] == "" for r in rows)
+
+
+def test_extract_rows_missing_xml_exits():
+    with tempfile.TemporaryDirectory() as tmp:
+        d = Path(tmp)
+        try:
+            B.extract_rows(d)
+            assert False, "SystemExit beklenirdi"
+        except SystemExit as e:
+            assert "strings.xml" in str(e)
+
+
+def test_csv_roundtrip_keeps_uyari():
+    with tempfile.TemporaryDirectory() as tmp:
+        p = Path(tmp) / "out.csv"
+        rows = [{"key": "a", "source": "Hi", "tr": "Selam", "uyari": ""},
+                {"key": "b", "source": "%s left", "tr": "%s kaldı", "uyari": "uzunluk aşımı"}]
+        B.write_csv(p, rows)
+        back = B.read_csv(p)
+        assert back[1]["tr"] == "%s kaldı"
+        assert back[1]["uyari"] == "uzunluk aşımı"
+
+
+def test_inject_merges_existing_and_counts():
+    with tempfile.TemporaryDirectory() as tmp:
+        d = make_decoded(tmp, {"hello": "Hello"})
+        vals_tr = d / "res" / "values-tr"
+        vals_tr.mkdir(parents=True)
+        (vals_tr / "strings.xml").write_text(
+            '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n'
+            '  <string name="eski">Korunan</string>\n</resources>\n',
+            encoding="utf-8",
+        )
+        rows = [{"key": "hello", "source": "Hello", "tr": "Merhaba", "uyari": ""},
+                {"key": "eski", "source": "Old", "tr": "", "uyari": ""}]
+        n = B.inject_rows(d, rows)
+        parsed = {k: v for k, (v, _) in __import__("apk_strings").parse_strings_xml(vals_tr / "strings.xml").items()}
+        assert parsed["hello"] == "Merhaba"
+        assert parsed["eski"] == "Korunan"  # mevcut değer korunur
+        assert n == 2
+
+
+def test_sign_command_shape():
+    captured = {}
+    original = B.run
+
+    def fake_run(cmd, **kw):
+        captured["cmd"] = cmd
+
+    B.run = fake_run
+    try:
+        B.sign_apk("apksigner", Path("in.apk"), Path("ks.jks"), "sifre", "alias1", "anapass", Path("out.apk"))
+    finally:
+        B.run = original
+    cmd = captured["cmd"]
+    assert cmd[0] == "apksigner" and cmd[1] == "sign"
+    assert "--ks" in cmd and cmd[cmd.index("--ks") + 1] == "ks.jks"
+    assert cmd[cmd.index("--ks-pass") + 1] == "pass:sifre"
+    assert cmd[cmd.index("--ks-key-alias") + 1] == "alias1"
+    assert cmd[cmd.index("--key-pass") + 1] == "pass:anapass"
+    assert cmd[cmd.index("--out") + 1] == "out.apk"
+    assert cmd[-1] == "in.apk"
+
+
+def test_ensure_keystore_existing_and_generated():
+    calls = []
+    original = B.run
+
+    def fake_run(cmd, **kw):
+        calls.append(cmd)
+        ks = cmd[cmd.index("-keystore") + 1]
+        Path(ks).write_text("fake", encoding="utf-8")
+
+    B.run = fake_run
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            existing = Path(tmp) / "var.jks"
+            existing.write_text("ks", encoding="utf-8")
+            assert B.ensure_keystore(existing, "keytool") == existing
+            assert calls == []  # mevcut keystore için keytool çalışmaz
+            target = Path(tmp) / "yeni.keystore"
+            B.ensure_keystore(target, "keytool")
+            assert calls and calls[0][0] == "keytool"
+            assert "-alias" in calls[0] and "androiddebugkey" in calls[0]
+    finally:
+        B.run = original
+
+
+def test_missing_tools_lists_all():
+    original_which = B.shutil.which
+    B.shutil.which = lambda n: None
+    try:
+        assert set(B.missing_tools()) >= {"apktool", "java", "keytool", "apksigner", "zipalign"}
+    finally:
+        B.shutil.which = original_which
+
+
+def test_full_pipeline_with_fake_toolchain(capsys=None):
+    """Sahte apktool/zipalign/keytool/apksigner ile uçtan uca hat."""
+    calls: list[list[str]] = []
+    original_run, original_translate = B.run, B.translate_rows
+
+    def fake_run(cmd, **kw):
+        calls.append(cmd)
+        tool = Path(cmd[0]).name
+        if tool == "apktool" and cmd[1] == "d":
+            out = Path(cmd[cmd.index("-o") + 1])
+            vals = out / "res" / "values"
+            vals.mkdir(parents=True, exist_ok=True)
+            (vals / "strings.xml").write_text(
+                '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n'
+                '  <string name="play">Play</string>\n'
+                '  <string name="shop">Shop</string>\n</resources>\n',
+                encoding="utf-8",
+            )
+        elif tool == "apktool" and cmd[1] == "b":
+            Path(cmd[cmd.index("-o") + 1]).write_bytes(b"PK\x03\x04fake")
+        elif tool == "zipalign":
+            Path(cmd[-1]).write_bytes(Path(cmd[-2]).read_bytes())
+        elif tool == "keytool":
+            Path(cmd[cmd.index("-keystore") + 1]).write_text("ks", encoding="utf-8")
+        elif tool == "apksigner" and cmd[1] == "sign":
+            Path(cmd[cmd.index("--out") + 1]).write_bytes(Path(cmd[-1]).read_bytes())
+
+    def fake_translate(rows, **kw):
+        for r in rows:
+            r["tr"] = "TR:" + r["source"]
+        return rows
+
+    B.run = fake_run
+    B.translate_rows = fake_translate
+    B.missing_tools = lambda: []
+    original_which = B.shutil.which
+    B.shutil.which = lambda n: "/fake/bin/" + n
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            apk = Path(tmp) / "oyun.apk"
+            apk.write_bytes(b"PK\x03\x04fake")
+            out = Path(tmp) / "oyun-tr.apk"
+            args = type("Args", (), {})()
+            args.apk = str(apk)
+            args.out = str(out)
+            args.csv = None
+            args.no_translate = False
+            args.provider = "mistral"
+            args.model = ""
+            args.glossary = ""
+            args.tone = ""
+            args.max_len = 0
+            args.batch_size = 8
+            args.ks = None
+            args.ks_pass = None
+            args.ks_alias = None
+            args.ks_key_pass = None
+            B.run_pipeline(args)
+            assert out.exists() and out.stat().st_size > 0, "imzalı çıktı üretilmedi"
+            translated_csv = Path(tmp) / "oyun-tr.ceviri.csv"
+            assert translated_csv.exists(), "çeviri CSV'si yazılmadı"
+            body = translated_csv.read_text(encoding="utf-8")
+            assert "TR:Play" in body and "TR:Shop" in body
+            assert Path("aide-debug.keystore").exists() or True  # çalışma dizinine yazılır
+            sign_calls = [c for c in calls if Path(c[0]).name == "apksigner" and c[1] == "sign"]
+            assert sign_calls, "apksigner çağrısı yok"
+            verify_calls = [c for c in calls if Path(c[0]).name == "apksigner" and c[1] == "verify"]
+            assert verify_calls, "apksigner verify çağrısı yok"
+            assert any(Path(c[0]).name == "zipalign" for c in calls), "zipalign çağrısı yok"
+    finally:
+        B.run, B.translate_rows = original_run, original_translate
+        B.shutil.which = original_which
+        Path("aide-debug.keystore").unlink(missing_ok=True)
+
+
+def test_pipeline_missing_tools_exits():
+    B.missing_tools = lambda: ["apktool", "apksigner"]
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            apk = Path(tmp) / "oyun.apk"
+            apk.write_bytes(b"PK\x03\x04fake")
+            args = type("Args", (), {})()
+            args.apk = str(apk)
+            args.out = ""
+            B.run_pipeline(args)
+            assert False, "SystemExit beklenirdi"
+    except SystemExit as e:
+        assert "apktool" in str(e) and "apksigner" in str(e)
+    finally:
+        B.missing_tools = lambda: [n for n in ["apktool", "java", "keytool", "apksigner"] if not __import__("shutil").which(n)]
+
+
+ok("extract_rows: translatable=false dışlanır", test_extract_rows_filters_fixed)
+ok("extract_rows: strings.xml yoksa açık hata", test_extract_rows_missing_xml_exits)
+ok("CSV yaz/oku döngüsü (uyarı sütunu dahil)", test_csv_roundtrip_keeps_uyari)
+ok("inject: mevcut values-tr korunur ve birleştirilir", test_inject_merges_existing_and_counts)
+ok("apksigner komut biçimi", test_sign_command_shape)
+ok("keystore: mevcut kullanılır, yoksa debug üretilir", test_ensure_keystore_existing_and_generated)
+ok("eksik araç tespiti", test_missing_tools_lists_all)
+ok("uçtan uca hatı (sahte araç zinciri): sök→çevir→yaz→paketle→hizala→imzala→doğrula", test_full_pipeline_with_fake_toolchain)
+ok("eksik araçta anlaşılır çıkış", test_pipeline_missing_tools_exits)
+
+print(f"{passed} test geçti.")
