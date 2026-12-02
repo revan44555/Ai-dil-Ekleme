@@ -94,7 +94,7 @@
   function networkErrorMessage(url) {
     const host = (url || "").replace(/^https?:\/\//, "").split("/")[0];
     return "API'ye erişilemedi (ağ/CORS engeli): " + host + " tarayıcıdan çağrıya izin vermiyor olabilir." +
-      " Çözüm: GitHub Actions çeviri robotunu kullanın veya tarayıcıdan çalışan bir sağlayıcı seçin (Mistral/OpenAI). İnternet bağlantınızı da kontrol edin";
+      " Çözüm: GitHub Actions çeviri robotunu kullanın veya tarayıcıdan çalışan bir sağlayıcı seçin (Mistral/OpenAI). İnternet bağlantınızı da kontrol edin.";
   }
 
   // Tek API isteği için üst sınır: cevap vermeyen sağlayıcı tüm çeviriyi sonsuza dek kilitlemesin.
