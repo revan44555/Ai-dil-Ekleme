@@ -6,7 +6,7 @@
     /\{\{[^{}]*\}\}/g,        // {{name}}
     /\{[^{}\n]{1,60}\}/g,     // {0}, {player_name}
     /%[0-9]+\$[@sdfiuXxEg]/g, // %1$s (Android tarzı)
-    /%[@sdfiuXxEgg]/g,        // %s, %d
+    /%[@sdfiuXxEg]/g,        // %s, %d
     /\[\[[^\[\]]+\]\]/g,      // zaten kilitli token'lar
     /<\/?[A-Za-z][^<>\n]{0,40}>/g, // <b>, <color=#fff>, <i>
     /\\n|\\t/g                // kaçış dizileri
