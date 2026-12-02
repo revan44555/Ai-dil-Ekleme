@@ -1,0 +1,53 @@
+{
+  "total": 33,
+  "sev": {
+    "Kritik": 5,
+    "Yüksek": 9,
+    "Orta": 14,
+    "Düşük": 5
+  },
+  "methods": {
+    "Chromium": 8,
+    "Python": 5,
+    "Node": 4,
+    "İnceleme": 15,
+    "Chromium + Python": 1
+  },
+  "runtime_verified": 18,
+  "runtime_pct": 55,
+  "review_only": 15,
+  "review_pct": 45,
+  "crit_high": 14,
+  "crit_high_pct": 42,
+  "per_call_s": 1.204,
+  "projection": {
+    "1000": {
+      "calls": 250,
+      "minutes": 5.0
+    },
+    "5000": {
+      "calls": 1250,
+      "minutes": 25.1
+    },
+    "20000": {
+      "calls": 5000,
+      "minutes": 100.3
+    }
+  },
+  "duplicated_lines": 1700,
+  "inventory": {
+    "index.html": 3405,
+    "apk-inspector.js": 365,
+    "js/app.js": 734,
+    "js/parsers.js": 311,
+    "js/translate.js": 387,
+    "js/session.js": 126,
+    "js/suffix.js": 147,
+    "js/utils.js": 142,
+    "css/style.css": 665,
+    "tools/actions_translate.py": 481,
+    "tools/apk_strings.py": 193,
+    "tools/unity_strings.py": 602
+  },
+  "chart": "/home/z/my-project/work/report/bulgu_dagilimi.png"
+}
