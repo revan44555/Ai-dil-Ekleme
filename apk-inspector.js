@@ -77,7 +77,10 @@
         var bytes = await entry.async("uint8array");
         totalBytes += bytes.length;
         if (bytes.length > 2 * 1024 * 1024) { skippedLarge++; continue; }
-        var strings = uniqueStrings(decodeText(bytes));
+        var decoded = decodeText(bytes);
+        var controls = (decoded.match(/[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F]/g) || []).length;
+        if (controls / Math.max(1, decoded.length) > 0.02) continue;
+        var strings = uniqueStrings(decoded);
         strings.forEach(function (value, index) {
           rows.push({ key: path + "#" + (index + 1), source: value, target: "" });
         });
