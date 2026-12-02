@@ -17,6 +17,10 @@ teknik rehber. Kendi oyunlarınızda veya geliştiriciden izin aldığınız iç
   - **Ayarlar sekmesi:** teknik ayarlar (sağlayıcı, anahtar, sütun, model, davranış, sözlük) ayrı menüde.
   - **Otomatik oturum kaydı:** yüklenen dosya ve çeviriler tarayıcıda (IndexedDB) saklanır;
     siteye yeniden girince kaldığınız yerden devam edersiniz. Ayarlar'da sıfırlama düğmesi var.
+  - **Kesinti farkındalığı:** çeviri sırasında sayfa yenilenirse/site kapanırsa durum
+    (kaç satır çevrilmişti) hem IndexedDB hem senkron localStorage bayrağıyla kaydedilir;
+    dönüşte "Çeviri yarıda kaldı" bildirimi çıkar: **Devam et** (yalnızca boş satırlar çevrilir)
+    veya **Şimdilik durdur**.
   - **Log paneli:** hata ve uyarıların zaman damgalı kaydı — her hatanın sebebi yazar;
     log'u indirebilir veya sıfırlayabilirsiniz.
   - API anahtarı tarayıcıda tutulur. Çeviri ve APK metin sınıflandırması için ilgili metinler seçilen AI sağlayıcısına API isteğiyle gönderilir; APK dosyasının kendisi siteye yüklenmez.

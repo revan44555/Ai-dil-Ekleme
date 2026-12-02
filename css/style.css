@@ -726,3 +726,9 @@ textarea { resize: vertical; font-family: var(--mono); font-size: .86rem; line-h
 .apk-progress-bar.is-indeterminate { width: 35%; animation: apk-progress-move 1.15s ease-in-out infinite alternate; }
 @keyframes apk-progress-move { from { transform: translateX(0); } to { transform: translateX(185%); } }
 @media (prefers-reduced-motion: reduce) { .apk-progress-bar { transition: none; } .apk-progress-bar.is-indeterminate { animation: none; width: 65%; } }
+
+/* ---------- Yarıda kalan çeviri: devam banner'ı ---------- */
+.resume-banner { margin: 0 0 16px; padding: 14px 16px; border: 1px solid var(--warn, #b45309); border-left-width: 4px; border-radius: var(--radius-sm, 8px); background: var(--surface-2, #f1f4f9); }
+.resume-banner p { margin: 0 0 10px; color: var(--text, inherit); }
+.resume-banner .btn-row { margin-bottom: 0; }
+.resume-banner .hint { margin-bottom: 10px; }

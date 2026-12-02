@@ -88,14 +88,17 @@
 
   const defaultStore = createStore(defaultBackend());
 
-  /** Çalışma anlık görüntüsü: ham metin yeniden ayrıştırılır, hedefler birebir geri yazılır. */
-  function snapshotFromDoc(doc, filename, text, colSel) {
+  /** Çalışma anlık görüntüsü: ham metin yeniden ayrıştırılır, hedefler birebir geri yazılır.
+      runInfo: çeviri oturumunun durumu ({active, done, total}) — sayfa yenilenince
+      yarıda kalan çeviriyi tanımak için saklanır. */
+  function snapshotFromDoc(doc, filename, text, colSel, runInfo) {
     return {
       v: 1,
       filename: filename || "",
       kind: doc.kind,
       text,
       colSel: colSel || null,
+      run: runInfo ? { active: !!runInfo.active, done: Number(runInfo.done) || 0, total: Number(runInfo.total) || 0 } : null,
       targets: doc.entries.map((e) => (e.target == null ? "" : String(e.target))),
       savedAt: new Date().toISOString()
     };

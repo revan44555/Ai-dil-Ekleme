@@ -242,6 +242,15 @@
       <button type="button" class="linkish" data-goto="settings">Değiştir</button>
     </div>
 
+    <div id="resume-banner" class="resume-banner hidden" role="alert">
+      <p><strong>Çeviri yarıda kaldı.</strong> <span id="resume-progress"></span> Çevrilen satırlar korundu; devam ederseniz yalnızca boş satırlar çevrilir.</p>
+      <p id="resume-key-note" class="hint hidden">API anahtarı bu cihazda saklanmamış — Ayarlar'dan anahtarınızı girmeden devam edemezsiniz.</p>
+      <div class="btn-row">
+        <button type="button" id="btn-resume-continue" class="btn primary">Devam et</button>
+        <button type="button" id="btn-resume-stop" class="btn">Şimdilik durdur</button>
+      </div>
+    </div>
+
     <div class="btn-row">
       <button id="btn-translate" class="btn primary" disabled>Çeviriyi başlat</button>
       <button id="btn-stop" class="btn danger" disabled>Durdur</button>
@@ -463,7 +472,7 @@
 
 <footer class="site-footer">
   <div class="container footer-inner">
-    <p>AI Dil Ekleme · Sürüm <span id="build-id">27</span> · Tamamen istemci taraflı çalışır; hiçbir veri sunucuya gönderilmez.</p>
+    <p>AI Dil Ekleme · Sürüm <span id="build-id">28</span> · Tamamen istemci taraflı çalışır; hiçbir veri sunucuya gönderilmez.</p>
     <p><a href="https://github.com/revan44555/Ai-dil-Ekleme" target="_blank" rel="noopener">GitHub deposu</a> · <a href="#" data-goto="legal">Kullanım koşulları</a></p>
   </div>
 </footer>

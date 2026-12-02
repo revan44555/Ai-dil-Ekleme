@@ -8,8 +8,33 @@
     filename: null,
     rawText: null,
     running: false,
-    abort: null
+    abort: null,
+    run: { active: false, done: 0, total: 0 }
   };
+
+  function resetRun() {
+    state.run = { active: false, done: 0, total: 0 };
+    saveRunFlag();
+  }
+
+  // Yenileme/kapanma anına karşı senkron bayrak: IndexedDB kaydı (debounce'lu)
+  // yetişmese bile 'işlem sürüyordu' bilgisi kaybolmaz.
+  const RUN_FLAG_KEY = "aide-run";
+  function saveRunFlag() {
+    try {
+      if (state.run.active) {
+        localStorage.setItem(RUN_FLAG_KEY, JSON.stringify({
+          active: true, done: state.run.done, total: state.run.total, filename: state.filename
+        }));
+      } else {
+        localStorage.removeItem(RUN_FLAG_KEY);
+      }
+    } catch (e) { void e; }
+  }
+  function loadRunFlag() {
+    try { return JSON.parse(localStorage.getItem(RUN_FLAG_KEY) || "null"); }
+    catch (e) { return null; }
+  }
 
   /* ---------- Sekmeler ---------- */
   document.querySelectorAll(".tab-btn").forEach((btn) => {
@@ -125,7 +150,7 @@
       const colSel = state.doc.kind === "csv"
         ? { src: $("#source-col").value, tgt: $("#target-col").value }
         : null;
-      await Session.save(Session.snapshotFromDoc(state.doc, state.filename, state.rawText, colSel));
+      await Session.save(Session.snapshotFromDoc(state.doc, state.filename, state.rawText, colSel, state.run));
     } catch (err) {
       logMsg("warn", "Oturum kaydedilemedi — sebep: " + (err && err.message ? err.message : String(err)));
     }
@@ -167,6 +192,7 @@
       $("#btn-export").disabled = false;
       // Çevrilmiş satır varsa QA raporu da hemen indirilebilir olsun.
       $("#btn-export-report").disabled = filled === 0;
+      handleInterruptedRun(snap, filled);
       logMsg("info", "Önceki oturum geri yüklendi: " + snap.filename + " · " +
         state.doc.entries.length + " satır · " + filled + " çevrili (kayıt zamanı: " + snap.savedAt + ")");
     } catch (err) {
@@ -175,6 +201,57 @@
     }
   }
   restoreSession();
+
+  /* ---------- Yarıda kalan çeviri: devam et / şimdilik durdur ---------- */
+  const resumeBanner = $("#resume-banner");
+
+  function hideResumeBanner() {
+    if (resumeBanner) resumeBanner.classList.add("hidden");
+  }
+
+  function handleInterruptedRun(snap, filled) {
+    if (!resumeBanner) return;
+    // Taze kaynak senkron bayraktır (yenileme anındaki durum); IndexedDB yedeği onun hiç kaydedilemediği
+    // kısa pencere için devreye girer. Dosya uyuşmazsa bayrak bayat sayılır.
+    const flag = loadRunFlag();
+    const runInfo = (flag && flag.active && flag.filename === state.filename) ? flag : snap.run;
+    if (!runInfo || !runInfo.active) return;
+    const total = Number(runInfo.total) || 0;
+    const done = Number(runInfo.done) || 0;
+    const empty = state.doc.entries.length - filled;
+    if (total <= 0 || empty <= 0) return;
+    state.run = { active: true, done, total };
+    $("#resume-progress").textContent = done + "/" + total + " satır çevrilmişti, " + empty + " satır kaldı.";
+    const hasKey = (() => { try { return !!(localStorage.getItem("aide-api-key") || $("#api-key").value.trim()); } catch (e) { return !!$("#api-key").value.trim(); } })();
+    const keyNote = $("#resume-key-note");
+    if (keyNote) keyNote.classList.toggle("hidden", hasKey);
+    resumeBanner.classList.remove("hidden");
+    $("#progress-wrap").classList.remove("hidden");
+    $("#progress-bar").style.width = Math.round((done / total) * 100) + "%";
+    $("#progress-text").textContent = "Kesilen çeviri: " + done + "/" + total + " satır (sayfa yenilendi).";
+    logMsg("warn", "Çeviri sayfa yenilenmesiyle yarıda kaldı: " + done + "/" + total +
+      " satır çevrilmişti. Devam etmek için 'Devam et'e basın — çevrilen satırlar korunur.");
+  }
+
+  const btnResumeContinue = $("#btn-resume-continue");
+  if (btnResumeContinue) btnResumeContinue.addEventListener("click", () => {
+    hideResumeBanner();
+    logMsg("info", "Yarım çeviriye devam ediliyor — dolu satırlar atlanır.");
+    startTranslate();
+  });
+
+  // Sayfa kapanırken/yenilenirken 'işlem sürüyordu' durumunu hemen kalıcılaştır.
+  window.addEventListener("pagehide", () => {
+    if (state.running) { saveRunFlag(); persistSession(); }
+  });
+
+  const btnResumeStop = $("#btn-resume-stop");
+  if (btnResumeStop) btnResumeStop.addEventListener("click", () => {
+    hideResumeBanner();
+    resetRun();
+    persistSession();
+    logMsg("info", "Çeviri 'şimdilik durduruldu' olarak işaretlendi. Sonra 'Çeviriyi başlat' derseniz yalnızca boş satırlar çevrilir.");
+  });
 
   const btnSessionClear = $("#btn-session-clear");
   if (btnSessionClear) btnSessionClear.addEventListener("click", async () => {
@@ -188,6 +265,8 @@
     state.doc = null;
     state.filename = null;
     state.rawText = null;
+    resetRun();
+    hideResumeBanner();
     $("#table-wrap").classList.add("hidden");
     $("#file-info").classList.add("hidden");
     $("#progress-wrap").classList.add("hidden");
@@ -220,6 +299,8 @@
       state.doc = Parsers.detectAndParse(file.name, text);
       state.filename = file.name;
       state.rawText = text;
+      resetRun();
+      hideResumeBanner();
       setupColumns();
       renderInfo(file);
       renderTable();
@@ -433,6 +514,8 @@
 
     state.running = true;
     state.abort = new AbortController();
+    state.run = { active: true, done: 0, total: pending.length };
+    saveRunFlag();
     $("#btn-translate").disabled = true;
     $("#btn-stop").disabled = false;
     $("#progress-wrap").classList.remove("hidden");
@@ -485,6 +568,8 @@
         }
         // Yalnızca gerçekten çevrilen satırlar sayılır; boş dönenler uyarıyla işaretlenir
         done += results.filter((r) => r.translated && r.translated.trim()).length;
+        state.run.done = done;
+        saveRunFlag();
         const pct = Math.round((done / total) * 100);
         $("#progress-bar").style.width = pct + "%";
         const rate = (done / ((Date.now() - t0) / 1000)).toFixed(1);
@@ -492,6 +577,9 @@
         scheduleSessionSave();
       }
     } finally {
+      state.run.active = false;
+      state.run.done = done;
+      saveRunFlag();
       persistSession();
       state.running = false;
       state.abort = null;
