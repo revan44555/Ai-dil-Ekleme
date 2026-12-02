@@ -1,0 +1,33 @@
+
+=== 1. Noktali virgullu CSV (Turkce Excel) - robot betiginde
+tr.csv: 3 satır (0 dolu atlandı, 3 çevrildi, 0 uyarı) → /tmp/tmpk1_z1wvv/out/tr.csv
+istek yukleri: ['{"task": "translate_to_turkish", "items": [{"i": 0, "text": ""}, {"i": 1, "text": ""}, {"i": 2, "text": ""}]}']
+cikti: "key,source,tr,uyari\r\nkey;en;tr,,TR:,\r\na;Start;,,TR:,\r\nb;Stop;,,TR:,\r\n"
+
+=== 2. UTF-16 CSV (Excel 'Unicode metin')
+cikti: UnicodeDecodeError: 'utf-8' codec can't decode byte 0xff in position 0: invalid start byte
+
+=== 3. Alisilmadik baslik: Anahtar,Metin
+h.csv: 2 satır (0 dolu atlandı, 2 çevrildi, 0 uyarı) → /tmp/tmpt6erpk18/out/h.csv
+istek yukleri: ['{"task": "translate_to_turkish", "items": [{"i": 0, "text": "Metin"}, {"i": 1, "text": "Start"}]}']
+
+=== 4. Bos kaynakli satirlar + uyari sutunu
+b.csv: 4 satır (0 dolu atlandı, 4 çevrildi, 0 uyarı) → /tmp/tmpqfz99aow/out/b.csv
+istek yukleri: ['{"task": "translate_to_turkish", "items": [{"i": 0, "text": ""}, {"i": 1, "text": "Start"}, {"i": 2, "text": "Start"}, {"i": 3, "text": ""}]}']
+cikti: "key,en,tr,uyari\r\na,,TR:,\r\nb,Start,TR:Start,\r\nc,Start,TR:Start,\r\nd,,TR:,\r\n"
+
+=== 5. Basliktan fazla hucreli satir: fazlalik sessizce kayboluyor mu
+f.csv: 1 satır (0 dolu atlandı, 1 çevrildi, 0 uyarı) → /tmp/tmpx7gwhe4l/out/f.csv
+cikti: "key,en,tr,uyari\r\na,Start,TR:Start,\r\n"
+
+=== 6. Riva ile satir basina istek
+batch_size=8 verilmesine ragmen paket sayisi: 5 (5 satir)
+
+=== 7. unity_strings: AI siniflandirmasinin bir paketi basarısızrsa
+hata: RuntimeError | 1. pakette kabul edilen 20 aday kayipti: AI sınıflandırması 21-40 aralığında başarısız: API hatası 503 (geçici): busy
+
+=== 8. unity_strings: -m/--mode parametresi kullaniliyor mu
+args.mode kullanim sayisi: 1
+
+=== 9. python -m py_compile
+uc betik de derleniyor
