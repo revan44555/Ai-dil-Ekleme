@@ -108,7 +108,7 @@ node tests/parsers.test.js     # CSV/XLIFF/PO ayrıştırıcılar + QA (18 test)
 node tests/suffix.test.js      # ek uyumu motoru (36 test)
 node tests/translate.test.js   # model listesi + AI metin sınıflandırması
 node tests/session.test.js     # oturum kalıcılığı (8 test)
-node tests/utils.test.js       # yer tutucu kilidi + robot URL'leri (8 test)
+node tests/utils.test.js       # yer tutucu kilidi + robot URL'leri (9 test)
 python3 tests/tools_test.py    # APK/UnityPy/AI sınıflandırma CLI testleri
 python3 tests/actions_test.py  # Actions çeviri betiği (19 test)
 ```

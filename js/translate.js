@@ -94,7 +94,18 @@
   function networkErrorMessage(url) {
     const host = (url || "").replace(/^https?:\/\//, "").split("/")[0];
     return "API'ye erişilemedi (ağ/CORS engeli): " + host + " tarayıcıdan çağrıya izin vermiyor olabilir." +
-      " Çözüm: GitHub Actions çeviri robotunu kullanın veya tarayıcıdan çalışan bir sağlayıcı seçin (Mistral/OpenAI). İnternet bağlantınızı da kontrol edin.";
+      " Çözüm: GitHub Actions çeviri robotunu kullanın veya tarayıcıdan çalışan bir sağlayıcı seçin (Mistral/OpenAI). İnternet bağlantınızı da kontrol edin";
+  }
+
+  // Tek API isteği için üst sınır: cevap vermeyen sağlayıcı tüm çeviriyi sonsuza dek kilitlemesin.
+  const REQUEST_TIMEOUT_MS = 120000;
+
+  function requestSignal(signal) {
+    if (typeof AbortSignal === "undefined" || typeof AbortSignal.timeout !== "function") return signal;
+    const timeoutSignal = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
+    if (!signal) return timeoutSignal;
+    if (typeof AbortSignal.any === "function") return AbortSignal.any([signal, timeoutSignal]);
+    return signal; // eski tarayıcı: yalnız elle durdurma sinyali geçerli
   }
 
   async function callLLM({ provider, baseUrl, model, apiKey, system, userPayload, signal }) {
@@ -126,10 +137,15 @@
         method: "POST",
         headers,
         body: JSON.stringify(body),
-        signal
+        signal: requestSignal(signal)
       });
     } catch (err) {
-      if (err && err.name === "AbortError") throw err;
+      if (err && err.name === "AbortError") {
+        // Kullanıcı durdurduysa gerçek AbortError yukarı taşınır (akış sonlanır);
+        // zaman aşımıysa yeniden denenebilir normal hata verilir.
+        if (signal && signal.aborted) throw err;
+        throw new Error("İstek " + (REQUEST_TIMEOUT_MS / 1000) + " sn içinde yanıtlanmadı (zaman aşımı) — sağlayıcı meşgul olabilir.");
+      }
       throw new Error(networkErrorMessage(url));
     }
     if (!res.ok) {
