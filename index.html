@@ -215,47 +215,39 @@
     <div class="btn-row" style="margin-top:14px">
       <button type="button" id="apk-export" class="btn" disabled>AI seçilen metinleri CSV indir</button>
     </div>
-    <p class="apk-warning">Tarayıcı sürümü okunabilir kaynakları ve seçilmiş ikili dosyalardaki metin dizelerini tarar; Unity SerializedFile nesnelerini doğrudan çözmez. Tam Unity TextAsset/MonoBehaviour analizi için depo içindeki yerel UnityPy aracını kullan. AI, ham APK yerine yalnızca bulunan aday metinleri görür. APK yeniden paketleme ve imzalama bu akışta yoktur.</p>
-  </div>
+    <div class="apk-translate-area">
+      <h3 style="margin:18px 0 4px">AI çevirisi</h3>
+      <p class="hint">Yer tutucu koruma → AI çevirisi → QA kontrolü. Sağlayıcı ve model Ayarlar'dan seçilir; çeviriyi AI başlatır ve sürdürür.</p>
 
-  <div class="card" id="card-translate">
-    <div class="card-head">
-      <span class="step-num">2</span>
-      <div><h2>Çevir</h2><p class="muted">Yer tutucu koruma → AI → QA kontrolü</p></div>
-    </div>
+      <div id="file-info" class="file-info hidden"></div>
 
-    <div class="runinfo">
-      <span>Sağlayıcı <strong id="run-provider">—</strong></span>
-      <span><em class="label-model normal">Varsayılan model</em> <strong id="run-model">—</strong></span>
-      <button type="button" class="linkish" data-goto="settings">Değiştir</button>
-    </div>
+      <div id="resume-banner" class="resume-banner hidden" role="alert">
+        <p><strong>Çeviri yarıda kaldı.</strong> <span id="resume-progress"></span> Çevrilen satırlar korundu; devam ederseniz yalnızca boş satırlar çevrilir.</p>
+        <p id="resume-key-note" class="hint hidden">API anahtarı bu cihazda saklanmamış — Ayarlar'dan anahtarınızı girmeden devam edemezsiniz.</p>
+        <div class="btn-row">
+          <button type="button" id="btn-resume-continue" class="btn primary">Devam et</button>
+          <button type="button" id="btn-resume-stop" class="btn">Şimdilik durdur</button>
+        </div>
+      </div>
 
-    <div id="file-info" class="file-info hidden"></div>
-
-    <div id="resume-banner" class="resume-banner hidden" role="alert">
-      <p><strong>Çeviri yarıda kaldı.</strong> <span id="resume-progress"></span> Çevrilen satırlar korundu; devam ederseniz yalnızca boş satırlar çevrilir.</p>
-      <p id="resume-key-note" class="hint hidden">API anahtarı bu cihazda saklanmamış — Ayarlar'dan anahtarınızı girmeden devam edemezsiniz.</p>
       <div class="btn-row">
-        <button type="button" id="btn-resume-continue" class="btn primary">Devam et</button>
-        <button type="button" id="btn-resume-stop" class="btn">Şimdilik durdur</button>
+        <button id="btn-stop" class="btn danger" disabled>Duraklat</button>
+        <button id="btn-export" class="btn" disabled>Çıktıyı indir</button>
+        <button id="btn-export-report" class="btn" disabled>QA raporu</button>
+      </div>
+      <div id="progress-wrap" class="hidden">
+        <div class="progress"><div id="progress-bar"></div></div>
+        <div id="progress-text" class="muted"></div>
+      </div>
+      <div id="table-wrap" class="table-wrap hidden">
+        <table id="strings-table">
+          <thead><tr><th>#</th><th>Anahtar</th><th>Kaynak</th><th>Hedef (TR)</th><th>Durum</th></tr></thead>
+          <tbody id="table-body"></tbody>
+        </table>
       </div>
     </div>
 
-    <div class="btn-row">
-      <button id="btn-stop" class="btn danger" disabled>Duraklat</button>
-      <button id="btn-export" class="btn" disabled>Çıktıyı indir</button>
-      <button id="btn-export-report" class="btn" disabled>QA raporu</button>
-    </div>
-    <div id="progress-wrap" class="hidden">
-      <div class="progress"><div id="progress-bar"></div></div>
-      <div id="progress-text" class="muted"></div>
-    </div>
-    <div id="table-wrap" class="table-wrap hidden">
-      <table id="strings-table">
-        <thead><tr><th>#</th><th>Anahtar</th><th>Kaynak</th><th>Hedef (TR)</th><th>Durum</th></tr></thead>
-        <tbody id="table-body"></tbody>
-      </table>
-    </div>
+    <p class="apk-warning">Tarayıcı sürümü okunabilir kaynakları ve seçilmiş ikili dosyalardaki metin dizelerini tarar; Unity SerializedFile nesnelerini doğrudan çözmez. Tam Unity TextAsset/MonoBehaviour analizi için depo içindeki yerel UnityPy aracını kullan. AI, ham APK yerine yalnızca bulunan aday metinleri görür. APK yeniden paketleme ve imzalama bu akışta yoktur.</p>
   </div>
 
   <div class="card hidden" id="card-robot">

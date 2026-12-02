@@ -102,25 +102,13 @@
 
   function render() {
     var p = sel.value, isN = p === "nvidia";
-    // Çeviri sayfası: NVIDIA'da dosya yükleme ve yerel çeviri yerine robot kartı
-    show("card-upload", !isN);
-    show("card-translate", !isN);
+    // Çeviri sayfası: NVIDIA'da robot kartı, diğer sağlayıcılarda APK AI akışı kullanılır
     show("card-robot", isN);
     // Ayarlar: NVIDIA'da anahtar/model alanları gerekmez (robot GitHub secret kullanır)
     show("field-apikey", !isN);
     show("key-note", !isN);
     show("group-model", !isN);
     show("nvidia-note", isN);
-    // Çeviri kartında hangi sağlayıcı/model kullanılacağı
-    var prov = window.Translator && window.Translator.PROVIDERS && window.Translator.PROVIDERS[p];
-    var name = sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].text.split(" — ")[0] : p;
-    document.getElementById("run-provider").textContent = name;
-    var chosen = (document.getElementById("model").value || "").trim();
-    var runModel = document.getElementById("run-model");
-    if (isN) { runModel.textContent = "NVIDIA Riva (Actions robotu)"; }
-    else if (chosen) { runModel.textContent = chosen; }
-    else { runModel.textContent = prov ? prov.defaultModel + " (varsayılan)" : "—"; }
-    document.querySelector(".runinfo .label-model") && (document.querySelector(".runinfo .label-model").textContent = chosen ? "Model" : "Varsayılan model");
   }
 
   sel.addEventListener("change", function () { setTimeout(render, 0); });
