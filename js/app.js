@@ -526,7 +526,9 @@
     $("#btn-translate").disabled = true;
     $("#btn-stop").disabled = false;
     $("#progress-wrap").classList.remove("hidden");
-    pending.forEach((e) => setStatus(doc.entries.indexOf(e), "pending", "kuyrukta"));
+    // indexOf yerine önceden kurulmuş harita: büyük dosyalarda O(n²) darboğaz olmasın.
+    const idxOf = new Map(doc.entries.map((e, i) => [e, i]));
+    pending.forEach((e) => setStatus(idxOf.get(e), "pending", "kuyrukta"));
 
     const batchSize = Math.max(1, Number($("#batch-size").value) || 8);
     const opts = {
@@ -543,6 +545,7 @@
     let done = 0;
     const total = pending.length;
     const t0 = Date.now();
+    let rateLimitWaits = 0;
     logMsg("info", "Çeviri başladı: " + total + " satır · sağlayıcı=" + provider +
       " · model=" + (opts.model || "varsayılan"));
 
@@ -550,27 +553,41 @@
       for (let i = 0; i < pending.length; i += batchSize) {
         if (state.abort.signal.aborted) break;
         const batch = pending.slice(i, i + batchSize);
-        batch.forEach((e) => setStatus(doc.entries.indexOf(e), "pending", "çevriliyor"));
+        batch.forEach((e) => setStatus(idxOf.get(e), "pending", "çevriliyor"));
         let results;
         try {
           results = await Translator.translateBatch(
-            batch.map((e) => ({ i: doc.entries.indexOf(e), text: e.source })),
+            batch.map((e) => ({ i: idxOf.get(e), text: e.source })),
             opts
           );
         } catch (err) {
           if (err.name === "AbortError") break;
-          batch.forEach((e) => setStatus(doc.entries.indexOf(e), "err", "hata"));
           console.error(err);
           const reason = (err && err.message) ? err.message : String(err || "bilinmeyen hata");
-          logMsg("err", batch.length + " satır çevrilemedi — sebep: " + reason);
-          // Hız limiti (dakika limiti): diğer batch'ler de düşeceği için sonsuza dek
-          // deneme yerine geçici duraklat — çevrilen satırlar korunur, Devam et ile sürer.
-          if (/429|hız limiti/i.test(reason)) {
+          const isRateLimit = (err && err.name === "RateLimitError") || /429|hız limiti/i.test(reason);
+          if (isRateLimit) {
+            // Hız limiti (dakika limiti): önce kendisi bekleyip sürdürsün — Retry-After
+            // bilgisine uyar; bütçe (3 bekleme) bitince geçici durdurur, çevrilen
+            // satırlar korunur ve Devam et ile kaldığı yerden sürer.
+            const waitSec = Math.min(Math.max((err && err.retryAfterSec) || 60, 15), 120);
+            if (rateLimitWaits < 3 && !state.abort.signal.aborted) {
+              rateLimitWaits++;
+              batch.forEach((e) => setStatus(idxOf.get(e), "pending", "hız limiti bekleniyor"));
+              logMsg("warn", "Hız limiti (429): " + waitSec + " sn beklenip aynı batch yeniden denenecek (deneme " + rateLimitWaits + "/3).");
+              appendProgress("Hız limiti: " + waitSec + " sn bekleniyor (deneme " + rateLimitWaits + "/3) — çevrilen satırlar korundu.");
+              try { await waitWithSignal(waitSec * 1000, state.abort.signal); }
+              catch (e) { break; }
+              continue;
+            }
+            batch.forEach((e) => setStatus(idxOf.get(e), "err", "hız limiti"));
+            logMsg("err", batch.length + " satır hız limiti nedeniyle çevrilemedi — beklemeler tükendi.");
             state.run.paused = true;
-            state.run.reason = "Hız limiti (dakika limiti) — kısa bir bekleyişten sonra devam edebilirsiniz.";
+            state.run.reason = "Hız limiti (dakika limiti) — kısa bir bekleyişten sonra Devam et ile sürer.";
             appendProgress("Hız limiti: geçici durduruldu — çevrilen satırlar korundu.");
             break;
           }
+          batch.forEach((e) => setStatus(idxOf.get(e), "err", "hata"));
+          logMsg("err", batch.length + " satır çevrilemedi — sebep: " + reason);
           appendProgress("Hata: " + reason + " — devam ediliyor...");
           continue;
         }
@@ -615,10 +632,36 @@
         appendProgress("Geçici durduruldu: " + done + "/" + total + " satır — " + state.run.reason);
       } else {
         hideResumeBanner();
+        const dupMsgs = applyDuplicateWarnings(doc);
         logMsg("info", "Çeviri bitti: " + done + "/" + total + " satır işlendi. QA raporunu indirip uyarıları kontrol edin.");
-        appendProgress("Bitti. QA raporunu indirip uyarıları kontrol edin.");
+        appendProgress("Bitti. QA raporunu indirip uyarıları kontrol edin." + (dupMsgs ? " (" + dupMsgs + " tekrar eden çeviri uyarısı)" : ""));
       }
     }
+  }
+
+  // Abort'lu bekleme: Duraklat'a basılırsa bekleme anında kesilir (AbortError).
+  function waitWithSignal(ms, signal) {
+    return new Promise((resolve, reject) => {
+      let timer = null;
+      const cleanup = () => { if (signal) signal.removeEventListener("abort", onAbort); };
+      const onAbort = () => { if (timer) clearTimeout(timer); cleanup(); reject(new DOMException("Bekleme durduruldu", "AbortError")); };
+      timer = setTimeout(() => { cleanup(); resolve(); }, ms);
+      if (signal) {
+        if (signal.aborted) { onAbort(); return; }
+        signal.addEventListener("abort", onAbort);
+      }
+    });
+  }
+
+  /** Aynı çeviriyi farklı kaynaklarla paylaşan 'tamam' satırlarını uyarıyla işaretler; satır sayısını döner. */
+  function applyDuplicateWarnings(doc) {
+    const dups = Translator.findDuplicateTargets(doc.entries);
+    dups.forEach((msg, idx) => {
+      const el = document.getElementById("st-" + idx);
+      if (el && el.classList.contains("ok")) setStatus(idx, "warn", "uyarı: " + msg);
+    });
+    if (dups.size) logMsg("warn", dups.size + " satır aynı çeviriyi farklı kaynaklarla paylaşıyor — QA raporundan kontrol edin.");
+    return dups.size;
   }
 
   // APK analizi: AI aday metinleri seçer; ardından aynı çeviri motoru çalışır.
@@ -769,10 +812,13 @@
       if (w.length) { setStatus(idx, "warn", "uyarı: " + w[0]); warn++; }
       else { setStatus(idx, "ok", "tamam"); ok++; }
     });
+    const dupCount = applyDuplicateWarnings(doc);
     $("#progress-wrap").classList.remove("hidden");
     $("#progress-bar").style.width = "100%";
-    appendProgress("QA: " + ok + " tamam · " + warn + " uyarı · " + empty + " boş");
-    logMsg(warn > 0 ? "warn" : "info", "QA bitti: " + ok + " tamam · " + warn + " uyarı · " + empty + " boş");
+    appendProgress("QA: " + ok + " tamam · " + warn + " uyarı · " + empty + " boş" +
+      (dupCount ? " · " + dupCount + " tekrar eden çeviri" : ""));
+    logMsg(warn > 0 || dupCount > 0 ? "warn" : "info", "QA bitti: " + ok + " tamam · " + warn + " uyarı · " + empty + " boş" +
+      (dupCount ? " · " + dupCount + " tekrar eden çeviri" : ""));
     $("#btn-export-report").disabled = false;
   }
 

@@ -151,6 +151,13 @@
     if (!res.ok) {
       let detail = "";
       try { detail = (await res.text()).slice(0, 300); } catch (e) { void e; }
+      if (res.status === 429) {
+        const ra = parseFloat(res.headers && res.headers.get ? res.headers.get("retry-after") : null);
+        const err = new Error("API hız limiti (429): dakikalık istek kotası doldu." + (detail ? " " + detail : ""));
+        err.name = "RateLimitError";
+        err.retryAfterSec = Number.isFinite(ra) && ra > 0 ? Math.min(ra, 300) : null;
+        throw err;
+      }
       if (res.status === 404 || res.status === 410) {
         throw new Error("Model bulunamadı (" + res.status + ") — sağlayıcı bu modeli emekli etmiş olabilir. 'Modelleri Getir' ile anahtarınızın erişebildiği güncel listeyi çekin. " + detail);
       }
@@ -231,6 +238,9 @@
       } catch (err) {
         lastErr = err;
         if (err.name === "AbortError") throw err;
+        // Hız limiti: yeniden deneme isteği kotası daha hızlı yakar; akış üst katmanda
+        // Retry-After'a uyarak bekleyip aynı batch'i tekrar eder.
+        if (err.name === "RateLimitError") throw err;
         await U.sleep(800 * (attempt + 1));
       }
     }
@@ -354,6 +364,25 @@
     throw lastError || new Error("AI metin sınıflandırması başarısız.");
   }
 
+  /** Aynı çeviri farklı kaynak satırlarda tekrarlanıyorsa uyarı üretir. Map: satırIdx → mesaj */
+  function findDuplicateTargets(entries) {
+    const byTarget = new Map();
+    (entries || []).forEach((e, idx) => {
+      const t = e && e.target ? String(e.target).trim() : "";
+      if (!t) return;
+      if (!byTarget.has(t)) byTarget.set(t, []);
+      byTarget.get(t).push({ idx, src: String((e && e.source) || "").trim() });
+    });
+    const warnings = new Map();
+    for (const list of byTarget.values()) {
+      if (list.length < 2) continue;
+      if (new Set(list.map((x) => x.src)).size < 2) continue; // aynı kaynak → aynı çeviri normal
+      const msg = "Aynı çeviri " + list.length + " farklı kaynak satırında tekrarlanıyor.";
+      for (const x of list) warnings.set(x.idx, msg);
+    }
+    return warnings;
+  }
+
   /** Tekil satır QA: yer tutucu bütünlüğü, boşluk, uzunluk, Türkçe karakter uyarısı. */
   function qaCheck(source, translated, maxLen) {
     const warnings = [];
@@ -391,6 +420,7 @@
     resolveAnalysisModel,
     classifyGameTextBatch,
     qaCheck,
+    findDuplicateTargets,
     lockPlaceholders: U.lockPlaceholders,
     unlockPlaceholders: U.unlockPlaceholders
   };

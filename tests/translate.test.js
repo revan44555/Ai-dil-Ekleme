@@ -219,3 +219,78 @@ test("eksik AI sınıflandırma sonucu güvenli biçimde reddedilir", async () =
   }
 });
 
+
+test("429 hız limiti RateLimitError olarak Retry-After ile tek istekte fırlatır (retry yakmaz)", async () => {
+  const originalFetch = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls++;
+    return {
+      ok: false,
+      status: 429,
+      headers: { get: (k) => (String(k).toLowerCase() === "retry-after" ? "37" : null) },
+      text: async () => "rate limited",
+      json: async () => ({})
+    };
+  };
+  try {
+    await assert.rejects(
+      () => T.translateBatch([{ i: 0, text: "Start" }], { provider: "mistral", apiKey: "test-key" }),
+      (err) => {
+        assert.equal(err.name, "RateLimitError");
+        assert.equal(err.retryAfterSec, 37);
+        assert.match(err.message, /hız limiti|429/i);
+        return true;
+      }
+    );
+    assert.equal(calls, 1); // RateLimitError'da iç retry döngüsü istek atmaz
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("429 Retry-After başlığı yoksa retryAfterSec null kalır", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => ({
+    ok: false,
+    status: 429,
+    headers: { get: () => null },
+    text: async () => "",
+    json: async () => ({})
+  });
+  try {
+    await assert.rejects(
+      () => T.translateBatch([{ i: 0, text: "Start" }], { provider: "mistral", apiKey: "test-key" }),
+      (err) => err.name === "RateLimitError" && err.retryAfterSec === null
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("findDuplicateTargets farklı kaynaklarda aynı çeviriyi işaretler", () => {
+  const entries = [
+    { source: "Start", target: "Başlat" },
+    { source: "Begin", target: "Başlat" },
+    { source: "Quit", target: "Çık" },
+    { source: "Save", target: "  " },
+    { source: "Kaydet", target: "Kaydet" }
+  ];
+  const dups = T.findDuplicateTargets(entries);
+  assert.equal(dups.size, 2);
+  assert.equal(dups.get(0), dups.get(1));
+  assert.match(dups.get(0), /2 farklı kaynak/);
+  assert.equal(dups.has(2), false);
+});
+
+test("findDuplicateTargets aynı kaynak → aynı çeviri normaldir, boşları yok sayar", () => {
+  const entries = [
+    { source: "OK", target: "Tamam" },
+    { source: "OK", target: "Tamam" },
+    { source: "", target: "" },
+    { source: "X", target: null }
+  ];
+  const dups = T.findDuplicateTargets(entries);
+  assert.equal(dups.size, 0);
+  assert.equal(T.findDuplicateTargets(null).size, 0);
+});

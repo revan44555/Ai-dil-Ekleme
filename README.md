@@ -22,10 +22,15 @@ teknik rehber. Kendi oyunlarınızda veya geliştiriciden izin aldığınız iç
     veya **Şimdilik durdur**.
   - **Geçici durdurma + hız limiti önbelleği:** "Duraklat" çeviriyi tamamen durdurmaz —
     çevrilen satırlar korunur, "Devam et" ile gerçekten kaldığı yerden sürer. API dakika
-    limiti (429) dolunca çeviri otomatik geçici durdurulur; kalan batch'lere hatalı istek
-    atılmaz ve yeniden başlatınca 0'dan başlanmaz, çevrilen satırlar kabul edilir.
+    limiti (429) dolunca çeviri önce kendisi bekleyip sürdürür: sağlayıcının Retry-After
+    süresine uyulur (en çok 3 bekleme, 15–120 sn); bütçe bitince geçici durdurulur.
+    Kalan batch'lere hatalı istek atılmaz ve yeniden başlatınca 0'dan başlanmaz,
+    çevrilen satırlar kabul edilir.
   - **Log paneli:** hata ve uyarıların zaman damgalı kaydı — her hatanın sebebi yazar;
     log'u indirebilir veya sıfırlayabilirsiniz.
+  - **QA denetimleri:** yer tutucu bütünlüğü, uzunluk, Türkçe karakter uyarısının yanına
+    "aynı çeviri farklı kaynak satırlarda tekrarlanıyor" denetimi de eklendi; çeviri bitince
+    ve QA çalıştırılınca ilgili satırlar otomatik işaretlenir.
   - API anahtarı tarayıcıda tutulur. Çeviri ve APK metin sınıflandırması için ilgili metinler seçilen AI sağlayıcısına API isteğiyle gönderilir; APK dosyasının kendisi siteye yüklenmez.
 - **🧩 Ek Uyumu:** Türkçe durum eklerini (yönelme, bulunma, ayrılma, genitif, belirtme, sahiplik, çoğul)
   ünlü uyumu + yumuşama/sertleşme kurallarıyla üretir; `{player}` gibi yer tutucuların çevirisinde kullanılır.
