@@ -115,4 +115,130 @@ ok("translatable=false dışlanır", test_translatable_false)
 ok("UTF-8 metin taraması", test_utf8_runs)
 ok("UTF-16LE metin taraması", test_utf16_runs)
 
+
+def test_recursive_unity_fields():
+    collector = U.CandidateCollector()
+    U._recursive_strings(
+        {"m_Name": "QuestAsset", "Dialogue": {"intro": "Welcome, hero!"},
+         "lines": ["Defeat the dragon", "Return to camp"], "m_GameObject": "not text"},
+        collector, "sharedassets0.assets", "MonoBehaviour", "$", "QuestAsset"
+    )
+    values = {row["source"] for row in collector.rows}
+    assert "Welcome, hero!" in values
+    assert "Defeat the dragon" in values
+    assert "Return to camp" in values
+    assert "QuestAsset" not in values
+    assert all(row["object_type"] == "MonoBehaviour" for row in collector.rows)
+
+
+def test_unitypy_textasset_and_monobehaviour():
+    from types import SimpleNamespace
+    import sys
+
+    class FakeObject:
+        def __init__(self, type_name, parsed):
+            self.type = SimpleNamespace(name=type_name)
+            self.assets_file = SimpleNamespace(name="sharedassets0.assets", unity_version="2022.3")
+            self.parsed = parsed
+        def peek_name(self):
+            return "sample"
+        def parse_as_object(self):
+            return self.parsed
+        def parse_as_dict(self):
+            return self.parsed
+
+    fake_env = SimpleNamespace(objects=[
+        FakeObject("TextAsset", SimpleNamespace(
+            m_Name="dialogue", m_Script='{"intro":"Welcome to the kingdom"}'
+        )),
+        FakeObject("MonoBehaviour", {
+            "m_Name": "QuestTable",
+            "dialogue": {"line": "Defeat the dragon"},
+            "items": ["Health potion", "Mana potion"],
+            "m_GameObject": {"name": "ignored"},
+        }),
+    ], files={})
+    old_module = sys.modules.get("UnityPy")
+    sys.modules["UnityPy"] = SimpleNamespace(load=lambda path: fake_env)
+    try:
+        collector = U.CandidateCollector()
+        stats = {}
+        U.extract_with_unitypy(Path("sample.apk"), collector, stats)
+    finally:
+        if old_module is None:
+            sys.modules.pop("UnityPy", None)
+        else:
+            sys.modules["UnityPy"] = old_module
+    texts = {row["source"] for row in collector.rows}
+    assert "Welcome to the kingdom" in texts
+    assert "Defeat the dragon" in texts
+    assert "Health potion" in texts
+    assert "QuestTable" not in texts
+    assert stats["unitypy_objects"] == 2
+
+
+def test_ai_candidate_classification():
+    import json
+    from types import SimpleNamespace
+
+    fake_translator = SimpleNamespace(
+        PROVIDERS={"mistral": ("https://example.invalid", "mistral-small-latest", "MISTRAL_API_KEY")},
+        list_models=lambda provider: [],
+        call_api=lambda provider, model, system, payload: json.dumps([
+            {"i": 0, "keep": True, "category": "dialogue", "confidence": 0.97, "reason": "Oyuncuya hitap ediyor"},
+            {"i": 1, "keep": False, "category": "noise", "confidence": 0.99, "reason": "Teknik sembol"},
+        ]),
+        extract_json_array=json.loads,
+    )
+    original = U._load_actions_translate
+    U._load_actions_translate = lambda: fake_translator
+    try:
+        rows = [
+            {"key": "a", "source": "Welcome, hero!", "source_path": "assets/dialogue.json"},
+            {"key": "b", "source": "UnityEngine.Transform", "source_path": "Managed.dll"},
+        ]
+        selected, model, stats = U.classify_candidates(rows, "mistral", "", batch_size=2, min_confidence=0.6)
+    finally:
+        U._load_actions_translate = original
+    assert model == "mistral-small-latest"
+    assert len(selected) == 1
+    assert selected[0]["source"] == "Welcome, hero!"
+    assert selected[0]["category"] == "dialogue"
+    assert stats == {"kept": 1, "rejected": 1, "unclassified": 0}
+
+
+def test_riva_resolves_to_chat_model():
+    from types import SimpleNamespace
+    fake_translator = SimpleNamespace(
+        PROVIDERS={"nvidia": ("https://example.invalid", "nvidia/riva-translate-4b-instruct-v2", "NVIDIA_API_KEY")},
+        list_models=lambda provider: ["nvidia/riva-translate-4b-instruct-v2", "moonshotai/kimi-k3.1-pro"],
+    )
+    assert U.resolve_ai_model("nvidia", "", fake_translator) == "moonshotai/kimi-k3.1-pro"
+
+
+def test_extended_csv_metadata():
+    import csv
+    import tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "out.csv"
+        U.write_csv([{
+            "key": "a", "source": "Start", "tr": "Başlat",
+            "source_path": "assets/sharedassets0.assets",
+            "object_type": "TextAsset", "field_path": "$.button",
+            "category": "ui", "confidence": "0.98",
+        }], path)
+        with path.open(newline="", encoding="utf-8-sig") as fh:
+            row = next(csv.DictReader(fh))
+        assert row["source"] == "Start"
+        assert row["tr"] == "Başlat"
+        assert row["object_type"] == "TextAsset"
+        assert row["category"] == "ui"
+
+
+ok("Unity nesne alanlarında özyinelemeli metin toplama", test_recursive_unity_fields)
+ok("UnityPy TextAsset ve MonoBehaviour ayrıştırma", test_unitypy_textasset_and_monobehaviour)
+ok("AI oyun metni sınıflandırması", test_ai_candidate_classification)
+ok("Riva yerine analiz modeli seçimi", test_riva_resolves_to_chat_model)
+ok("genişletilmiş CSV kaynak metaverisi", test_extended_csv_metadata)
+
 print(f"\n{passed} test geçti.")

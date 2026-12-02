@@ -128,3 +128,94 @@ test("system prompt sözlük ve uzunluk kuralını taşır", () => {
   assert.ok(p.includes("40"));
   assert.ok(p.includes("@@L0@@"));
 });
+
+test("resolveAnalysisModel Riva için erişilebilir sohbet modelini seçer", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url, opts) => {
+    assert.equal(url, "https://integrate.api.nvidia.com/v1/models");
+    assert.equal(opts.headers.Authorization, "Bearer test-key");
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({ data: [
+        { id: "nvidia/riva-translate-4b-instruct-v2" },
+        { id: "moonshotai/kimi-k3.1-pro" }
+      ] })
+    };
+  };
+  try {
+    const model = await T.resolveAnalysisModel({
+      provider: "nvidia",
+      model: "nvidia/riva-translate-4b-instruct-v2",
+      apiKey: "test-key"
+    });
+    assert.equal(model, "moonshotai/kimi-k3.1-pro");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("classifyGameTextBatch AI metnini yeniden yazmadan adayları seçer", async () => {
+  const originalFetch = globalThis.fetch;
+  let sentBody;
+  globalThis.fetch = async (url, opts) => {
+    assert.equal(url, "https://api.mistral.ai/v1/chat/completions");
+    sentBody = JSON.parse(opts.body);
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        choices: [{
+          message: {
+            content: JSON.stringify([
+              { i: 0, keep: true, category: "dialogue", confidence: 0.97, reason: "Oyuncuya hitap ediyor" },
+              { i: 1, keep: false, category: "noise", confidence: 0.99, reason: "Teknik ad" }
+            ])
+          }
+        }]
+      })
+    };
+  };
+  try {
+    const input = [
+      { text: "Welcome, hero!", resourcePath: "assets/dialogue.json", objectType: "TextAsset" },
+      { text: "UnityEngine.Transform", resourcePath: "Managed/Assembly-CSharp.dll", objectType: "BinaryString" }
+    ];
+    const result = await T.classifyGameTextBatch(input, {
+      provider: "mistral",
+      model: "mistral-small-latest",
+      apiKey: "test-key"
+    });
+    assert.equal(result[0].keep, true);
+    assert.equal(result[0].category, "dialogue");
+    assert.equal(result[0].confidence, 0.97);
+    assert.equal(result[1].keep, false);
+    assert.equal(JSON.parse(sentBody.messages[1].content).candidates[0].text, "Welcome, hero!");
+    assert.equal(input[0].text, "Welcome, hero!"); // kaynak içeriği değişmez
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("eksik AI sınıflandırma sonucu güvenli biçimde reddedilir", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({
+      choices: [{ message: { content: '[{"i":0,"keep":true,"category":"ui","confidence":0.9}]' } }]
+    })
+  });
+  try {
+    const result = await T.classifyGameTextBatch([
+      { text: "Start" },
+      { text: "missing decision" }
+    ], { provider: "mistral", model: "mistral-small-latest", apiKey: "test-key" });
+    assert.equal(result[0].keep, true);
+    assert.equal(result[1].keep, false);
+    assert.equal(result[1].confidence, 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+

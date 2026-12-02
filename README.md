@@ -19,7 +19,7 @@ teknik rehber. Kendi oyunlarınızda veya geliştiriciden izin aldığınız iç
     siteye yeniden girince kaldığınız yerden devam edersiniz. Ayarlar'da sıfırlama düğmesi var.
   - **Log paneli:** hata ve uyarıların zaman damgalı kaydı — her hatanın sebebi yazar;
     log'u indirebilir veya sıfırlayabilirsiniz.
-  - API anahtarı yalnızca tarayıcınızda saklanır; hiçbir veri sunucuya gönderilmez.
+  - API anahtarı tarayıcıda tutulur. Çeviri ve APK metin sınıflandırması için ilgili metinler seçilen AI sağlayıcısına API isteğiyle gönderilir; APK dosyasının kendisi siteye yüklenmez.
 - **🧩 Ek Uyumu:** Türkçe durum eklerini (yönelme, bulunma, ayrılma, genitif, belirtme, sahiplik, çoğul)
   ünlü uyumu + yumuşama/sertleşme kurallarıyla üretir; `{player}` gibi yer tutucuların çevirisinde kullanılır.
 - **⚖️ Kullanım Koşulları:** klasik sorumluluk reddi ve yasal uyarılar.
@@ -35,23 +35,44 @@ AI'ı tarayıcı yerine GitHub'in sunucusunda çalıştırabilirsin — anahtar 
 
 Model seçimi ve kalite rehberi: [docs/MODELLER.md](docs/MODELLER.md) · Detaylı akış ve şema: [docs/ROADMAP.md](docs/ROADMAP.md)
 
-## Komut satırı araçları
+## APK ve Unity AI metin analizi
 
-Web aracının yanında iki Python CLI vardır (`tools/`), apktool gerektiren adımlar için:
+APK kartında tarayıcı önce metin kaynaklarını ve belirli Unity ikili dosyalarındaki okunabilir dizeleri tarar. Ardından AI, kaynak yolu ve dosya bağlamıyla adayları değerlendirir; diyalog, arayüz, görev, eşya gibi oyuncuya görünen metinleri seçer. Seçilen metinler mevcut AI çeviri motoruna aktarılır. APK'nin kendisi AI sağlayıcısına veya siteye yüklenmez.
 
-```bash
-# v2: APK'dan Android kaynak metinlerini çıkar → web aracında çevir → values-tr üret ve paketle
-python3 tools/apk_strings.py extract oyun.apk -o metinler.csv
-python3 tools/apk_strings.py inject oyun-apk/ -i metinler-tr.csv --build oyun-tr.apk
+Tarayıcıdaki ZIP taraması, Unity SerializedFile nesnelerini açan tam bir Unity ayrıştırıcısı değildir. Tam Unity TextAsset / MonoBehaviour alan çıkarımı için yerel Python CLI ve UnityPy kullanılır:
 
-# v3: Unity veri katmanından metin adayları çıkar (IL2CPP metadata / Mono DLL / herhangi dosya)
-python3 tools/unity_strings.py extract oyun.apk -o adaylar.csv
-python3 tools/unity_strings.py extract Assembly-CSharp.dll -m mono -o adaylar.csv
-```
+~~~bash
+# Bir kere kur
+python3 -m pip install -r requirements-unity.txt
 
-Not: `extract`/`--build` için [apktool](https://apktool.org) ve Java gerekir; imzalama
-`zipalign` + `apksigner` ile elle yapılır. `unity_strings.py` sezgiseldir; aday listesi
-gürültü içerir, web aracında tablodan ayıklayın.
+# Yerel Unity nesnelerini çıkar, AI ile oyun metinlerini seç (Mistral örneği)
+MISTRAL_API_KEY=... python3 tools/unity_strings.py extract oyun.apk \
+  --engine auto --ai --provider mistral --model mistral-small-latest \
+  --min-confidence 0.60 -o adaylar.csv
+
+# UnityPy olmadan yalnızca APK içindeki yazdırılabilir metinleri tara
+python3 tools/unity_strings.py extract oyun.apk --engine heuristic -o ham-adaylar.csv
+
+# Unity asset'lerinde eksik TypeTree varsa isteğe bağlı yardımcı bileşen
+python3 -m pip install "UnityPy[ttgen]==1.25.4"
+~~~
+
+AI sınıflandırması için CLI tarafında NVIDIA_API_KEY, MISTRAL_API_KEY veya OPENAI_API_KEY ortam değişkeni kullanılır. NVIDIA'nın yalnızca çeviri yapan Riva modeli analiz için uygun değildir; CLI erişilebilir bir sohbet modelini model listesinden seçmeyi dener. Model kataloğu/API yetkisi yoksa --model ile sohbet/talimat modeli belirtin.
+
+- UnityPy, APK/AssetBundle/SerializedFile yapısını açar; TextAsset ve MonoBehaviour alanlarını okur.
+- TypeTree dosyada yoksa isteğe bağlı TypeTreeGenerator, Mono DLL veya IL2CPP ikilisinden alan ağacını üretmeyi dener.
+- AI kaynak metnini değiştirmez; yalnızca adayın çevrilebilir olup olmadığını, kategorisini ve güven puanını döndürür.
+- Çıktı CSV'si kaynak yolu, nesne türü, alan yolu ve AI kararını korur.
+- Bu araç henüz Unity asset'lerine çeviriyi geri yazmaz, APK'yı yeniden paketlemez veya imzalamaz. AssetRipper ve Cpp2IL ayrı sonraki entegrasyon adımlarıdır.
+
+Android manifesti ve res/values/strings.xml için apktool kullanan araçlar:
+
+~~~bash
+python3 tools/apk_strings.py extract oyun.apk -o android-metinleri.csv
+python3 tools/apk_strings.py inject oyun-apk/ -i android-metinleri-tr.csv --build oyun-tr.apk
+~~~
+
+Not: apk_strings.py için apktool ve Java gerekir; imzalama zipalign + apksigner ile ayrıca yapılır.
 
 ## Kullanım
 
@@ -85,10 +106,10 @@ Ayrıştırıcı ve QA mantığı Node ile test edilir:
 ```bash
 node tests/parsers.test.js     # CSV/XLIFF/PO ayrıştırıcılar + QA (18 test)
 node tests/suffix.test.js      # ek uyumu motoru (36 test)
-node tests/translate.test.js   # model listesi + prompt (10 test)
+node tests/translate.test.js   # model listesi + AI metin sınıflandırması
 node tests/session.test.js     # oturum kalıcılığı (8 test)
 node tests/utils.test.js       # yer tutucu kilidi + robot URL'leri (8 test)
-python3 tests/tools_test.py    # APK/Unity CLI araçları (7 test)
+python3 tests/tools_test.py    # APK/UnityPy/AI sınıflandırma CLI testleri
 python3 tests/actions_test.py  # Actions çeviri betiği (19 test)
 ```
 
@@ -105,7 +126,6 @@ sitedeki Kullanım Koşulları sekmesi ve [docs/unity-analiz.md](docs/unity-anal
 
 - [x] v1: Unity odaklı rehber + CSV/XLIFF/PO çeviri aracı
 - [x] v2: APK `values-tr/strings.xml` otomasyonu (`tools/apk_strings.py`)
-- [x] v3: Unity asset/metadata metin çıkarma, sezgisel tarama (`tools/unity_strings.py`)
+- [x] v3: UnityPy ile gerçek TextAsset/MonoBehaviour nesne çıkarımı + ham ikili tarama + AI aday sınıflandırması (tools/unity_strings.py)
 - [x] v4: Ek uyumu (agglutinasyon) yardımcısı (site + `js/suffix.js`)
-- [ ] v5: Çeviri belleği (tekrar eden cümleleri otomatik doldurma) ve Unity paket içi
-  String Table doğrudan düzenleme (AssetRipper/UABEA entegrasyonu)
+- [ ] v5: AssetRipper/Cpp2IL derin yedek analizi, Unity asset içeriğine güvenli geri yazma ve APK yeniden paketleme/imzalama

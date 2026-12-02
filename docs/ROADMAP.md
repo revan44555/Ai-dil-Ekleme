@@ -1,14 +1,13 @@
 # Net Yol Haritası — "Site + AI nasıl çalışacak?"
 
 Sorunun kısa cevabı: **AI'ı iki yerde çalıştırabilirsin ve ikisi de hazır.**
-Site statik kalır (GitHub Pages'te bedava barınır); AI işini ya kullanıcının tarayıcısı
-ya da GitHub Actions'ın bilgisayarı yapar. Anahtarın asla sitede görünmez.
+Site statik kalır (GitHub Pages'te barınır); çeviri ve APK metin sınıflandırması tarayıcıdan doğrudan seçilen AI API'sine gider. CLI ise UnityPy ayrıştırmasını kullanıcının yerel bilgisayarında çalıştırır. API anahtarı uygulamanın kendi sunucusuna gönderilmez; seçilen sağlayıcıya API isteğinde kullanılır.
 
 ## İki AI yolu
 
 | | 🖥️ Tarayıcı yolu (site içinde) | ⚙️ Actions yolu (kolay + önerilen) |
 |---|---|---|
-| AI nerede çalışır? | Kullanıcının tarayıcısında | GitHub'in sunucusunda (bedava) |
+| AI nerede çalışır? | Tarayıcıdan AI sağlayıcısına API çağrısı | GitHub Actions runner'ından AI sağlayıcısına API çağrısı |
 | API anahtarı | Kullanıcı kendi anahtarını girer, yalnızca kendi cihazında durur | Repo secret'ında (`MISTRAL_API_KEY`), kimse göremez |
 | Sunucu gerekir mi? | Hayır | Hayır |
 | Kim kullanır? | Sen + siteyi açan herkes | Yalnızca sen (depoya yazabilmek gerekir) |
@@ -79,16 +78,16 @@ oyun.apk ──(tools/apk_strings.py extract)──▶ ceviri/girdi/metinler.csv
 | Statik site + tarayıcı çeviri aracı (CSV/XLIFF/PO, kilit, QA, sözlük, ton) | ✅ |
 | Ek uyumu yardımcısı | ✅ |
 | APK extract/inject CLI (`tools/apk_strings.py`) | ✅ |
-| Unity metin tarama CLI (`tools/unity_strings.py`, sezgisel) | ✅ |
+| UnityPy ile TextAsset/MonoBehaviour nesne çıkarımı + AI sınıflandırma (`tools/unity_strings.py`) | ✅ |
 | Actions çeviri robotu (`.github/workflows/turkce-ceviri.yml` + `tools/actions_translate.py`) | ✅ — secret eklendikten sonra aktif |
 | GitHub Pages | ⬜ Adım 0'ı yap (tek tık, senin işin) |
 | Çeviri belleği (tekrarları otomatik doldurma) | ⬜ sonraki sürüm |
-| Unity paket içi String Table doğrudan düzenleme (AssetRipper entegrasyonu) | ⬜ sonraki sürüm |
+| AssetRipper/Cpp2IL yedek ayrıştırıcıları, Unity asset'lerine geri yazma ve APK yeniden paketleme | ⬜ sonraki sürüm |
 
 ## Sık sorular
 
 - **Anahtar sızar mı?** Actions yolu: anahtar yalnızca secret'ta, loglara düşmez. Tarayıcı yolu:
-  anahtar yalnızca o kişinin localStorage'ında; site sunucusu yok.
+  anahtar tarayıcıdaki localStorage'da tutulur; metin içerikleri seçilen AI sağlayıcısına gönderilir.
 - **Maliyet?** Mistral'ın ücretsiz katmanı küçük oyunlar için yeterli; büyük metinlerde
   token başına ödeme var (1.000 kelime ~ birkaç sent).
 - **Actions sınırı?** Genel repo'da ayda 2.000 dakika ücretsiz — bu iş için dakikalar yeter.

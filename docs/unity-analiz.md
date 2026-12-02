@@ -179,20 +179,50 @@ Türkçe alfabe `ç, ğ, ı, i, ö, ş, ü` harflerini ayrı sıralar. Oyuncuya 
 `StringComparer.Create(new CultureInfo("tr-TR"), true)` gibi locale duyarlı karşılaştırıcı kullanın;
 kod ID'lerinde `StringComparison.Ordinal`.
 
-## 8. AI çeviri hattı ve bu aracın yeri
+## 8. AI analiz ve çeviri hattı
 
-```
-CSV/XLIFF/PO → [1] Ayrıştır → [2] Kilit (yer tutucular → @@L0@@ token'ları)
-             → [3] Sözlük + ton ile LLM çağrısı (istek başına N satır)
-             → [4] Kilidi çöz → [5] QA (eksik token? boş? uzunluk? Türkçe karakter?)
-             → [6] Düzenlenebilir tablo (elle son rötuş) → [7] Geri yaz/dışa aktar
-```
+Normal çeviri dosyaları için akış:
 
-- **Kilit katmanı:** kod parçaları LLM'e hiç çıplak gitmez.
-- **QA katmanı:** her satır için eksik/bozuk token, boş çeviri, uzunluk aşımı,
-  Türkçe karakter yokluğu ve "çevrilmemiş" uyarıları üretir.
+~~~text
+CSV/XLIFF/PO → ayrıştır → yer tutucu kilidi → AI çeviri → QA → düzenleme → dışa aktar
+~~~
+
+APK analizinde iki ayrı görev vardır:
+
+1. **Teknik çıkarım:** Tarayıcı sürümü ZIP içeriğini ve seçilmiş ikili dosyalardaki metin dizelerini tarar. Tam Unity nesne çözümlemesi yerel Python aracında UnityPy ile yapılır. UnityPy APK/AssetBundle/SerializedFile kapsayıcılarını açabilir; TextAsset içeriğini ve MonoBehaviour alan ağacını okuyabilir.
+2. **AI metin seçimi:** Çıkarılan dizeler, kaynak yolu ve nesne/alan bağlamıyla AI'ya gönderilir. AI oyuncuya gösterilen diyalog, arayüz, görev, eşya, yetenek, öğretici ve bildirimleri seçer; teknik kod/simge/log gibi gürültüyü reddeder. Kaynak metni yeniden yazmaz.
+3. **AI çeviri:** Kabul edilen metinler mevcut Translator.translateBatch hattına gönderilir. Yer tutucular korunur, QA çalışır ve çeviri CSV olarak dışa aktarılır.
+
+### Yerel UnityPy analizi
+
+~~~bash
+python3 -m pip install -r requirements-unity.txt
+MISTRAL_API_KEY=... python3 tools/unity_strings.py extract oyun.apk \
+  --engine auto --ai --provider mistral --model mistral-small-latest \
+  --min-confidence 0.60 -o adaylar.csv
+~~~
+
+UnityPy'nin mevcut TypeTree'si eksikse isteğe bağlı TypeTreeGenerator kurulabilir:
+
+~~~bash
+python3 -m pip install "UnityPy[ttgen]==1.25.4"
+~~~
+
+TypeTreeGenerator mevcut Mono DLL'lerini veya IL2CPP yerel ikilisi + metadata dosyasını kullanarak eksik alan tariflerini üretmeyi dener. Bu işlem her oyunda başarılı olmaz. Şifreli varlıklar, özel serileştirme biçimleri, eksik tip bilgileri ve oyun tarafından sonradan indirilen içeriklerin tümü otomatik çözümlenemez.
+
+### Veri gizliliği ve sınırlar
+
+- APK'nin kendisi tarayıcıdaki AI sağlayıcısına gönderilmez; yalnızca taranan metin adayları ve kaynak bağlamı gönderilir.
+- Yerel UnityPy CLI, APK içeriğini kullanıcının bilgisayarında işler; --ai seçilirse seçilen metin adayları AI API'sine gönderilir.
+- GitHub Pages statik hosting olduğu için Python, .NET, AssetRipper veya Cpp2IL doğrudan sayfa içinde çalışmaz.
+- UnityPy gerçek TextAsset ve MonoBehaviour nesne çıkarımını sağlar; TypeTree üretimi isteğe bağlı ve koşulludur.
+- AssetRipper/Cpp2IL yedek motorları ve Unity varlıklarına geri yazma bu sürümde henüz entegre değildir.
+- AI yanıtı sınıflandırma kararıdır, mutlak doğruluk garantisi değildir. CSV'de güven puanı ve kaynak konumu korunur.
+
+- **Kilit katmanı:** çeviri aşamasında kod parçaları LLM'e kilit token'larıyla gider.
+- **QA katmanı:** yer tutucu bütünlüğü, boş çeviri, uzunluk ve Türkçe karakter kontrolü.
 - **Manuel mod:** AI kullanmadan elle doldurup QA çalıştırabilirsiniz.
-- API anahtarı yalnızca tarayıcıda (localStorage) tutulur; site tamamen istemci taraflıdır.
+- API anahtarı tarayıcı kullanımı için localStorage'da saklanır; istekler seçilen harici AI sağlayıcısına gider.
 
 ## 9. Test kontrol listesi
 
