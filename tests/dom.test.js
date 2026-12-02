@@ -60,7 +60,7 @@ test("her data-goto hedefi için tab-panel id'si var", () => {
 
 test("uygulama script'leri ve JSZip sırayla yüklendi", () => {
   const order = ["js/utils.js", "js/parsers.js", "js/suffix.js", "js/translate.js",
-    "js/session.js", "js/app.js", "js/site.js", "apk-inspector.js"];
+    "js/session.js", "js/cache.js", "js/app.js", "js/site.js", "apk-inspector.js"];
   let last = -1;
   for (const src of order) {
     const at = html.indexOf('<script src="' + src + '">');

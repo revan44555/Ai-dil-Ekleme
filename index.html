@@ -179,10 +179,10 @@
     <h2>5. Bu araçla çalışma akışı</h2>
     <ol>
       <li><strong>Rehber</strong> (bu sayfa) → Unity projenizi iki dilli hale getirin, CSV/XLIFF/PO dışa aktarın.</li>
-      <li><strong>Çeviri Aracı</strong>'nda dosyayı yükleyin, kaynak/hedef sütunlarını seçin.</li>
+      <li><strong>Çeviri Aracı</strong>'nda APK'yı seçin; AI metin adaylarını seçer ve çeviri tablosunu doldurur.</li>
       <li>Sözlük (çevrilmeyecek terimler) ve ton tanımlayın; API anahtarınızı girin (yalnızca sizin tarayıcınızda saklanır, sunucuya gitmez — bu site tamamen istemci taraflıdır).</li>
       <li>Çeviriyi çalıştırın; her satır <em>kilitli yer tutucu → AI çevirisi → QA kontrolü</em> zincirinden geçer.</li>
-      <li>QA raporunu kontrol edin, gereken satırları elle düzeltin, dosyayı indirip Unity'ye geri aktarın.</li>
+      <li>QA raporunu kontrol edin, dosyayı indirip Unity'ye geri aktarın.</li>
     </ol>
   </article>
 </section>
@@ -191,20 +191,8 @@
 <section id="tab-tool" class="tab-panel tool">
   <header class="page-head">
     <h1>Çeviri Aracı</h1>
-    <p class="muted">Dosyayı yükleyin, çevirin, kontrol edip indirin.</p>
+    <p class="muted">APK'yı seçin — AI metinleri seçer ve çevirir; kalıcı önbellek kaldığınız yerden sürdürür.</p>
   </header>
-
-  <div class="card" id="card-upload">
-    <div class="card-head">
-      <span class="step-num">1</span>
-      <div><h2>Dosya</h2><p class="muted">.csv · .xliff · .xlf · .po</p></div>
-    </div>
-    <div id="dropzone" class="dropzone">
-      <p>Dosyayı buraya sürükleyin veya <label for="file-input" class="file-label">seçin</label></p>
-      <input type="file" id="file-input" accept=".csv,.xliff,.xlf,.po" hidden>
-    </div>
-    <div id="file-info" class="file-info hidden"></div>
-  </div>
 
   <div class="card" id="card-apk-inspector">
     <div class="card-head">
@@ -242,6 +230,8 @@
       <button type="button" class="linkish" data-goto="settings">Değiştir</button>
     </div>
 
+    <div id="file-info" class="file-info hidden"></div>
+
     <div id="resume-banner" class="resume-banner hidden" role="alert">
       <p><strong>Çeviri yarıda kaldı.</strong> <span id="resume-progress"></span> Çevrilen satırlar korundu; devam ederseniz yalnızca boş satırlar çevrilir.</p>
       <p id="resume-key-note" class="hint hidden">API anahtarı bu cihazda saklanmamış — Ayarlar'dan anahtarınızı girmeden devam edemezsiniz.</p>
@@ -252,7 +242,6 @@
     </div>
 
     <div class="btn-row">
-      <button id="btn-translate" class="btn primary" disabled>Çeviriyi başlat</button>
       <button id="btn-stop" class="btn danger" disabled>Duraklat</button>
       <button id="btn-export" class="btn" disabled>Çıktıyı indir</button>
       <button id="btn-export-report" class="btn" disabled>QA raporu</button>
@@ -471,7 +460,7 @@
 
 <footer class="site-footer">
   <div class="container footer-inner">
-    <p>AI Dil Ekleme · Sürüm <span id="build-id">31</span> · Tamamen istemci taraflı çalışır; hiçbir veri sunucuya gönderilmez.</p>
+    <p>AI Dil Ekleme · Sürüm <span id="build-id">32</span> · Tamamen istemci taraflı çalışır; hiçbir veri sunucuya gönderilmez.</p>
     <p><a href="https://github.com/revan44555/Ai-dil-Ekleme" target="_blank" rel="noopener">GitHub deposu</a> · <a href="#" data-goto="legal">Kullanım koşulları</a></p>
   </div>
 </footer>
@@ -481,6 +470,7 @@
 <script src="js/suffix.js"></script>
 <script src="js/translate.js"></script>
 <script src="js/session.js"></script>
+<script src="js/cache.js"></script>
 <script src="js/app.js"></script>
 <script src="js/site.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>

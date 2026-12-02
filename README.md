@@ -7,13 +7,17 @@ teknik rehber. Kendi oyunlarınızda veya geliştiriciden izin aldığınız iç
 
 - **📖 Rehber:** Unity'nin metin mimarisi, Mono/IL2CPP farkları, Unity Localization paketi akışı,
   font (TextMeshPro) hazırlığı ve Türkçeye özel tuzaklar (İ/ı problemi, ek uyumu, metin uzunluğu).
-- **🔧 Çeviri Aracı:** Unity String Table dışa aktarımlarını (**CSV / XLIFF / PO**) yükleyip
-  yapay zekâ ile Türkçeye çevirir.
+- **🔧 Çeviri Aracı:** APK'yı seçtiğinizde AI metin adaylarını seçip Türkçeye çevirir;
+  Actions robotu yolu **CSV** dosyalarını çevirir. Elle dosya yükleme + elle "Çeviriyi başlat"
+  bölümü kaldırıldı — çeviriyi AI başlatır ve sürdürür.
   - Yer tutucu koruması: `{değişken}`, `%s`, `<b>` gibi kod parçaları LLM'e kilitli gider (`@@L0@@`)
     ve bozulması imkânsızlaşır.
   - Otomatik QA: eksik yer tutucu, boş çeviri, uzunluk aşımı, Türkçe karakter kontrolü.
   - Sözlük (çevrilmeyecek terimler) ve ton ayarı.
   - **Ayarlar sekmesi:** teknik ayarlar (sağlayıcı, anahtar, sütun, model, davranış, sözlük) ayrı menüde.
+  - **Kalıcı çeviri önbelleği:** çevrilen her kaynak metin (sağlayıcı + model bazlı) tarayıcıda
+    saklanır (en çok 3000 kayıt). Aynı metin tekrar çevrilmek istendiğinde API çağrısı yapılmaz,
+    önbellekteki çeviri kabul edilir — hız limiti kesintileri ve tekrar eden metinler 0'dan başlamaz.
   - **Otomatik oturum kaydı:** yüklenen dosya ve çeviriler tarayıcıda (IndexedDB) saklanır;
     siteye yeniden girince kaldığınız yerden devam edersiniz. Ayarlar'da sıfırlama düğmesi var.
   - **Kesinti farkındalığı:** çeviri sırasında sayfa yenilenirse/site kapanırsa durum
@@ -115,7 +119,7 @@ python3 tools/build_tr_apk.py oyun.apk -o oyun-tr.apk --ks benim.jks --ks-pass p
 
 1. Unity projenize [Unity Localization paketini](https://docs.unity3d.com/Packages/com.unity.localization@latest) kurun,
    `tr` locale'ini ekleyin ve String Table'ı CSV/XLIFF/PO olarak dışa aktarın.
-2. Sitedeki Çeviri Aracı'na dosyayı yükleyin, sağlayıcı + API anahtarı girin, çeviriyi çalıştırın.
+2. Sitedeki Çeviri Aracı'nda APK'yı seçin (veya CSV'yi Actions robotuna bırakın), sağlayıcı + API anahtarı girin; çeviriyi AI çalıştırır.
 3. QA raporunu kontrol edin, çevrilmiş dosyayı indirip Unity'ye geri aktarın.
 
 ## Sitenin yayına alınması (GitHub Pages)

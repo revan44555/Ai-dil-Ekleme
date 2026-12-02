@@ -190,7 +190,6 @@
         "📄 <strong>" + Utils.escapeHtml(snap.filename) + "</strong> · " +
         state.doc.kind.toUpperCase() + " · " + state.doc.entries.length + " satır · " +
         filled + " çevrili (oturumdan geri yüklendi)";
-      $("#btn-translate").disabled = false;
       $("#btn-export").disabled = false;
       // Çevrilmiş satır varsa QA raporu da hemen indirilebilir olsun.
       $("#btn-export-report").disabled = filled === 0;
@@ -259,12 +258,13 @@
     if (state.running) { saveRunFlag(); persistSession(); }
   });
 
+  // 'Şimdilik durdur' hiçbir şeyi sıfırlamaz: çevrilen satırlar ve kaldığınız yer korunur;
+  // sayfa yenilense bile 'Devam et' bildirimi geri gelir.
   const btnResumeStop = $("#btn-resume-stop");
   if (btnResumeStop) btnResumeStop.addEventListener("click", () => {
     hideResumeBanner();
-    resetRun();
     persistSession();
-    logMsg("info", "Çeviri 'şimdilik durduruldu' olarak işaretlendi. Sonra 'Çeviriyi başlat' derseniz yalnızca boş satırlar çevrilir.");
+    logMsg("info", "Bildirim kapatıldı — hiçbir şey silinmedi: çevrilen satırlar ve kaldığınız yer korunuyor.");
   });
 
   const btnSessionClear = $("#btn-session-clear");
@@ -284,59 +284,9 @@
     $("#table-wrap").classList.add("hidden");
     $("#file-info").classList.add("hidden");
     $("#progress-wrap").classList.add("hidden");
-    ["#btn-translate", "#btn-export", "#btn-export-report"].forEach((sel) => { $(sel).disabled = true; });
-    fileInput.value = "";
+    ["#btn-export", "#btn-export-report"].forEach((sel) => { $(sel).disabled = true; });
     logMsg("info", "Oturum sıfırlandı — kayıtlı çalışma silindi.");
   });
-
-  /* ---------- Dosya yükleme ---------- */
-  const dz = $("#dropzone");
-  const fileInput = $("#file-input");
-
-  dz.addEventListener("dragover", (e) => { e.preventDefault(); dz.classList.add("dragover"); });
-  dz.addEventListener("dragleave", () => dz.classList.remove("dragover"));
-  dz.addEventListener("drop", (e) => {
-    e.preventDefault();
-    dz.classList.remove("dragover");
-    if (e.dataTransfer.files.length) loadFile(e.dataTransfer.files[0]);
-  });
-  fileInput.addEventListener("change", () => { if (fileInput.files.length) loadFile(fileInput.files[0]); });
-
-  async function loadFile(file) {
-    try {
-      const buf = await file.arrayBuffer();
-      const head = new Uint8Array(buf, 0, 2);
-      let text;
-      if (head[0] === 0xff && head[1] === 0xfe) text = new TextDecoder("utf-16le").decode(buf);
-      else if (head[0] === 0xfe && head[1] === 0xff) text = new TextDecoder("utf-16be").decode(buf);
-      else text = new TextDecoder("utf-8").decode(buf);
-      state.doc = Parsers.detectAndParse(file.name, text);
-      state.filename = file.name;
-      state.rawText = text;
-      resetRun();
-      hideResumeBanner();
-      setupColumns();
-      renderInfo(file);
-      renderTable();
-      $("#table-wrap").classList.remove("hidden");
-      $("#btn-translate").disabled = false;
-      $("#btn-export").disabled = false;
-      scheduleSessionSave();
-    } catch (err) {
-      logMsg("err", "Dosya okunamadı: " + (err && err.message ? err.message : String(err)));
-      alert("Dosya okunamadı: " + err.message);
-    }
-  }
-
-  function renderInfo(file) {
-    const doc = state.doc;
-    const translated = doc.entries.filter((e) => e.target && e.target.trim()).length;
-    $("#file-info").classList.remove("hidden");
-    $("#file-info").innerHTML =
-      "📄 <strong>" + Utils.escapeHtml(file.name) + "</strong> · " +
-      doc.kind.toUpperCase() + " · " + doc.entries.length + " satır · " +
-      translated + " satırda mevcut çeviri var";
-  }
 
   /* ---------- CSV sütun seçimi ---------- */
   function setupColumns() {
@@ -502,7 +452,6 @@
   });
 
   /* ---------- Çeviri ---------- */
-  $("#btn-translate").addEventListener("click", startTranslate);
   $("#btn-stop").addEventListener("click", stopTranslate);
 
   async function startTranslate() {
@@ -515,7 +464,27 @@
     if (!apiKey) { alert("API anahtarı gerekli."); keyInput.focus(); return; }
 
     // Zaten çevrilmiş satırları atla (boş hedefler çevrilir)
-    const pending = doc.entries.filter((e) => !e.target || !e.target.trim());
+    let pending = doc.entries.filter((e) => !e.target || !e.target.trim());
+    const modelId = $("#model").value.trim() ||
+      (window.Translator && Translator.PROVIDERS[provider] && Translator.PROVIDERS[provider].defaultModel) || "";
+
+    // Kalıcı çeviri önbelleği: bu sağlayıcı+modelle daha önce çevrilmiş kaynaklar
+    // API çağrısı olmadan kabul edilir — kesinti sonrası 0'dan başlanmaz.
+    if (pending.length && window.TranslationCache) {
+      const hits = TranslationCache.lookupMany(provider, modelId, pending.map((e) => e.source));
+      if (hits.size) {
+        const idxOfCache = new Map(doc.entries.map((e, i) => [e, i]));
+        pending = pending.filter((e) => {
+          const t = hits.get(e.source);
+          if (t == null) return true;
+          e.target = t;
+          updateTargetCell(idxOfCache.get(e), t);
+          setStatus(idxOfCache.get(e), "ok", "önbellekten");
+          return false;
+        });
+        logMsg("info", "Önbellekten " + hits.size + " satır kabul edildi — API çağrısı gerekmedi.");
+      }
+    }
     if (!pending.length) { runQaOnly(); return; }
 
     state.running = true;
@@ -523,7 +492,6 @@
     state.pauseRequested = false;
     state.run = { active: true, done: 0, total: pending.length, paused: false, reason: "" };
     saveRunFlag();
-    $("#btn-translate").disabled = true;
     $("#btn-stop").disabled = false;
     $("#progress-wrap").classList.remove("hidden");
     // indexOf yerine önceden kurulmuş harita: büyük dosyalarda O(n²) darboğaz olmasın.
@@ -534,7 +502,7 @@
     const opts = {
       provider,
       baseUrl: provider === "custom" ? $("#custom-url").value.trim() : "",
-      model: $("#model").value.trim(),
+      model: modelId,
       apiKey,
       glossary: $("#glossary").value,
       tone: $("#tone").value,
@@ -595,6 +563,9 @@
           const e = doc.entries[r.i];
           e.target = r.translated;
           updateTargetCell(r.i, r.translated);
+          if (window.TranslationCache && r.translated && r.translated.trim()) {
+            TranslationCache.put(provider, modelId, e.source, r.translated);
+          }
           if (r.warnings.length) setStatus(r.i, "warn", "uyarı: " + r.warnings[0]);
           else setStatus(r.i, "ok", "tamam");
         }
@@ -621,7 +592,6 @@
       state.pauseRequested = false;
       state.running = false;
       state.abort = null;
-      $("#btn-translate").disabled = false;
       $("#btn-stop").disabled = true;
       $("#btn-export-report").disabled = false;
       if (paused) {
@@ -703,7 +673,6 @@
       $("#file-info").classList.remove("hidden");
       $("#file-info").textContent = state.filename + " · AI tarafından seçilen APK metinleri · " + rows.length + " satır";
       $("#table-wrap").classList.remove("hidden");
-      $("#btn-translate").disabled = false;
       $("#btn-export").disabled = false;
       $("#btn-export-report").disabled = true;
       renderTable();
