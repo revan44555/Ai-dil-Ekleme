@@ -142,9 +142,23 @@ node --test tests/dom.test.js  # index.html ↔ JS DOM bağlantısı (5 test)
 python3 tests/tools_test.py    # APK/UnityPy/AI sınıflandırma CLI testleri
 python3 tests/actions_test.py  # Actions çeviri betiği (19 test)
 python3 tests/build_apk_test.py # uçtan uca APK hattı: sök→çevir→paketle→imzala (9 test)
+python3 tests/kanit_test.py    # KANIT rapor biçimi (4 test)
 ```
 
 Push ve PR'larda testler GitHub Actions'ta da koşar (`.github/workflows/test.yml`).
+
+## KANIT kuralı (ajanlar için)
+
+Bu depoda çalışan ajanlar **her isteğin sonunda** kanıt raporu verir: commit SHA,
+diff stat, `file:line` kod kanıtı, test sonuçları ve CI check-run durumları.
+Kuralın kaynağı [AGENTS.md](AGENTS.md); tek komutluk kanıt üreticisi:
+
+~~~bash
+python3 tools/kanit.py                 # testleri de koşar
+python3 tools/kanit.py --no-tests      # yalnızca git + CI kanıtı
+~~~
+
+Kanıt toplanamıyorsa rapor "görülemedi" yazar; sonuç uydurulmaz.
 
 ## Sorumluluk reddi
 

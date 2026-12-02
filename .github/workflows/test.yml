@@ -35,3 +35,4 @@ jobs:
           python3 tests/tools_test.py
           python3 tests/actions_test.py
           python3 tests/build_apk_test.py
+          python3 tests/kanit_test.py
