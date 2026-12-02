@@ -939,10 +939,10 @@ textarea { resize: vertical; font-family: var(--mono); font-size: .86rem; line-h
   <div class="card" id="card-apk-inspector">
     <div class="card-head">
       <span class="step-num">APK</span>
-      <div><h2>Android oyun APK'sını incele</h2><p class="muted">Cihazındaki APK dosyasını seç; Unity izlerini ve okunabilir metin kaynaklarını tara.</p></div>
+      <div><h2>Android oyun APK'sını incele</h2><p class="muted">APK seçildiğinde metinler çıkarılır ve mevcut AI sağlayıcın/modelin ile otomatik Türkçeye çevrilir.</p></div>
     </div>
     <div class="apk-drop">
-      <p><strong>APK dosyası cihazından seçilir.</strong> Dosya herhangi bir sunucuya yüklenmez.</p>
+      <p><strong>APK dosyası cihazında açılır.</strong> Çıkarılan metinler seçtiğin AI sağlayıcısına API üzerinden gönderilerek çevrilir; APK dosyasının kendisi yüklenmez.</p><p class="hint">Ayarlar bölümündeki AI sağlayıcısı, model ve API anahtarı kullanılır.</p>
       <label for="apk-input" class="btn primary">APK seç</label>
       <input type="file" id="apk-input" accept=".apk,application/vnd.android.package-archive" hidden>
       <p class="hint" style="margin-top:12px">Maksimum 1,5 GB. Büyük dosyalarda telefon belleği yetersiz kalabilir.</p>
@@ -957,7 +957,7 @@ textarea { resize: vertical; font-family: var(--mono); font-size: .86rem; line-h
     <div class="btn-row" style="margin-top:14px">
       <button type="button" id="apk-export" class="btn" disabled>Bulunan metinleri CSV indir</button>
     </div>
-    <p class="apk-warning">Bu ilk aşama APK'yı açıp okunabilir metin dosyalarını çıkarır. Unity .assets/.bundle, IL2CPP ve imzalama işlemleri henüz desteklenmez; APK'yı değiştirilmiş şekilde yeniden oluşturmaz.</p>
+    <p class="apk-warning">Yalnızca okunabilir metin kaynakları çıkarılır. Unity .assets/.bundle, IL2CPP ve imzalama işlemleri henüz desteklenmez. Çeviriden sonra sonuçları tablodan kontrol edip Türkçe CSV olarak indirebilirsin.</p>
   </div>
 
   <div class="card" id="card-translate">
@@ -2689,6 +2689,41 @@ textarea { resize: vertical; font-family: var(--mono); font-size: .86rem; line-h
     }
   }
 
+  // APK'dan çıkarılan metinleri aynı AI çeviri akışına aktar.
+  window.ApkTranslationBridge = {
+    translateRows(rows, filename) {
+      if (!Array.isArray(rows) || !rows.length) return false;
+      if (state.running) {
+        logMsg("warn", "Başka bir çeviri devam ettiği için APK metinleri yüklenemedi.");
+        return false;
+      }
+      state.doc = {
+        kind: "apk",
+        entries: rows.map((row, idx) => ({
+          id: "apk-" + idx,
+          key: row.key || ("satir-" + (idx + 1)),
+          source: String(row.source || ""),
+          target: String(row.target || "")
+        }))
+      };
+      state.filename = (filename || "oyun.apk").replace(/\.apk$/i, "") + ".csv";
+      state.rawText = ["key,source,target"].concat(state.doc.entries.map((e) =>
+        [e.key, e.source, e.target].map((v) => Parsers.csvEscape(v)).join(",")
+      )).join("\r\n");
+      $("#file-info").classList.remove("hidden");
+      $("#file-info").textContent = state.filename + " · APK kaynakları · " + rows.length + " satır · AI çevirisine hazır";
+      $("#table-wrap").classList.remove("hidden");
+      $("#btn-translate").disabled = false;
+      $("#btn-export").disabled = false;
+      $("#btn-export-report").disabled = true;
+      renderTable();
+      scheduleSessionSave();
+      logMsg("info", "APK metinleri AI çeviri tablosuna aktarıldı: " + rows.length + " satır.");
+      startTranslate();
+      return true;
+    }
+  };
+
   function stopTranslate() {
     if (state.abort) state.abort.abort();
     state.running = false;
@@ -2918,6 +2953,11 @@ textarea { resize: vertical; font-family: var(--mono); font-size: .86rem; line-h
         }
       }
       Utils.download(Utils.baseName(state.filename) + "-tr.csv", Parsers.exportCsvDoc(doc), "text/csv");
+    } else if (doc.kind === "apk") {
+      const lines = ["key,source,target"].concat(doc.entries.map((e) =>
+        [e.key || "", e.source || "", e.target || ""].map((v) => Parsers.csvEscape(v)).join(",")
+      ));
+      Utils.download(Utils.baseName(state.filename) + "-tr.csv", "\ufeff" + lines.join("\r\n"), "text/csv;charset=utf-8");
     } else if (doc.kind === "xliff") {
       Utils.download(Utils.baseName(state.filename) + "-tr.xliff", Parsers.exportXliffDoc(doc), "application/xml");
     } else if (doc.kind === "po") {

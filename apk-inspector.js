@@ -153,8 +153,12 @@
       ];
       if (report) report.textContent = lines.join("\n");
       if (exportBtn) exportBtn.disabled = rows.length === 0;
+      if (rows.length && window.ApkTranslationBridge) {
+        setStatus(rows.length + " metin satırı bulundu. Mevcut AI çeviri motoruna aktarılıyor…");
+        window.ApkTranslationBridge.translateRows(rows, file.name);
+      }
       setStatus(rows.length
-        ? rows.length + " metin satırı bulundu. CSV olarak dışa aktarabilirsiniz."
+        ? rows.length + " metin satırı bulundu. AI çeviri tablosuna aktarıldı; çeviri durumu aşağıdaki tabloda görünür."
         : "APK tarandı; doğrudan okunabilir metin kaynağı bulunamadı. Unity varlıkları için masaüstü çıkarma araçları gerekir.");
     } catch (error) {
       setProgress(0, "Analiz başarısız", 0, 0, currentRows.length, false);
