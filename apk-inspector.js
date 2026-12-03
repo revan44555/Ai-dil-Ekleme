@@ -349,6 +349,7 @@
       reportLines.push("Çeviri sonucu: " + translatedCount + " / " + currentRows.length + " satır hedef metin aldı.");
       if (report) report.textContent = reportLines.join("\n");
       if (exportBtn) exportBtn.disabled = currentRows.length === 0;
+      document.dispatchEvent(new CustomEvent("apk-analysis-changed"));
       setProgress(100, "AI analizi ve çeviri denemesi sona erdi", stats.scanned, scanPaths.length, currentRows.length, false);
       setStatus(currentRows.length
         ? "AI " + currentRows.length + " oyun metni seçti; " + translatedCount + "/" + currentRows.length +
@@ -360,6 +361,25 @@
       if (report) report.textContent = "HATA\n" + (error && error.stack ? error.stack : String(error));
     }
   });
+
+  window.ApkInspector = {
+    getState: function () {
+      if (!currentRows.length && !(report && report.textContent)) return null;
+      return {
+        name: currentName,
+        report: report ? report.textContent : "",
+        rows: currentRows.map(function (row) { return Object.assign({}, row); })
+      };
+    },
+    restore: function (saved) {
+      if (!saved || !Array.isArray(saved.rows)) return;
+      currentRows = saved.rows.slice();
+      currentName = String(saved.name || "oyun");
+      if (report) report.textContent = String(saved.report || "");
+      if (exportBtn) exportBtn.disabled = currentRows.length === 0;
+      setStatus("Önceki APK incelemesi geri yüklendi: " + currentRows.length + " satır. Dışa aktarma hazır.");
+    }
+  };
 
   if (exportBtn) exportBtn.addEventListener("click", exportRows);
 })();
