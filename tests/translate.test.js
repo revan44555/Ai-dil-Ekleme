@@ -294,3 +294,68 @@ test("findDuplicateTargets aynı kaynak → aynı çeviri normaldir, boşları y
   assert.equal(dups.size, 0);
   assert.equal(T.findDuplicateTargets(null).size, 0);
 });
+
+/* ---- Cloudflare Workers AI ---- */
+const CF_ID = "0123456789abcdef0123456789abcdef";
+
+test("cloudflare sağlayıcısı hesap ID'li OpenAI-uyumlu adresle üretilir", () => {
+  assert.equal(T.cloudflareUrl(CF_ID),
+    "https://api.cloudflare.com/client/v4/accounts/" + CF_ID + "/ai/v1/chat/completions");
+  assert.equal(T.PROVIDERS.cloudflare.defaultModel, "@cf/google/gemma-4-26b-a4b-it");
+  assert.equal(T.PROVIDERS.cloudflare.buildHeaders("tok").Authorization, "Bearer tok");
+});
+
+test("cloudflare hesap ID'si 32 onaltılık karakter değilse hata verir", () => {
+  assert.throws(() => T.cloudflareUrl(""), /Hesap ID/);
+  assert.throws(() => T.cloudflareUrl("kisa"), /Hesap ID/);
+  assert.throws(() => T.cloudflareUrl(CF_ID + "0"), /Hesap ID/);
+});
+
+test("cloudflare model listesi çekmeye çalışmaz", async () => {
+  await assert.rejects(T.listModels({ provider: "cloudflare", apiKey: "tok" }), /model listesi/);
+});
+
+test("translateBatch cloudflare adresine doğru başlık ve gövdeyle istek atar", async () => {
+  const originalFetch = globalThis.fetch;
+  let seen = null;
+  globalThis.fetch = async (url, opts) => {
+    seen = { url, opts };
+    return {
+      ok: true, status: 200,
+      json: async () => ({ choices: [{ message: { content: "[{\"i\":0,\"t\":\"Merhaba\"}]" } }] })
+    };
+  };
+  try {
+    const out = await T.translateBatch([{ i: 0, text: "Hello" }], {
+      provider: "cloudflare", accountId: CF_ID, apiKey: "tok", glossary: "", tone: "", maxLen: 0
+    });
+    assert.equal(out[0].translated, "Merhaba");
+    assert.equal(seen.url, T.cloudflareUrl(CF_ID));
+    assert.equal(seen.opts.headers.Authorization, "Bearer tok");
+    assert.equal(JSON.parse(seen.opts.body).model, "@cf/google/gemma-4-26b-a4b-it");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("cloudflare günlük kota (3036) dakikalık yeniden denemeye girmez, açık mesaj verir", async () => {
+  const originalFetch = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls++;
+    return {
+      ok: false, status: 429,
+      headers: { get: () => null },
+      text: async () => JSON.stringify({ success: false, errors: [{ code: 3036, message: "You have used up your daily free allocation of 10,000 neurons" }] })
+    };
+  };
+  try {
+    await assert.rejects(
+      T.translateBatch([{ i: 0, text: "Hello" }], { provider: "cloudflare", accountId: CF_ID, apiKey: "tok", retries: 3 }),
+      (err) => err.name === "QuotaExhaustedError" && /günlük ücretsiz kota/.test(err.message)
+    );
+    assert.equal(calls, 1, "günlük kota hatası tekrar denenmemeli");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
