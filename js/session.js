@@ -91,7 +91,7 @@
   /** Çalışma anlık görüntüsü: ham metin yeniden ayrıştırılır, hedefler birebir geri yazılır.
       runInfo: çeviri oturumunun durumu ({active, done, total}) — sayfa yenilenince
       yarıda kalan çeviriyi tanımak için saklanır. */
-  function snapshotFromDoc(doc, filename, text, colSel, runInfo) {
+  function snapshotFromDoc(doc, filename, text, colSel, runInfo, apk) {
     return {
       v: 1,
       filename: filename || "",
@@ -106,6 +106,7 @@
         reason: String(runInfo.reason || "")
       } : null,
       targets: doc.entries.map((e) => (e.target == null ? "" : String(e.target))),
+      apk: apk || null,
       savedAt: new Date().toISOString()
     };
   }

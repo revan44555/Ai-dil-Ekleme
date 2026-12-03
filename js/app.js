@@ -152,7 +152,8 @@
       const colSel = state.doc.kind === "csv"
         ? { src: $("#source-col").value, tgt: $("#target-col").value }
         : null;
-      await Session.save(Session.snapshotFromDoc(state.doc, state.filename, state.rawText, colSel, state.run));
+      const apk = window.ApkInspector ? window.ApkInspector.getState() : null;
+      await Session.save(Session.snapshotFromDoc(state.doc, state.filename, state.rawText, colSel, state.run, apk));
     } catch (err) {
       logMsg("warn", "Oturum kaydedilemedi — sebep: " + (err && err.message ? err.message : String(err)));
     }
@@ -168,6 +169,7 @@
     if (!snap || !snap.text || !snap.filename) return;
     try {
       state.doc = Parsers.detectAndParse(snap.filename, snap.text);
+      if (snap.kind === "apk") state.doc.kind = "apk";
       state.filename = snap.filename;
       state.rawText = snap.text;
       setupColumns();
@@ -179,6 +181,7 @@
         applyColumns();
       }
       Session.restoreTargets(state.doc, snap.targets);
+      if (snap.apk && window.ApkInspector) window.ApkInspector.restore(snap.apk);
       renderTable();
       state.doc.entries.forEach((e, i) => {
         if (e.target && e.target.trim()) setStatus(i, "ok", "tamam");
@@ -254,9 +257,19 @@
   });
 
   // Sayfa kapanırken/yenilenirken 'işlem sürüyordu' durumunu hemen kalıcılaştır.
+  function flushSessionNow() {
+    if (sessionTimer) { clearTimeout(sessionTimer); sessionTimer = null; }
+    return persistSession();
+  }
   window.addEventListener("pagehide", () => {
-    if (state.running) { saveRunFlag(); persistSession(); }
+    if (state.running) saveRunFlag();
+    if (state.running || sessionTimer) flushSessionNow();
   });
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden" && (state.running || sessionTimer)) flushSessionNow();
+  });
+  // APK analizi bittiğinde (rapor + satırlar hazır) oturumu kaydet.
+  document.addEventListener("apk-analysis-changed", () => scheduleSessionSave());
 
   // 'Şimdilik durdur' hiçbir şeyi sıfırlamaz: çevrilen satırlar ve kaldığınız yer korunur;
   // sayfa yenilense bile 'Devam et' bildirimi geri gelir.
@@ -473,9 +486,6 @@
 
   // Sınıflandırma (APK analizi) kararları için ayrı, kalıcı önbellek: yenilemeden sonra
   // aynı adaylar için AI'ye tekrar istek gitmesin.
-  const classifyCache = window.TranslationCache
-    ? TranslationCache.createCache(TranslationCache.defaultStorage(), "aide-cls-v1", { max: 5000 })
-    : null;
 
   async function startTranslate() {
     const doc = state.doc;
@@ -769,7 +779,7 @@
         }));
         // Önbellekteki kararlar kullanılır; yalnızca bilinmeyen adaylar AI'ye gönderilir.
         const cacheIds = items.map((it) => TranslationCache.contextKey(it));
-        const cached = classifyCache ? classifyCache.lookupMany("cls", analysisModel, cacheIds, Translator.CLASSIFY_VERSION) : new Map();
+        const cached = await ClsStore.getMany(analysisModel, Translator.CLASSIFY_VERSION, cacheIds);
         const decisionsAll = new Array(items.length).fill(null);
         const missing = [];
         cacheIds.forEach((id, i) => {
@@ -788,7 +798,7 @@
             toStore.push({ provider: "cls", model: analysisModel, source: cacheIds[i],
               translation: JSON.stringify(d), ctx: Translator.CLASSIFY_VERSION });
           });
-          if (classifyCache && toStore.length) classifyCache.putMany(toStore);
+          if (toStore.length) await ClsStore.putMany(analysisModel, Translator.CLASSIFY_VERSION, toStore.map((x) => ({ id: x.source, value: x.translation })));
         }
         const decisions = decisionsAll;
         logMsg("info", "Sınıflandırma: " + (batch.length - missing.length) + " karar önbellekten, " + missing.length + " AI'ye gönderildi.");
