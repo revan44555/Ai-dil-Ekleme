@@ -391,6 +391,8 @@
       $("#provider").value = savedProvider;
       toggleCustomUrl();
     }
+    const savedCfAccount = localStorage.getItem("aide-cf-account");
+    if (savedCfAccount) $("#cf-account").value = savedCfAccount;
   } catch (e) { void e; }
 
   keyInput.addEventListener("change", () => {
@@ -410,6 +412,7 @@
   function toggleCustomUrl() {
     const p = $("#provider").value;
     $("#custom-url-row").classList.toggle("hidden", p !== "custom");
+    $("#cf-account-row").classList.toggle("hidden", p !== "cloudflare");
     const prov = window.Translator && Translator.PROVIDERS[p];
     fillModelSuggestions(prov ? prov.suggestedModels || [] : []);
     $("#model-hint").textContent = prov ? "Varsayılan: " + prov.defaultModel : "";
@@ -447,6 +450,10 @@
     }
   });
 
+  $("#cf-account").addEventListener("change", () => {
+    try { localStorage.setItem("aide-cf-account", $("#cf-account").value.trim()); } catch (e) { void e; }
+  });
+
   $("#model").addEventListener("change", () => {
     try { localStorage.setItem("aide-model", $("#model").value); } catch (e) { void e; }
   });
@@ -478,6 +485,9 @@
 
     const apiKey = keyInput.value.trim();
     if (!apiKey) { alert("API anahtarı gerekli."); keyInput.focus(); return; }
+    if (provider === "cloudflare" && !/^[a-f0-9]{32}$/i.test($("#cf-account").value.trim())) {
+      alert("Cloudflare Hesap ID'si (32 karakter) girilmeli."); $("#cf-account").focus(); return;
+    }
 
     // Zaten çevrilmiş satırları atla (boş hedefler çevrilir)
     let pending = doc.entries.filter((e) => !e.target || !e.target.trim());
@@ -521,6 +531,7 @@
     const opts = {
       provider,
       baseUrl: provider === "custom" ? $("#custom-url").value.trim() : "",
+      accountId: $("#cf-account").value.trim(),
       model: modelId,
       apiKey,
       glossary: $("#glossary").value,
@@ -551,6 +562,15 @@
           if (err.name === "AbortError") break;
           console.error(err);
           const reason = (err && err.message) ? err.message : String(err || "bilinmeyen hata");
+          if (err && err.name === "QuotaExhaustedError") {
+            // Günlük kota: yeniden denemek işe yaramaz; çalışma durdurulur, çevrilen satırlar korunur.
+            batch.forEach((e) => setStatus(idxOf.get(e), "err", "kota"));
+            logMsg("err", reason);
+            state.run.paused = true;
+            state.run.reason = "Günlük kota doldu — yarın sıfırlanınca Devam et ile sürdürün veya başka bir sağlayıcı seçin.";
+            appendProgress("Günlük kota doldu: geçici durduruldu — çevrilen satırlar korundu.");
+            break;
+          }
           const isRateLimit = (err && err.name === "RateLimitError") || /429|hız limiti/i.test(reason);
           if (isRateLimit) {
             // Hız limiti (dakika limiti): önce kendisi bekleyip sürdürsün — Retry-After
@@ -726,6 +746,7 @@
       const opts = {
         provider,
         baseUrl: provider === "custom" ? $("#custom-url").value.trim() : "",
+        accountId: $("#cf-account").value.trim(),
         model: $("#model").value.trim(),
         apiKey,
         signal: null

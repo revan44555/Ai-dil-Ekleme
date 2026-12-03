@@ -46,6 +46,18 @@
         "X-Title": "AI Dil Ekleme"
       })
     },
+    cloudflare: {
+      // Adres hesap kimliğine (Account ID) göre üretilir: cloudflareUrl(). Model listesi çekilmez.
+      url: null,
+      needsAccountId: true,
+      modelsUrl: null,
+      defaultModel: "@cf/google/gemma-4-26b-a4b-it",
+      suggestedModels: [
+        "@cf/google/gemma-4-26b-a4b-it",
+        "@cf/meta/llama-4-scout-17b-16e-instruct"
+      ],
+      buildHeaders: (key) => ({ "Authorization": "Bearer " + key })
+    },
     google: {
       url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
       modelsUrl: "https://generativelanguage.googleapis.com/v1beta/models",
@@ -61,6 +73,15 @@
       buildModelsHeaders: (key) => ({ "x-goog-api-key": key })
     }
   };
+
+  /* Cloudflare Workers AI OpenAI-uyumlu uç noktası. Hesap kimliği 32 karakterlik onaltılık sayıdır. */
+  function cloudflareUrl(accountId) {
+    const id = String(accountId || "").trim();
+    if (!/^[a-f0-9]{32}$/i.test(id)) {
+      throw new Error("Cloudflare Hesap ID'si eksik veya hatalı. Cloudflare panelinde Workers & Pages sayfasındaki 32 karakterlik Account ID'yi girin.");
+    }
+    return "https://api.cloudflare.com/client/v4/accounts/" + id + "/ai/v1/chat/completions";
+  }
 
   function buildSystemPrompt(glossary, tone, maxLen) {
     const parts = [
@@ -113,7 +134,7 @@
     return signal; // eski tarayıcı: yalnız elle durdurma sinyali geçerli
   }
 
-  async function callLLM({ provider, baseUrl, model, apiKey, system, userPayload, signal }) {
+  async function callLLM({ provider, baseUrl, model, apiKey, system, userPayload, signal, accountId }) {
     let url, headers;
     if (provider === "custom") {
       if (!baseUrl) throw new Error("Özel API adresi boş.");
@@ -122,7 +143,7 @@
     } else {
       const p = PROVIDERS[provider];
       if (!p) throw new Error("Bilinmeyen sağlayıcı: " + provider);
-      url = p.url;
+      url = p.needsAccountId ? cloudflareUrl(accountId) : p.url;
       headers = p.buildHeaders(apiKey);
     }
     headers = Object.assign({ "Content-Type": "application/json" }, headers);
@@ -156,6 +177,12 @@
     if (!res.ok) {
       let detail = "";
       try { detail = (await res.text()).slice(0, 300); } catch (e) { void e; }
+      if (res.status === 429 && /\b3036\b|daily free allocation/i.test(detail)) {
+        // Cloudflare günlük ücretsiz kotası: dakikalık bekleme işe yaramaz, yeniden deneme yapılmaz.
+        const quota = new Error("Cloudflare günlük ücretsiz kotası (10.000 Neuron) doldu. Kota 00:00 UTC'de sıfırlanır; yarın devam edin veya başka bir sağlayıcı seçin.");
+        quota.name = "QuotaExhaustedError";
+        throw quota;
+      }
       if (res.status === 429) {
         const ra = parseFloat(res.headers && res.headers.get ? res.headers.get("retry-after") : null);
         const err = new Error("API hız limiti (429): dakikalık istek kotası doldu." + (detail ? " " + detail : ""));
@@ -176,6 +203,9 @@
 
   /** Sağlayıcının /v1/models uç noktasından anahtarın erişebildiği model kimliklerini getirir. */
   async function listModels({ provider, baseUrl, apiKey, signal }) {
+    if (provider && PROVIDERS[provider] && PROVIDERS[provider].needsAccountId) {
+      throw new Error("Cloudflare için model listesi bu araçtan çekilemiyor; önerilen modellerden birini seçin.");
+    }
     let url, headers;
     if (provider === "custom") {
       if (!baseUrl) throw new Error("Özel API adresi boş.");
@@ -224,6 +254,7 @@
           baseUrl: opts.baseUrl,
           model: opts.model,
           apiKey: opts.apiKey,
+          accountId: opts.accountId,
           system,
           userPayload,
           signal: opts.signal
@@ -245,7 +276,7 @@
         if (err.name === "AbortError") throw err;
         // Hız limiti: yeniden deneme isteği kotası daha hızlı yakar; akış üst katmanda
         // Retry-After'a uyarak bekleyip aynı batch'i tekrar eder.
-        if (err.name === "RateLimitError") throw err;
+        if (err.name === "RateLimitError" || err.name === "QuotaExhaustedError") throw err;
         await U.sleep(800 * (attempt + 1));
       }
     }
@@ -329,6 +360,7 @@
           baseUrl: opts.baseUrl,
           model: analysisModel,
           apiKey: opts.apiKey,
+          accountId: opts.accountId,
           system,
           userPayload: payload,
           signal: opts.signal
@@ -362,6 +394,7 @@
       } catch (err) {
         lastError = err;
         if (err && err.name === "AbortError") throw err;
+        if (err && err.name === "QuotaExhaustedError") throw err;
         if (attempt === 1) break;
         await U.sleep(700);
       }
@@ -428,6 +461,7 @@
     classifyGameTextBatch,
     qaCheck,
     findDuplicateTargets,
+    cloudflareUrl,
     lockPlaceholders: U.lockPlaceholders,
     unlockPlaceholders: U.unlockPlaceholders
   };
