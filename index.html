@@ -335,6 +335,10 @@
         <label id="cf-account-row" class="hidden">Cloudflare Hesap ID (32 karakter)
           <input type="text" id="cf-account" placeholder="Workers & Pages sayfasındaki Account ID" autocomplete="off" spellcheck="false">
         </label>
+        <label id="cf-proxy-row" class="hidden">Cloudflare proxy adresi (tarayıcıdan çağrı için önerilir)
+          <input type="text" id="cf-proxy" placeholder="https://ad.sizin-hesabiniz.workers.dev" autocomplete="off" spellcheck="false">
+          <span class="hint">Worker kurulumu: worker/index.js. Boşsa Hesap ID ile doğrudan istek atılır; tarayıcıdan CORS nedeniyle çalışmayabilir.</span>
+        </label>
         <label id="custom-url-row" class="hidden">Özel API adresi
           <input type="text" id="custom-url" placeholder="https://.../v1/chat/completions">
         </label>
