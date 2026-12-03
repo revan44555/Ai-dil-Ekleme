@@ -305,6 +305,7 @@
             <option value="openrouter" selected>OpenRouter — tek anahtarla birçok model (ücretsiz modelleri var)</option>
             <option value="google">Google AI Studio (Gemma/Gemini) — ücretsiz kota, tarayıcıdan çalışır</option>
             <option value="mistral">Mistral AI</option>
+            <option value="cloudflare">Cloudflare Workers AI — ücretsiz günlük kota (Hesap ID + token)</option>
             <option value="openai">OpenAI</option>
             <option value="custom">Özel adres (OpenAI-uyumlu, gelişmiş)</option>
           </select>
@@ -314,7 +315,7 @@
           <span class="check"><input type="checkbox" id="save-key"> Bu cihazda sakla (isteğe bağlı)</span>
         </label>
       </div>
-      <p class="hint" id="key-note">Anahtarınız yalnızca tarayıcınızda saklanır ve sunucuya gitmez. Anahtar almak için: OpenRouter → openrouter.ai/keys, Google AI Studio → aistudio.google.com/apikey (kredi kartı gerekmez).</p>
+      <p class="hint" id="key-note">Anahtarınız yalnızca tarayıcınızda saklanır ve sunucuya gitmez. Anahtar almak için: OpenRouter → openrouter.ai/keys, Google AI Studio → aistudio.google.com/apikey (kredi kartı gerekmez). Cloudflare için anahtar yerine API token (Account → Workers AI → Read) ve Hesap ID gerekir.</p>
     </div>
 
     <div class="settings-group">
@@ -331,6 +332,9 @@
     <div class="settings-group" id="group-model">
       <h3>Model ve bağlantı</h3>
       <div class="grid-2">
+        <label id="cf-account-row" class="hidden">Cloudflare Hesap ID (32 karakter)
+          <input type="text" id="cf-account" placeholder="Workers & Pages sayfasındaki Account ID" autocomplete="off" spellcheck="false">
+        </label>
         <label id="custom-url-row" class="hidden">Özel API adresi
           <input type="text" id="custom-url" placeholder="https://.../v1/chat/completions">
         </label>
