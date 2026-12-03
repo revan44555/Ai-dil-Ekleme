@@ -359,3 +359,22 @@ test("cloudflare günlük kota (3036) dakikalık yeniden denemeye girmez, açık
     globalThis.fetch = originalFetch;
   }
 });
+
+test("cloudflare proxy adresi verilirse istek proxy'ye, Hesap ID olmadan gider", async () => {
+  const originalFetch = globalThis.fetch;
+  let seen = null;
+  globalThis.fetch = async (url, opts) => {
+    seen = { url, opts };
+    return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: "[{\"i\":0,\"t\":\"Merhaba\"}]" } }] }) };
+  };
+  try {
+    const out = await T.translateBatch([{ i: 0, text: "Hello" }], {
+      provider: "cloudflare", baseUrl: "https://proxy.example.workers.dev", accountId: "", apiKey: "site-sifresi", glossary: "", tone: "", maxLen: 0
+    });
+    assert.equal(out[0].translated, "Merhaba");
+    assert.equal(seen.url, "https://proxy.example.workers.dev");
+    assert.equal(seen.opts.headers.Authorization, "Bearer site-sifresi");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
