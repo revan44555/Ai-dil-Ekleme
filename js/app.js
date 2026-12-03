@@ -406,6 +406,8 @@
     }
     const savedCfAccount = localStorage.getItem("aide-cf-account");
     if (savedCfAccount) $("#cf-account").value = savedCfAccount;
+    const savedCfProxy = localStorage.getItem("aide-cf-proxy");
+    if (savedCfProxy) $("#cf-proxy").value = savedCfProxy;
   } catch (e) { void e; }
 
   keyInput.addEventListener("change", () => {
@@ -426,6 +428,7 @@
     const p = $("#provider").value;
     $("#custom-url-row").classList.toggle("hidden", p !== "custom");
     $("#cf-account-row").classList.toggle("hidden", p !== "cloudflare");
+    $("#cf-proxy-row").classList.toggle("hidden", p !== "cloudflare");
     const prov = window.Translator && Translator.PROVIDERS[p];
     fillModelSuggestions(prov ? prov.suggestedModels || [] : []);
     $("#model-hint").textContent = prov ? "Varsayılan: " + prov.defaultModel : "";
@@ -466,6 +469,15 @@
   $("#cf-account").addEventListener("change", () => {
     try { localStorage.setItem("aide-cf-account", $("#cf-account").value.trim()); } catch (e) { void e; }
   });
+  $("#cf-proxy").addEventListener("change", () => {
+    try { localStorage.setItem("aide-cf-proxy", $("#cf-proxy").value.trim()); } catch (e) { void e; }
+  });
+  // Cloudflare: proxy adresi varsa çağrı oraya gider; yoksa doğrudan Hesap ID gerekir.
+  function cfProxyUrl() {
+    const v = $("#cf-proxy").value.trim();
+    if (v && !/^https:\/\//i.test(v)) throw new Error("Cloudflare proxy adresi https:// ile başlamalı.");
+    return v;
+  }
 
   $("#model").addEventListener("change", () => {
     try { localStorage.setItem("aide-model", $("#model").value); } catch (e) { void e; }
@@ -495,8 +507,8 @@
 
     const apiKey = keyInput.value.trim();
     if (!apiKey) { alert("API anahtarı gerekli."); keyInput.focus(); return; }
-    if (provider === "cloudflare" && !/^[a-f0-9]{32}$/i.test($("#cf-account").value.trim())) {
-      alert("Cloudflare Hesap ID'si (32 karakter) girilmeli."); $("#cf-account").focus(); return;
+    if (provider === "cloudflare" && !$("#cf-proxy").value.trim() && !/^[a-f0-9]{32}$/i.test($("#cf-account").value.trim())) {
+      alert("Cloudflare proxy adresi ya da Hesap ID'si (32 karakter) girilmeli."); $("#cf-proxy").focus(); return;
     }
 
     // Zaten çevrilmiş satırları atla (boş hedefler çevrilir)
@@ -540,7 +552,7 @@
     const batchSize = Math.max(1, Number($("#batch-size").value) || 8);
     const opts = {
       provider,
-      baseUrl: provider === "custom" ? $("#custom-url").value.trim() : "",
+      baseUrl: provider === "custom" ? $("#custom-url").value.trim() : (provider === "cloudflare" ? cfProxyUrl() : ""),
       accountId: $("#cf-account").value.trim(),
       model: modelId,
       apiKey,
@@ -755,7 +767,7 @@
 
       const opts = {
         provider,
-        baseUrl: provider === "custom" ? $("#custom-url").value.trim() : "",
+        baseUrl: provider === "custom" ? $("#custom-url").value.trim() : (provider === "cloudflare" ? cfProxyUrl() : ""),
         accountId: $("#cf-account").value.trim(),
         model: $("#model").value.trim(),
         apiKey,

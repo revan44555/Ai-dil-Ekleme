@@ -143,7 +143,8 @@
     } else {
       const p = PROVIDERS[provider];
       if (!p) throw new Error("Bilinmeyen sağlayıcı: " + provider);
-      url = p.needsAccountId ? cloudflareUrl(accountId) : p.url;
+      // Cloudflare: proxy adresi girildiyse (CORS için) oraya, yoksa doğrudan hesap adresine gider.
+      url = p.needsAccountId ? (baseUrl || cloudflareUrl(accountId)) : p.url;
       headers = p.buildHeaders(apiKey);
     }
     headers = Object.assign({ "Content-Type": "application/json" }, headers);
