@@ -54,7 +54,8 @@
       defaultModel: "@cf/google/gemma-4-26b-a4b-it",
       suggestedModels: [
         "@cf/google/gemma-4-26b-a4b-it",
-        "@cf/meta/llama-4-scout-17b-16e-instruct"
+        "@cf/meta/llama-4-scout-17b-16e-instruct",
+        "@cf/zai-org/glm-4.7-flash"
       ],
       buildHeaders: (key) => ({ "Authorization": "Bearer " + key })
     },
