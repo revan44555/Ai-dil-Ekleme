@@ -7,11 +7,12 @@
      CF_ACCOUNT_ID    (Text)    Cloudflare Hesap ID (32 karakter)
      PROXY_KEY        (Secret)  Siteye gireceğiniz rastgele uzun şifre (sizin seçtiğiniz)
      ALLOWED_ORIGINS  (Text)    Virgülle ayrılmış site adresleri, örn. https://revan44555.github.io
-     ALLOWED_MODELS   (Text)    İsteğe bağlı; virgülle model listesi (varsayılan: iki Gemma/Llama modeli)
+     ALLOWED_MODELS   (Text)    İsteğe bağlı; virgülle model listesi (varsayılan: Gemma, Llama 4 Scout ve GLM 4.7 Flash)
 */
 const DEFAULT_MODELS = [
   "@cf/google/gemma-4-26b-a4b-it",
-  "@cf/meta/llama-4-scout-17b-16e-instruct"
+  "@cf/meta/llama-4-scout-17b-16e-instruct",
+  "@cf/zai-org/glm-4.7-flash"
 ];
 
 function list(value) {
