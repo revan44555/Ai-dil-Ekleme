@@ -1,7 +1,10 @@
-/* Kalıcı çeviri önbelleği: kaynak metin → çeviri eşlemesi tarayıcıda saklanır.
-   Aynı kaynak (aynı sağlayıcı + model) tekrar çevrilmek istendiğinde API çağrısı
-   yapılmaz; önbellekteki çeviri kabul edilir. Böylece hız limiti kesintileri,
-   sayfa yenilenmeleri ve tekrar eden metinler 0'dan başlamaz.
+/* Kalıcı çeviri önbelleği.
+   Anahtar: sağlayıcı | model | bağlam-parmak-izi | kaynak metin.
+   Bağlam parmak izi (ton, sözlük, azami uzunluk, prompt sürümü) değiştiğinde eski
+   çeviriler kabul edilmez: aynı kaynak yeni ayarla yeniden çevrilir.
+   Silme sırası LRU'dur: okunan girdinin zamanı güncellenir, en az kullanılan silinir.
+   Yazma başarısızsa (kota) önce eski girdiler atılıp bir kez daha denenir; hâlâ
+   başarısızsa false döner ve lastError'a sebep yazılır — sessiz kayıp olmaz.
    Test edilebilirlik için createCache(storage) fabrikası dışa açıktır. */
 (function (root, factory) {
   if (typeof module === "object" && module.exports) module.exports = factory();
@@ -28,12 +31,28 @@
     return memoryStorage();
   }
 
+  /* 32-bit FNV-1a: bağlam parmak izleri için kısa, deterministik özet. */
+  function hash(str) {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 0x01000193) >>> 0;
+    }
+    return h.toString(36);
+  }
+
+  /* Bağlam = çeviriyi etkileyen tüm ayarlar. Herhangi biri değişirse parmak izi değişir. */
+  function contextKey(parts) {
+    return hash(JSON.stringify(parts || {}));
+  }
+
   function createCache(storage, key, opts) {
     if (!storage || typeof storage.getItem !== "function" || typeof storage.setItem !== "function") {
       throw new Error("Önbellek için getItem/setItem sunan bir depo gerekli.");
     }
     const k = key || KEY;
     const max = Math.max(1, (opts && opts.max) || MAX_ENTRIES);
+    let lastError = null;
 
     function read() {
       try {
@@ -45,39 +64,78 @@
       }
     }
 
+    /* Map'i yazar. Sığmazsa (kota) en eski %25'i atıp bir kez daha dener. */
     function write(map) {
-      try {
-        const entries = Object.entries(map);
-        entries.sort((a, b) => (a[1].ts || 0) - (b[1].ts || 0));
-        const trimmed = entries.slice(Math.max(0, entries.length - max));
-        storage.setItem(k, JSON.stringify(Object.fromEntries(trimmed)));
-      } catch (e) { void e; }
+      const entries = Object.entries(map).sort((a, b) => (a[1].ts || 0) - (b[1].ts || 0));
+      let kept = entries.slice(Math.max(0, entries.length - max));
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          storage.setItem(k, JSON.stringify(Object.fromEntries(kept)));
+          lastError = null;
+          return true;
+        } catch (e) {
+          lastError = (e && e.message) ? e.message : String(e);
+          const drop = Math.ceil(kept.length * 0.25);
+          if (attempt === 0 && drop > 0) kept = kept.slice(drop);
+          else break;
+        }
+      }
+      return false;
     }
 
-    function cacheKey(provider, model, source) {
-      return String(provider || "") + "|" + String(model || "") + "|" + String(source == null ? "" : source);
+    function cacheKey(provider, model, ctx, source) {
+      return [String(provider || ""), String(model || ""), String(ctx || ""), String(source == null ? "" : source)].join("|");
+    }
+
+    /* Kesinlikle artan damga: aynı milisaniyedeki işlemler de doğru sırada kalır (LRU). */
+    function stamp(map) {
+      let max = 0;
+      for (const v of Object.values(map)) if (v && v.ts > max) max = v.ts;
+      return Math.max(Date.now(), max + 1);
+    }
+
+    function validHit(hit) {
+      return hit && hit.t != null && String(hit.t).trim() ? String(hit.t) : null;
+    }
+
+    function putMany(items) {
+      const map = read();
+      const now = stamp(map);
+      let n = 0;
+      for (const it of items || []) {
+        const t = String(it.translation == null ? "" : it.translation).trim();
+        if (!t) continue;
+        map[cacheKey(it.provider, it.model, it.ctx, it.source)] = { t, ts: now };
+        n++;
+      }
+      if (!n) return 0;
+      return write(map) ? n : 0;
     }
 
     return {
-      get(provider, model, source) {
-        const hit = read()[cacheKey(provider, model, source)];
-        return hit && String(hit.t).trim() ? String(hit.t) : null;
-      },
-      put(provider, model, source, translation) {
-        const t = String(translation == null ? "" : translation).trim();
-        if (!t) return false;
+      lastError() { return lastError; },
+      get(provider, model, source, ctx) {
         const map = read();
-        map[cacheKey(provider, model, source)] = { t, ts: Date.now() };
-        write(map);
-        return true;
+        const id = cacheKey(provider, model, ctx, source);
+        const t = validHit(map[id]);
+        if (t != null) { map[id].ts = stamp(map); write(map); }
+        return t;
       },
-      lookupMany(provider, model, sources) {
+      put(provider, model, source, translation, ctx) {
+        return putMany([{ provider, model, source, translation, ctx }]) === 1;
+      },
+      /* Birden çok girdiyi tek okuma-yazma ile kaydeder. Kaydedilen sayıyı döner. */
+      putMany,
+      lookupMany(provider, model, sources, ctx) {
         const map = read();
         const out = new Map();
+        const now = stamp(map);
         for (const s of (sources || [])) {
-          const hit = map[cacheKey(provider, model, s)];
-          if (hit && String(hit.t).trim()) out.set(s, String(hit.t));
+          const id = cacheKey(provider, model, ctx, s);
+          const t = validHit(map[id]);
+          if (t != null) { out.set(s, t); map[id].ts = now; }
         }
+        if (out.size) write(map);
         return out;
       },
       size() { return Object.keys(read()).length; },
@@ -93,10 +151,14 @@
   return {
     createCache,
     memoryStorage,
+    defaultStorage,
+    contextKey,
     defaultCache,
-    get: (p, m, s) => defaultCache.get(p, m, s),
-    put: (p, m, s, t) => defaultCache.put(p, m, s, t),
-    lookupMany: (p, m, s) => defaultCache.lookupMany(p, m, s),
+    get: (p, m, s, c) => defaultCache.get(p, m, s, c),
+    put: (p, m, s, t, c) => defaultCache.put(p, m, s, t, c),
+    lookupMany: (p, m, s, c) => defaultCache.lookupMany(p, m, s, c),
+    putMany: (items) => defaultCache.putMany(items),
+    lastError: () => defaultCache.lastError(),
     size: () => defaultCache.size(),
     clear: () => defaultCache.clear()
   };

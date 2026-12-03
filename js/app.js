@@ -454,6 +454,22 @@
   /* ---------- Çeviri ---------- */
   $("#btn-stop").addEventListener("click", stopTranslate);
 
+  /* Önbellek bağlamı: çeviriyi etkileyen tüm ayarlar. Biri değişirse eski çeviriler kabul edilmez. */
+  function translationCacheCtx() {
+    return TranslationCache.contextKey({
+      v: Translator.PROMPT_VERSION,
+      tone: $("#tone").value,
+      glossary: $("#glossary").value,
+      maxLen: Number($("#max-len").value) || 0
+    });
+  }
+
+  // Sınıflandırma (APK analizi) kararları için ayrı, kalıcı önbellek: yenilemeden sonra
+  // aynı adaylar için AI'ye tekrar istek gitmesin.
+  const classifyCache = window.TranslationCache
+    ? TranslationCache.createCache(TranslationCache.defaultStorage(), "aide-cls-v1", { max: 5000 })
+    : null;
+
   async function startTranslate() {
     const doc = state.doc;
     if (!doc || state.running) return;
@@ -470,13 +486,16 @@
 
     // Kalıcı çeviri önbelleği: bu sağlayıcı+modelle daha önce çevrilmiş kaynaklar
     // API çağrısı olmadan kabul edilir — kesinti sonrası 0'dan başlanmaz.
+    const cacheCtx = translationCacheCtx();
     if (pending.length && window.TranslationCache) {
-      const hits = TranslationCache.lookupMany(provider, modelId, pending.map((e) => e.source));
+      const hits = TranslationCache.lookupMany(provider, modelId, pending.map((e) => e.source), cacheCtx);
       if (hits.size) {
         const idxOfCache = new Map(doc.entries.map((e, i) => [e, i]));
+        const maxLenNow = Number($("#max-len").value) || 0;
         pending = pending.filter((e) => {
           const t = hits.get(e.source);
-          if (t == null) return true;
+          // Yalnızca QA'dan temiz çeviriler kabul edilir; şüpheli olan yeniden çevrilir.
+          if (t == null || Translator.qaCheck(e.source, t, maxLenNow).length) return true;
           e.target = t;
           updateTargetCell(idxOfCache.get(e), t);
           setStatus(idxOfCache.get(e), "ok", "önbellekten");
@@ -559,15 +578,24 @@
           appendProgress("Hata: " + reason + " — devam ediliyor...");
           continue;
         }
+        const cacheBatch = [];
         for (const r of results) {
           const e = doc.entries[r.i];
           e.target = r.translated;
           updateTargetCell(r.i, r.translated);
-          if (window.TranslationCache && r.translated && r.translated.trim()) {
-            TranslationCache.put(provider, modelId, e.source, r.translated);
+          // Uyarılı (ör. kaybolmuş yer tutucu) çeviri önbelleğe girmez: sonraki çalıştırmada yeniden denenir.
+          if (window.TranslationCache && r.translated && r.translated.trim() && !r.warnings.length) {
+            cacheBatch.push({ provider, model: modelId, source: e.source, translation: r.translated, ctx: cacheCtx });
           }
           if (r.warnings.length) setStatus(r.i, "warn", "uyarı: " + r.warnings[0]);
           else setStatus(r.i, "ok", "tamam");
+        }
+        if (window.TranslationCache && cacheBatch.length) {
+          const saved = TranslationCache.putMany(cacheBatch);
+          if (saved < cacheBatch.length) {
+            logMsg("warn", "Önbelleğe " + (cacheBatch.length - saved) + " çeviri yazılamadı (depolama dolu olabilir): " +
+              (TranslationCache.lastError() || "bilinmeyen hata") + ". Bu satırlar sonraki çalıştırmada yeniden çevrilir.");
+          }
         }
         // Yalnızca gerçekten çevrilen satırlar sayılır; boş dönenler uyarıyla işaretlenir
         done += results.filter((r) => r.translated && r.translated.trim()).length;
@@ -710,14 +738,39 @@
 
       for (let offset = 0; offset < candidates.length; offset += batchSize) {
         const batch = candidates.slice(offset, offset + batchSize);
-        const decisions = await Translator.classifyGameTextBatch(batch.map((row) => ({
+        const items = batch.map((row) => ({
           text: row.source,
           resourcePath: row.sourcePath || row.source_path || "",
           objectType: row.objectType || row.object_type || "",
           fieldPath: row.fieldPath || row.field_path || "",
           assetName: row.assetName || row.asset_name || "",
           candidateKind: row.candidateKind || row.candidate_kind || ""
-        })), opts);
+        }));
+        // Önbellekteki kararlar kullanılır; yalnızca bilinmeyen adaylar AI'ye gönderilir.
+        const cacheIds = items.map((it) => TranslationCache.contextKey(it));
+        const cached = classifyCache ? classifyCache.lookupMany("cls", analysisModel, cacheIds, Translator.CLASSIFY_VERSION) : new Map();
+        const decisionsAll = new Array(items.length).fill(null);
+        const missing = [];
+        cacheIds.forEach((id, i) => {
+          const raw = cached.get(id);
+          let parsed = null;
+          if (raw) { try { parsed = JSON.parse(raw); } catch (e) { parsed = null; } }
+          if (parsed) decisionsAll[i] = parsed; else missing.push(i);
+        });
+        if (missing.length) {
+          const fresh = await Translator.classifyGameTextBatch(missing.map((i) => items[i]), opts);
+          const toStore = [];
+          missing.forEach((i, k) => {
+            const d = fresh && fresh[k];
+            if (!d) return;
+            decisionsAll[i] = d;
+            toStore.push({ provider: "cls", model: analysisModel, source: cacheIds[i],
+              translation: JSON.stringify(d), ctx: Translator.CLASSIFY_VERSION });
+          });
+          if (classifyCache && toStore.length) classifyCache.putMany(toStore);
+        }
+        const decisions = decisionsAll;
+        logMsg("info", "Sınıflandırma: " + (batch.length - missing.length) + " karar önbellekten, " + missing.length + " AI'ye gönderildi.");
 
         decisions.forEach((decision, index) => {
           const candidate = batch[index];
@@ -1015,7 +1068,7 @@
       const w = (!e.target || !e.target.trim())
         ? "bos"
         : Translator.qaCheck(e.source, e.target, maxLen).join(" | ");
-      lines.push([idx + 1, e.key || "", status, w].map(Parsers.csvEscape).join(","));
+      lines.push([idx + 1, e.key || "", status, w].map((v) => Parsers.csvEscape(v)).join(","));
     });
     Utils.download(Utils.baseName(state.filename) + "-qa-raporu.csv", "\uFEFF" + lines.join("\r\n"), "text/csv;charset=utf-8");
   });

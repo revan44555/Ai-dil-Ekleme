@@ -97,6 +97,11 @@
       " Çözüm: GitHub Actions çeviri robotunu kullanın veya tarayıcıdan çalışan bir sağlayıcı seçin (Mistral/OpenAI). İnternet bağlantınızı da kontrol edin.";
   }
 
+  /* Prompt/sınıflandırma talimatı değiştiğinde bu sürümleri artırın: önbellek anahtarları
+     bağlam parmak izine bu sürümü de kattığı için eski çeviri/kararlar kabul edilmez. */
+  const PROMPT_VERSION = "tr-prompt-v2";
+  const CLASSIFY_VERSION = "cls-prompt-v1";
+
   // Tek API isteği için üst sınır: cevap vermeyen sağlayıcı tüm çeviriyi sonsuza dek kilitlemesin.
   const REQUEST_TIMEOUT_MS = 120000;
 
@@ -414,6 +419,8 @@
 
   const Translator = {
     PROVIDERS,
+    PROMPT_VERSION,
+    CLASSIFY_VERSION,
     buildSystemPrompt,
     listModels,
     translateBatch,
