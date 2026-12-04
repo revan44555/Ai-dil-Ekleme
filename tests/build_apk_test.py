@@ -362,8 +362,8 @@ ok("APK hattı Android arrays/plurals kaynaklarını çıkarıp geri yazar", tes
 
 ok("APK hattı strings.xml dışındaki values XML dosyalarını da tarar", test_extract_reads_separate_arrays_xml)
 
-print(f"{passed} test geçti.")
-
 ok("APK imzalama modu açıkça seçilmelidir", test_signing_requires_explicit_mode)
 ok("Özel keystore varlığı ve parolası doğrulanır", test_custom_keystore_must_exist_and_have_password)
 ok("apksigner env parola ve hata redaksiyonu", test_apksigner_env_password_and_redaction)
+
+print(f"{passed} test geçti.")
