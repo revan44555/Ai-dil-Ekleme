@@ -119,10 +119,10 @@ def inject_rows(decoded_dir: Path, rows: list[dict]) -> int:
     source_files = A.android_values_files(decoded_dir / "res")
     if not source_files:
         raise FileNotFoundError(f"Android values XML kaynakları bulunamadı: {decoded_dir / 'res' / 'values'}")
-    _source_values, metadata = A.parse_android_resource_files(source_files)
+    source_values, metadata = A.parse_android_resource_files(source_files)
 
     target = values_tr / "strings.xml"
-    existing: dict[str, str] = {}
+    existing: dict[str, str] = {key: value for key, (value, _translatable) in source_values.items()}
     if target.exists():
         old_values, old_metadata = A.parse_android_resources(target)
         existing = {key: value for key, (value, _translatable) in old_values.items()}
