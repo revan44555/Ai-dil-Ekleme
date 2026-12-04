@@ -263,7 +263,7 @@ def cmd_inject(args: argparse.Namespace) -> None:
     existing: dict[str, str] = {key: value for key, (value, _translatable) in source_values.items()}
     if target.exists():
         old_values, old_metadata = parse_android_resources(target)
-        existing = {key: value for key, (value, _translatable) in old_values.items()}
+        existing.update({key: value for key, (value, _translatable) in old_values.items()})
         metadata.update(old_metadata)
         print(f"Mevcut values-tr/strings.xml bulundu: {len(existing)} kayıt korunacak")
 
