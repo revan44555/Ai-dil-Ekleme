@@ -478,8 +478,11 @@ def apply_textasset_file(
     ]
     if not selected:
         raise ValueError("CSV'de çevrilmiş TextAsset satırı bulunamadı.")
-    if any(not str(row.get("object_id", "")).strip() for row in selected):
-        raise ValueError("TextAsset geri yazımı için CSV'de object_id zorunludur; eski CSV kullanılamaz.")
+    if any(
+        not str(row.get(field, "")).strip()
+        for row in selected for field in ("object_id", "source_path", "asset_name")
+    ):
+        raise ValueError("TextAsset geri yazımı için CSV'de object_id, source_path ve asset_name zorunludur; eski CSV kullanılamaz.")
 
     grouped: dict[tuple[str, str], list[dict[str, Any]]] = {}
     for row in selected:
