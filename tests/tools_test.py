@@ -29,7 +29,7 @@ def test_android_escape():
     assert A.android_escape("Ali'nin") == "Ali\\'nin"
     assert A.android_escape('Ve "kesme"') == 'Ve \\"kesme\\"'
     assert A.android_escape("a & b <c>") == "a &amp; b &lt;c&gt;"
-    assert A.android_escape("satır\nsonu") == "satır\nsonu"
+    assert A.android_escape("satır\nsonu") == "satır\\nsonu"
     assert A.android_escape(" x ").startswith('"')
 
 
