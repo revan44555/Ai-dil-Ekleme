@@ -282,6 +282,129 @@ def test_extended_csv_metadata():
         assert row["category"] == "ui"
 
 
+
+def test_unity_textasset_json_writeback():
+    import json
+    from types import SimpleNamespace
+
+    class FakeParsed:
+        def __init__(self):
+            self.m_Name = "dialogue.json"
+            self.m_Script = '{\\"intro\\": \\"Welcome\\", \\"items\\": [\\"Start\\"]}\\n'
+            self.saved = False
+        def save(self):
+            self.saved = True
+
+    parsed = FakeParsed()
+    class FakeObject:
+        type = SimpleNamespace(name="TextAsset")
+        path_id = 123
+        assets_file = SimpleNamespace(name="sharedassets0.assets")
+        def parse_as_object(self):
+            return parsed
+
+    fake_env = SimpleNamespace(objects=[FakeObject()], file=SimpleNamespace(save=lambda: b"UNITY-SAVED"))
+    old_module = sys.modules.get("UnityPy")
+    sys.modules["UnityPy"] = SimpleNamespace(load=lambda path: fake_env)
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            asset = Path(tmp) / "sharedassets0.assets"
+            asset.write_bytes(b"ORIGINAL")
+            stats = U.apply_textasset_file(asset, [{
+                "object_type": "TextAsset", "object_id": "123",
+                "source_path": "sharedassets0.assets", "asset_name": "dialogue.json",
+                "field_path": "$.intro", "source": "Welcome", "tr": "Hoş geldin",
+            }])
+            assert stats == {"updated_objects": 1, "updated_strings": 1}
+            assert parsed.saved is True
+            assert json.loads(parsed.m_Script)["intro"] == "Hoş geldin"
+            assert asset.read_bytes() == b"UNITY-SAVED"
+    finally:
+        if old_module is None:
+            sys.modules.pop("UnityPy", None)
+        else:
+            sys.modules["UnityPy"] = old_module
+
+
+def test_unity_textasset_writeback_rejects_stale_source_without_output():
+    from types import SimpleNamespace
+
+    class FakeParsed:
+        m_Name = "dialogue.json"
+        m_Script = '{"intro":"Welcome"}'
+        def save(self):
+            raise AssertionError("stale source must not save")
+
+    parsed = FakeParsed()
+    class FakeObject:
+        type = SimpleNamespace(name="TextAsset")
+        path_id = 77
+        assets_file = SimpleNamespace(name="sharedassets0.assets")
+        def parse_as_object(self):
+            return parsed
+
+    fake_env = SimpleNamespace(objects=[FakeObject()], file=SimpleNamespace(save=lambda: b"SHOULD-NOT-SAVE"))
+    old_module = sys.modules.get("UnityPy")
+    sys.modules["UnityPy"] = SimpleNamespace(load=lambda path: fake_env)
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            asset = Path(tmp) / "sharedassets0.assets"
+            asset.write_bytes(b"ORIGINAL")
+            try:
+                U.apply_textasset_file(asset, [{
+                    "object_type": "TextAsset", "object_id": "77",
+                    "source_path": "sharedassets0.assets", "asset_name": "dialogue.json",
+                    "field_path": "$.intro", "source": "Not the source", "tr": "Türkçe",
+                }])
+                assert False, "stale source must be rejected"
+            except ValueError as exc:
+                assert "kaynak metni değişmiş" in str(exc)
+            assert asset.read_bytes() == b"ORIGINAL"
+    finally:
+        if old_module is None:
+            sys.modules.pop("UnityPy", None)
+        else:
+            sys.modules["UnityPy"] = old_module
+
+
+def test_unity_textasset_plain_text_line_writeback():
+    from types import SimpleNamespace
+
+    class FakeParsed:
+        m_Name = "story.txt"
+        m_Script = "  Hello  \\r\\nWorld\\n"
+        def save(self):
+            self.saved = True
+
+    parsed = FakeParsed()
+    class FakeObject:
+        type = SimpleNamespace(name="TextAsset")
+        path_id = 88
+        assets_file = SimpleNamespace(name="dialogue.assets")
+        def parse_as_object(self):
+            return parsed
+
+    fake_env = SimpleNamespace(objects=[FakeObject()], file=SimpleNamespace(save=lambda: b"PATCHED"))
+    old_module = sys.modules.get("UnityPy")
+    sys.modules["UnityPy"] = SimpleNamespace(load=lambda path: fake_env)
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            asset = Path(tmp) / "dialogue.assets"
+            asset.write_bytes(b"ORIGINAL")
+            stats = U.apply_textasset_file(asset, [{
+                "object_type": "TextAsset", "object_id": "88",
+                "source_path": "dialogue.assets", "asset_name": "story.txt",
+                "field_path": "line[2]", "source": "World", "tr": "Dünya",
+            }])
+            assert stats["updated_strings"] == 1
+            assert parsed.m_Script == "  Hello  \\r\\nDünya\\n"
+    finally:
+        if old_module is None:
+            sys.modules.pop("UnityPy", None)
+        else:
+            sys.modules["UnityPy"] = old_module
+
+
 ok("Unity nesne alanlarında özyinelemeli metin toplama", test_recursive_unity_fields)
 ok("UnityPy TextAsset ve MonoBehaviour ayrıştırma", test_unitypy_textasset_and_monobehaviour)
 ok("AI oyun metni sınıflandırması", test_ai_candidate_classification)
@@ -294,3 +417,7 @@ ok("Android string-array/plurals çıkarma ve geri yazma", test_android_array_an
 ok("Android kaynak anahtarı uyumluluğu", test_android_resource_legacy_string_key)
 
 print(f"\n{passed} test geçti.")
+
+ok("Unity TextAsset JSON geri yazımı", test_unity_textasset_json_writeback)
+ok("Unity TextAsset kaynak uyuşmazlığında yazmayı durdurur", test_unity_textasset_writeback_rejects_stale_source_without_output)
+ok("Unity TextAsset TXT satır geri yazımı", test_unity_textasset_plain_text_line_writeback)
