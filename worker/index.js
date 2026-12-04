@@ -1,6 +1,6 @@
-/* Cloudflare Workers AI için CORS proxy'si.
-   Tarayıcı doğrudan api.cloudflare.com'a istek atamadığı için (CORS) çağrı bu Worker'dan geçer.
-   Cloudflare API token'ı Worker'ın gizli değişkeninde kalır; tarayıcıya gitmez.
+/* Cloudflare Workers AI ve NVIDIA NIM için CORS proxy'si.
+   Tarayıcı doğrudan bu sağlayıcıların adreslerine istek atamadığı için (CORS) çağrı bu Worker'dan geçer.
+   API anahtarları Worker'ın gizli değişkenlerinde kalır; tarayıcıya gitmez.
 
    Gerekli ayarlar (Worker → Settings → Variables and Secrets):
      CF_API_TOKEN     (Secret)  Account → Workers AI → Read izinli API token
@@ -8,11 +8,21 @@
      PROXY_KEY        (Secret)  Siteye gireceğiniz rastgele uzun şifre (sizin seçtiğiniz)
      ALLOWED_ORIGINS  (Text)    Virgülle ayrılmış site adresleri, örn. https://revan44555.github.io
      ALLOWED_MODELS   (Text)    İsteğe bağlı; virgülle model listesi (varsayılan: Gemma, Llama 4 Scout ve GLM 4.7 Flash)
+     NVIDIA_API_KEY   (Secret)  İsteğe bağlı; NVIDIA NIM anahtarı (yalnızca "X-Upstream: nvidia" istekleri için)
+     NVIDIA_MODELS    (Text)    İsteğe bağlı; NVIDIA için izinli modeller (varsayılan: Riva çeviri ve Nemotron Lightning)
+
+   Worker genel bir proxy değildir: her yol yalnızca sabit bir sağlayıcı adresine istek gönderir.
 */
 const DEFAULT_MODELS = [
   "@cf/google/gemma-4-26b-a4b-it",
   "@cf/meta/llama-4-scout-17b-16e-instruct",
   "@cf/zai-org/glm-4.7-flash"
+];
+
+const NVIDIA_URL = "https://integrate.api.nvidia.com/v1/chat/completions";
+const NVIDIA_DEFAULT_MODELS = [
+  "nvidia/riva-translate-4b-instruct-v2",
+  "nvidia/nemotron-3.5-lightning-30b-a3b"
 ];
 
 function list(value) {
@@ -24,7 +34,7 @@ function corsHeaders(origin, allowed) {
   return {
     "Access-Control-Allow-Origin": allow,
     "Access-Control-Allow-Methods": "POST, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type, Authorization",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Upstream",
     "Access-Control-Max-Age": "86400",
     "Vary": "Origin"
   };
@@ -44,13 +54,35 @@ export default {
     if (!env.PROXY_KEY || given !== env.PROXY_KEY) {
       return new Response("Geçersiz proxy şifresi.", { status: 401, headers });
     }
-    if (!env.CF_API_TOKEN || !env.CF_ACCOUNT_ID) {
-      return new Response("Worker ayarları eksik (CF_API_TOKEN / CF_ACCOUNT_ID).", { status: 500, headers });
-    }
 
     const body = await request.text();
     let model = "";
     try { model = String(JSON.parse(body).model || ""); } catch (e) { return new Response("Geçersiz JSON.", { status: 400, headers }); }
+
+    // NVIDIA yolu: "X-Upstream: nvidia" başlığıyla gelen istekler sabit NVIDIA adresine gider.
+    if ((request.headers.get("X-Upstream") || "") === "nvidia") {
+      if (!env.NVIDIA_API_KEY) return new Response("Worker ayarı eksik: NVIDIA_API_KEY.", { status: 500, headers });
+      const nvModels = list(env.NVIDIA_MODELS).length ? list(env.NVIDIA_MODELS) : NVIDIA_DEFAULT_MODELS;
+      if (!nvModels.includes(model)) {
+        return new Response(
+          "Bu NVIDIA modeli proxy üzerinden kullanılamaz: " + model + ". İzinli modeller: " + nvModels.join(", ") + ".",
+          { status: 403, headers }
+        );
+      }
+      const nv = await fetch(NVIDIA_URL, {
+        method: "POST",
+        headers: { "Authorization": "Bearer " + env.NVIDIA_API_KEY, "Content-Type": "application/json" },
+        body
+      });
+      return new Response(nv.body, {
+        status: nv.status,
+        headers: Object.assign({ "Content-Type": nv.headers.get("Content-Type") || "application/json" }, headers)
+      });
+    }
+
+    if (!env.CF_API_TOKEN || !env.CF_ACCOUNT_ID) {
+      return new Response("Worker ayarları eksik (CF_API_TOKEN / CF_ACCOUNT_ID).", { status: 500, headers });
+    }
     const models = list(env.ALLOWED_MODELS).length ? list(env.ALLOWED_MODELS) : DEFAULT_MODELS;
     if (!models.includes(model)) {
       // Not: ALLOWED_MODELS tanımlıysa varsayılan liste hiç kullanılmaz; yeni model eklerken

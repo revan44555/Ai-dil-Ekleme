@@ -202,6 +202,10 @@ bir CORS proxy'si olarak yayınlanır. Değişkenler (Cloudflare → Worker → 
   yalnızca o liste geçerlidir. Yeni model (ör. `@cf/zai-org/glm-4.7-flash`) eklerken değişkeni de güncelleyin
   ve worker'ı yeniden yayınlayın. Reddedilen istek `403` ve izinli modelleri listeleyen bir mesajla döner.
 - Kodu değiştirdiyseniz worker'ı **yeniden yayınlamadıkça** Cloudflare'deki sürüm eski kalır.
+- **NVIDIA yolu (isteğe bağlı):** İstek `X-Upstream: nvidia` başlığıyla gelirse sabit
+  `integrate.api.nvidia.com` adresine iletilir. Ek değişkenler: `NVIDIA_API_KEY` (secret, anahtar yalnızca
+  Worker'da durur) ve isteğe bağlı `NVIDIA_MODELS` (varsayılan: Riva çeviri ve Nemotron Lightning).
+  Worker genel bir proxy değildir; başka adreslere istek göndermez.
 
 ## 🔬 Model karşılaştırma
 

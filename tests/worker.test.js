@@ -133,3 +133,59 @@ test("ALLOWED_MODELS'a GLM eklenince iletilir (boşluklu virgüllü liste de ça
     assert.equal(calls(), 1);
   });
 });
+
+const NV_ENV = Object.assign({}, ENV, { NVIDIA_API_KEY: "nvapi-gizli" });
+const NV_BODY = JSON.stringify({ model: "nvidia/riva-translate-4b-instruct-v2", messages: [{ role: "user", content: "Merhaba" }] });
+
+test("NVIDIA yolu: sabit NVIDIA adresine, Worker'daki anahtarla iletilir", async () => {
+  const fetch = await handler();
+  const original = globalThis.fetch;
+  let seen = null;
+  globalThis.fetch = async (url, opts) => { seen = { url, opts }; return new Response("{\"choices\":[]}", { status: 200, headers: { "Content-Type": "application/json" } }); };
+  try {
+    const res = await fetch(req("POST", { Origin: GOOD_ORIGIN, Authorization: "Bearer site-sifresi-123", "X-Upstream": "nvidia", "Content-Type": "application/json" }, NV_BODY), NV_ENV);
+    assert.equal(res.status, 200);
+    assert.equal(seen.url, "https://integrate.api.nvidia.com/v1/chat/completions");
+    assert.equal(seen.opts.headers.Authorization, "Bearer nvapi-gizli");
+    assert.equal(res.headers.get("Access-Control-Allow-Origin"), GOOD_ORIGIN);
+  } finally { globalThis.fetch = original; }
+});
+
+test("NVIDIA yolu: izinli listede olmayan model reddedilir, upstream çağrılmaz", async () => {
+  const fetch = await handler();
+  const original = globalThis.fetch;
+  let called = false;
+  globalThis.fetch = async () => { called = true; return new Response("{}"); };
+  try {
+    const res = await fetch(req("POST", { Origin: GOOD_ORIGIN, Authorization: "Bearer site-sifresi-123", "X-Upstream": "nvidia" },
+      JSON.stringify({ model: "nvidia/baska-model", messages: [] })), NV_ENV);
+    assert.equal(res.status, 403);
+    assert.equal(called, false);
+  } finally { globalThis.fetch = original; }
+});
+
+test("NVIDIA yolu: NVIDIA_API_KEY yoksa 500 döner, anahtar istenmez", async () => {
+  const fetch = await handler();
+  const res = await fetch(req("POST", { Origin: GOOD_ORIGIN, Authorization: "Bearer site-sifresi-123", "X-Upstream": "nvidia" }, NV_BODY), ENV);
+  assert.equal(res.status, 500);
+});
+
+test("NVIDIA yolu: NVIDIA_MODELS tanımlıysa varsayılan liste yerine o kullanılır", async () => {
+  const fetch = await handler();
+  const original = globalThis.fetch;
+  globalThis.fetch = async () => new Response("{}", { status: 200, headers: { "Content-Type": "application/json" } });
+  try {
+    const env = Object.assign({}, NV_ENV, { NVIDIA_MODELS: "nvidia/ozel-model" });
+    const ok = await fetch(req("POST", { Origin: GOOD_ORIGIN, Authorization: "Bearer site-sifresi-123", "X-Upstream": "nvidia" },
+      JSON.stringify({ model: "nvidia/ozel-model", messages: [] })), env);
+    assert.equal(ok.status, 200);
+    const no = await fetch(req("POST", { Origin: GOOD_ORIGIN, Authorization: "Bearer site-sifresi-123", "X-Upstream": "nvidia" }, NV_BODY), env);
+    assert.equal(no.status, 403);
+  } finally { globalThis.fetch = original; }
+});
+
+test("CORS izin başlıkları X-Upstream'i kabul eder (tarayıcı ön kontrolü)", async () => {
+  const fetch = await handler();
+  const res = await fetch(req("OPTIONS", { Origin: GOOD_ORIGIN }), ENV);
+  assert.match(res.headers.get("Access-Control-Allow-Headers"), /X-Upstream/);
+});
