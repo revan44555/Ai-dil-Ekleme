@@ -35,7 +35,7 @@ def android_escape(value: str) -> str:
     s = s.replace("&", "&amp;")
     s = s.replace("<", "&lt;")
     s = s.replace(">", "&gt;")
-    s = s.replace("\n", "\n")
+    s = s.replace("\n", "\\n")
     s = s.replace("\t", "\\t")
     s = s.replace("'", "\\'")
     s = s.replace('"', '\\"')
@@ -48,7 +48,7 @@ ANDROID_UNESCAPE = re.compile(r"\\(.)")
 
 
 def android_unescape(value: str) -> str:
-    """Android kaçış dizilerini çözer (\n, \\t, \\', \\", \\\\).
+    """Android kaçış dizilerini çözer (\\n, \\t, \\', \\", \\\\).
     XML kaçışları (&amp; vb.) ElementTree tarafından zaten çözülür; bunlar çözülmez.
     Çözülmezse extract→inject döngüsünde metin çift kaçılır ve bozulur."""
     return ANDROID_UNESCAPE.sub(lambda m: {"n": "\n", "t": "\t"}.get(m.group(1), m.group(1)), value)
