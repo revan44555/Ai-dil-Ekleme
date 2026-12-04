@@ -413,14 +413,18 @@ def _replace_json_path(root: Any, field_path: str, source: str, target: str) -> 
     leaf = tokens[-1]
     if isinstance(leaf, int) and isinstance(parent, list) and leaf < len(parent):
         current = parent[leaf]
-        if not isinstance(current, str) or current != source:
+        if not isinstance(current, str) or current.strip() != source:
             raise ValueError(f"JSON kaynak metni değişmiş: {field_path}")
-        parent[leaf] = target
+        prefix = current[:len(current) - len(current.lstrip())]
+        suffix = current[len(current.rstrip()):]
+        parent[leaf] = prefix + target + suffix
     elif isinstance(leaf, str) and isinstance(parent, dict) and leaf in parent:
         current = parent[leaf]
-        if not isinstance(current, str) or current != source:
+        if not isinstance(current, str) or current.strip() != source:
             raise ValueError(f"JSON kaynak metni değişmiş: {field_path}")
-        parent[leaf] = target
+        prefix = current[:len(current) - len(current.lstrip())]
+        suffix = current[len(current.rstrip()):]
+        parent[leaf] = prefix + target + suffix
     else:
         raise ValueError(f"JSON alan yolu bulunamadı: {field_path}")
     return root
@@ -477,9 +481,10 @@ def apply_textasset_file(
     if any(not str(row.get("object_id", "")).strip() for row in selected):
         raise ValueError("TextAsset geri yazımı için CSV'de object_id zorunludur; eski CSV kullanılamaz.")
 
-    grouped: dict[str, list[dict[str, Any]]] = {}
+    grouped: dict[tuple[str, str], list[dict[str, Any]]] = {}
     for row in selected:
-        grouped.setdefault(str(row["object_id"]), []).append(row)
+        identity = (str(row.get("source_path", "")), str(row["object_id"]))
+        grouped.setdefault(identity, []).append(row)
 
     env = UnityPy.load(str(asset_path))
     updated_objects = 0
@@ -489,11 +494,11 @@ def apply_textasset_file(
         if str(getattr(getattr(obj, "type", None), "name", "")) != "TextAsset":
             continue
         object_id = str(getattr(obj, "path_id", "") or "")
-        object_rows = grouped.get(object_id)
-        if not object_rows:
-            continue
         assets_file = getattr(obj, "assets_file", None)
         source_path = str(getattr(assets_file, "name", "") or "")
+        object_rows = grouped.get((source_path, object_id))
+        if not object_rows:
+            continue
         try:
             parsed = obj.parse_as_object()
             asset_name = str(getattr(parsed, "m_Name", "") or "")
