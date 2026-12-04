@@ -185,6 +185,7 @@ def test_unitypy_textasset_and_monobehaviour():
     class FakeObject:
         def __init__(self, type_name, parsed):
             self.type = SimpleNamespace(name=type_name)
+            self.path_id = 456
             self.assets_file = SimpleNamespace(name="sharedassets0.assets", unity_version="2022.3")
             self.parsed = parsed
         def peek_name(self):
@@ -222,6 +223,9 @@ def test_unitypy_textasset_and_monobehaviour():
     assert "Health potion" in texts
     assert "QuestTable" not in texts
     assert stats["unitypy_objects"] == 2
+    textasset_row = next(row for row in collector.rows if row["object_type"] == "TextAsset")
+    assert textasset_row["object_id"] == "456"
+    assert textasset_row["container_path"] == "sharedassets0.assets"
 
 
 def test_ai_candidate_classification():
@@ -272,6 +276,7 @@ def test_extended_csv_metadata():
             "key": "a", "source": "Start", "tr": "Başlat",
             "source_path": "assets/sharedassets0.assets",
             "object_type": "TextAsset", "field_path": "$.button",
+            "object_id": "101", "container_path": "assets/sharedassets0.assets",
             "category": "ui", "confidence": "0.98",
         }], path)
         with path.open(newline="", encoding="utf-8-sig") as fh:
@@ -280,6 +285,8 @@ def test_extended_csv_metadata():
         assert row["tr"] == "Başlat"
         assert row["object_type"] == "TextAsset"
         assert row["category"] == "ui"
+        assert row["object_id"] == "101"
+        assert row["container_path"] == "assets/sharedassets0.assets"
 
 
 
@@ -416,8 +423,8 @@ ok("genişletilmiş CSV kaynak metaverisi", test_extended_csv_metadata)
 ok("Android string-array/plurals çıkarma ve geri yazma", test_android_array_and_plurals_roundtrip)
 ok("Android kaynak anahtarı uyumluluğu", test_android_resource_legacy_string_key)
 
-print(f"\n{passed} test geçti.")
-
 ok("Unity TextAsset JSON geri yazımı", test_unity_textasset_json_writeback)
 ok("Unity TextAsset kaynak uyuşmazlığında yazmayı durdurur", test_unity_textasset_writeback_rejects_stale_source_without_output)
 ok("Unity TextAsset TXT satır geri yazımı", test_unity_textasset_plain_text_line_writeback)
+
+print(f"\n{passed} test geçti.")
