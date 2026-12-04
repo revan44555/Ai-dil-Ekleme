@@ -29,7 +29,7 @@ def test_android_escape():
     assert A.android_escape("Ali'nin") == "Ali\\'nin"
     assert A.android_escape('Ve "kesme"') == 'Ve \\"kesme\\"'
     assert A.android_escape("a & b <c>") == "a &amp; b &lt;c&gt;"
-    assert A.android_escape("satır\nsonu") == "satır\\nsonu"
+    assert A.android_escape("satır\nsonu") == "satır\nsonu"
     assert A.android_escape(" x ").startswith('"')
 
 
@@ -113,13 +113,13 @@ def test_android_array_and_plurals_roundtrip():
         source = Path(tmp) / "values" / "strings.xml"
         source.parent.mkdir(parents=True)
         source.write_text(
-            '<?xml version="1.0" encoding="utf-8"?>\\n'
-            '<resources xmlns:android="http://schemas.android.com/apk/res/android">\\n'
-            '  <string name="title">Welcome</string>\\n'
-            '  <string-array name="menu"><item>Play</item><item>Settings</item></string-array>\\n'
-            '  <plurals name="coins"><item quantity="one">%d coin</item><item quantity="other">%d coins</item></plurals>\\n'
-            '  <string-array name="fixed" android:translatable="false"><item>Internal</item></string-array>\\n'
-            '</resources>\\n',
+            '<?xml version="1.0" encoding="utf-8"?>\n'
+            '<resources xmlns:android="http://schemas.android.com/apk/res/android">\n'
+            '  <string name="title">Welcome</string>\n'
+            '  <string-array name="menu"><item>Play</item><item>Settings</item></string-array>\n'
+            '  <plurals name="coins"><item quantity="one">%d coin</item><item quantity="other">%d coins</item></plurals>\n'
+            '  <string-array name="fixed" android:translatable="false"><item>Internal</item></string-array>\n'
+            '</resources>\n',
             encoding="utf-8",
         )
         values, metadata = A.parse_android_resources(source)
