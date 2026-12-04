@@ -620,19 +620,26 @@ def patch_textasset_rows(decoded_dir: Path, rows: list[dict[str, Any]]) -> dict[
     if not selected:
         raise ValueError("--unity-csv içinde çevrilmiş TextAsset satırı yok.")
     grouped: dict[str, list[dict[str, Any]]] = {}
+    skipped_unsupported = 0
     for row in selected:
         container = str(row.get("container_path", "")).replace("\\", "/").strip()
         if not container or Path(container).is_absolute() or re.match(r"^[A-Za-z]:/", container) or ".." in Path(container).parts:
             raise ValueError(f"CSV'de güvenli olmayan/eksik container_path: {container!r}")
         if Path(container).suffix.lower() != ".assets":
-            raise ValueError(
-                f"Unity geri yazımı şu anda yalnızca bağımsız .assets dosyalarında desteklenir: {container}. "
-                ".bundle/.unity3d dosyaları yalnızca çıkarılabilir, yeniden paketlenemez."
-            )
+            skipped_unsupported += 1
+            continue
         grouped.setdefault(container, []).append(row)
 
+    if not grouped:
+        raise ValueError(
+            "Geri yazılabilir Unity TextAsset bulunamadı: yalnızca bağımsız .assets dosyaları desteklenir; "
+            f"{skipped_unsupported} bundle/Unity3D satırı salt okunur."
+        )
     root = decoded_dir.resolve()
-    totals = {"updated_objects": 0, "updated_strings": 0, "files": 0}
+    totals = {
+        "updated_objects": 0, "updated_strings": 0, "files": 0,
+        "skipped_unsupported": skipped_unsupported,
+    }
     for container, file_rows in grouped.items():
         candidate = (root / Path(container)).resolve()
         if root not in candidate.parents and candidate != root:
