@@ -638,6 +638,27 @@ def test_unitypy_apk_extract_retains_actual_archive_member_path():
 
 
 
+
+def test_unity_textasset_writeback_rejects_bundle_repack():
+    with tempfile.TemporaryDirectory() as tmp:
+        bundle = Path(tmp) / "data.bundle"
+        bundle.write_bytes(b"UNITY-BUNDLE")
+        try:
+            U.apply_textasset_file(bundle, [{
+                "object_type": "TextAsset",
+                "object_id": "1",
+                "source_path": "data.bundle",
+                "asset_name": "strings.json",
+                "field_path": "$.start",
+                "source": "Start",
+                "tr": "Başlat",
+            }])
+            assert False, ".bundle dosyasına desteklenmeyen yeniden paketleme yapılmamalıydı"
+        except ValueError as exc:
+            assert "yalnızca bağımsız Unity .assets" in str(exc)
+
+
+ok("Unity bundle yeniden paketleme sınırı", test_unity_textasset_writeback_rejects_bundle_repack)
 ok("Unity TextAsset JSON geri yazımı", test_unity_textasset_json_writeback)
 ok("Unity TextAsset kaynak uyuşmazlığında yazmayı durdurur", test_unity_textasset_writeback_rejects_stale_source_without_output)
 ok("Unity TextAsset TXT satır geri yazımı", test_unity_textasset_plain_text_line_writeback)
