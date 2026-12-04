@@ -246,12 +246,21 @@ def run_pipeline(args: argparse.Namespace) -> None:
     out = Path(args.out)
     debug_signing = bool(getattr(args, "debug_signing", False))
     ks_arg = Path(args.ks) if getattr(args, "ks", None) else None
+    if debug_signing and ks_arg is not None:
+        sys.exit("Hata: --debug-signing ile --ks birlikte kullanılamaz.")
     if ks_arg is None and not debug_signing:
         sys.exit("Hata: imzalama anahtarı seçilmedi. Test için --debug-signing; dağıtım için --ks kullanın.")
-    if ks_arg is not None and not ks_arg.is_file() and not debug_signing:
+    if ks_arg is not None and not ks_arg.is_file():
         sys.exit(f"Hata: belirtilen keystore bulunamadı: {ks_arg}")
-    if ks_arg is not None and not debug_signing and not getattr(args, "ks_pass", None):
+    if ks_arg is not None and not getattr(args, "ks_pass", None):
         sys.exit("Hata: özel keystore için --ks-pass zorunludur (öneri: --ks-pass env:APK_KS_PASS).")
+    if ks_arg is not None:
+        try:
+            _apksigner_password(args.ks_pass)
+            if getattr(args, "ks_key_pass", None):
+                _apksigner_password(args.ks_key_pass)
+        except (ValueError, FileNotFoundError) as exc:
+            sys.exit(f"Hata: {exc}")
 
     missing = missing_tools(debug_signing=debug_signing)
     if missing:
