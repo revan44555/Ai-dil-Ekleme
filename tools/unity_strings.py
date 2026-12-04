@@ -588,6 +588,10 @@ def apply_textasset_file(
 
     if errors:
         raise ValueError("Unity TextAsset geri yazımı güvenli şekilde tamamlanamadı: " + "; ".join(errors[:8]))
+    if updated_objects != len(grouped):
+        raise ValueError(
+            f"Unity TextAsset kimlikleri tekil eşleşmedi: CSV={len(grouped)}, bulunan={updated_objects}."
+        )
     if updated_objects == 0:
         raise ValueError("CSV'deki object_id değerleri bu Unity varlık dosyasında eşleşmedi.")
 
