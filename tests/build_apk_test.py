@@ -127,7 +127,7 @@ def test_ensure_keystore_existing_and_generated():
             assert B.ensure_keystore(existing, "keytool") == existing
             assert calls == []  # mevcut keystore için keytool çalışmaz
             target = Path(tmp) / "yeni.keystore"
-            B.ensure_keystore(target, "keytool")
+            B.ensure_keystore(target, "keytool", debug_signing=True)
             assert calls and calls[0][0] == "keytool"
             assert "-alias" in calls[0] and "androiddebugkey" in calls[0]
     finally:
@@ -138,7 +138,9 @@ def test_missing_tools_lists_all():
     original_which = B.shutil.which
     B.shutil.which = lambda n: None
     try:
-        assert set(B.missing_tools()) >= {"apktool", "java", "keytool", "apksigner", "zipalign"}
+        assert set(B.missing_tools()) >= {"apktool", "java", "apksigner", "zipalign"}
+        assert "keytool" not in B.missing_tools()
+        assert "keytool" in B.missing_tools(debug_signing=True)
     finally:
         B.shutil.which = original_which
 
@@ -177,7 +179,7 @@ def test_full_pipeline_with_fake_toolchain(capsys=None):
 
     B.run = fake_run
     B.translate_rows = fake_translate
-    B.missing_tools = lambda: []
+    B.missing_tools = lambda **kw: []
     original_which = B.shutil.which
     B.shutil.which = lambda n: "/fake/bin/" + n
     try:
@@ -197,6 +199,7 @@ def test_full_pipeline_with_fake_toolchain(capsys=None):
             args.max_len = 0
             args.batch_size = 8
             args.ks = None
+            args.debug_signing = True
             args.ks_pass = None
             args.ks_alias = None
             args.ks_key_pass = None
@@ -219,7 +222,7 @@ def test_full_pipeline_with_fake_toolchain(capsys=None):
 
 
 def test_pipeline_missing_tools_exits():
-    B.missing_tools = lambda: ["apktool", "apksigner"]
+    B.missing_tools = lambda **kw: ["apktool", "apksigner"]
     try:
         with tempfile.TemporaryDirectory() as tmp:
             apk = Path(tmp) / "oyun.apk"
@@ -227,12 +230,15 @@ def test_pipeline_missing_tools_exits():
             args = type("Args", (), {})()
             args.apk = str(apk)
             args.out = ""
+            args.debug_signing = True
+            args.ks = None
+            args.ks_pass = None
             B.run_pipeline(args)
             assert False, "SystemExit beklenirdi"
     except SystemExit as e:
         assert "apktool" in str(e) and "apksigner" in str(e)
     finally:
-        B.missing_tools = lambda: [n for n in ["apktool", "java", "keytool", "apksigner"] if not __import__("shutil").which(n)]
+        B.missing_tools = lambda **kw: [n for n in ["apktool", "java", "apksigner"] if not __import__("shutil").which(n)]
 
 
 
@@ -288,6 +294,60 @@ def test_extract_reads_separate_arrays_xml():
         }
 
 
+
+def test_signing_requires_explicit_mode():
+    with tempfile.TemporaryDirectory() as tmp:
+        apk = Path(tmp) / "game.apk"
+        apk.write_bytes(b"fake")
+        args = type("Args", (), {})()
+        args.apk = str(apk)
+        args.out = str(Path(tmp) / "out.apk")
+        args.ks = None
+        args.debug_signing = False
+        try:
+            B.run_pipeline(args)
+            assert False, "imza modu seçilmeden devam etmemeliydi"
+        except SystemExit as e:
+            assert "--debug-signing" in str(e) and "--ks" in str(e)
+
+
+def test_custom_keystore_must_exist_and_have_password():
+    with tempfile.TemporaryDirectory() as tmp:
+        apk = Path(tmp) / "game.apk"
+        apk.write_bytes(b"fake")
+        args = type("Args", (), {})()
+        args.apk = str(apk)
+        args.out = str(Path(tmp) / "out.apk")
+        args.ks = str(Path(tmp) / "missing.jks")
+        args.debug_signing = False
+        args.ks_pass = "env:APK_KS_PASS"
+        try:
+            B.run_pipeline(args)
+            assert False, "olmayan keystore kabul edilmemeliydi"
+        except SystemExit as e:
+            assert "keystore bulunamadı" in str(e)
+
+
+def test_apksigner_env_password_and_redaction(monkeypatch=None):
+    import os
+    os.environ["AIDE_TEST_KS_PASS"] = "gizli-parola"
+    try:
+        assert B._apksigner_password("env:AIDE_TEST_KS_PASS") == "env:AIDE_TEST_KS_PASS"
+        try:
+            B._apksigner_password("env:AIDE_MISSING_PASS")
+            assert False, "olmayan env değişkeni reddedilmeli"
+        except ValueError as e:
+            assert "AIDE_MISSING_PASS" in str(e)
+        safe = B._redact_command([
+            "apksigner", "sign", "--ks-pass", "pass:gizli-parola",
+            "--key-pass", "env:AIDE_TEST_KS_PASS",
+        ])
+        assert "gizli-parola" not in " ".join(safe)
+        assert "<redacted>" in safe
+    finally:
+        os.environ.pop("AIDE_TEST_KS_PASS", None)
+
+
 ok("extract_rows: translatable=false dışlanır", test_extract_rows_filters_fixed)
 ok("extract_rows: strings.xml yoksa açık hata", test_extract_rows_missing_xml_exits)
 ok("CSV yaz/oku döngüsü (uyarı sütunu dahil)", test_csv_roundtrip_keeps_uyari)
@@ -303,3 +363,7 @@ ok("APK hattı Android arrays/plurals kaynaklarını çıkarıp geri yazar", tes
 ok("APK hattı strings.xml dışındaki values XML dosyalarını da tarar", test_extract_reads_separate_arrays_xml)
 
 print(f"{passed} test geçti.")
+
+ok("APK imzalama modu açıkça seçilmelidir", test_signing_requires_explicit_mode)
+ok("Özel keystore varlığı ve parolası doğrulanır", test_custom_keystore_must_exist_and_have_password)
+ok("apksigner env parola ve hata redaksiyonu", test_apksigner_env_password_and_redaction)
