@@ -66,6 +66,10 @@ MISTRAL_API_KEY=... python3 tools/unity_strings.py extract oyun.apk \
   --engine auto --ai --provider mistral --model mistral-small-latest \
   --min-confidence 0.60 -o adaylar.csv
 
+# Çevrilmiş Unity CSV'sini (tr sütunu doldurulmuş) APK derleme hattına geri yaz:
+python3 tools/build_tr_apk.py oyun.apk -o oyun-tr.apk --csv android-tr.csv \
+  --unity-csv adaylar-tr.csv --no-translate --ks oyun.jks --ks-pass env:APK_KS_PASS
+
 # UnityPy olmadan yalnızca APK içindeki yazdırılabilir metinleri tara
 python3 tools/unity_strings.py extract oyun.apk --engine heuristic -o ham-adaylar.csv
 
@@ -78,8 +82,11 @@ AI sınıflandırması için CLI tarafında NVIDIA_API_KEY, MISTRAL_API_KEY veya
 - UnityPy, APK/AssetBundle/SerializedFile yapısını açar; TextAsset ve MonoBehaviour alanlarını okur.
 - TypeTree dosyada yoksa isteğe bağlı TypeTreeGenerator, Mono DLL veya IL2CPP ikilisinden alan ağacını üretmeyi dener.
 - AI kaynak metnini değiştirmez; yalnızca adayın çevrilebilir olup olmadığını, kategorisini ve güven puanını döndürür.
-- Çıktı CSV'si kaynak yolu, nesne türü, alan yolu ve AI kararını korur.
-- Bu araç henüz Unity asset'lerine çeviriyi geri yazmaz, APK'yı yeniden paketlemez veya imzalamaz. AssetRipper ve Cpp2IL ayrı sonraki entegrasyon adımlarıdır.
+- Çıktı CSV'si kaynak yolu, nesne türü, alan yolu, `object_id`, `container_path` ve AI kararını korur; geri yazma bu kimliklerle kaynak dosyayı yeniden doğrular.
+- Unity TextAsset için sınırlı geri yazma eklendi: bağımsız `.assets` dosyalarındaki JSON alanları ve açıkça `.txt/.text` olan düz metin satırları, `container_path + object_id + SerializedFile + asset_name` eşleşmesiyle güncellenir.
+- `.bundle/.unity3d` dosyaları çıkarılabilir; ancak yeniden paketleme güvenli biçimde doğrulanmadığı için geri yazılmaz. Build raporunda salt okunur bırakılan satır sayısı bildirilir.
+- Unity geri yazımı yalnızca `--unity-csv` ile APK derleme hattına bağlanır; apktool'un çözdüğü bağımsız `.assets` dosyası doğrulanıp güncellenir, ardından APK yeniden paketlenir ve imzalanır.
+- MonoBehaviour, Unity Localization ScriptableObject tabloları, binary TextAsset ve belirsiz yapılandırılmış dosyalar henüz yazılmaz. Bu türler için AssetRipper/Cpp2IL ve türe özel yazıcılar ayrı sonraki aşamalardır.
 
 Android manifesti ve res/values/strings.xml için apktool kullanan araçlar:
 
@@ -197,7 +204,7 @@ sitedeki Kullanım Koşulları sekmesi ve [docs/unity-analiz.md](docs/unity-anal
 - [x] v3: UnityPy ile gerçek TextAsset/MonoBehaviour nesne çıkarımı + ham ikili tarama + AI aday sınıflandırması (tools/unity_strings.py)
 - [x] v4: Ek uyumu (agglutinasyon) yardımcısı (site + `js/suffix.js`)
 - [x] v4.5: Android tarafı uçtan uca otomasyon: AI çeviri + yeniden paketleme + zipalign + imzalama (`tools/build_tr_apk.py`)
-- [ ] v5: AssetRipper/Cpp2IL derin yedek analizi, Unity asset içeriğine güvenli geri yazma ve APK yeniden paketleme/imzalama
+- [ ] v5: MonoBehaviour ve Unity Localization tablo geri yazımı, AssetRipper/Cpp2IL derin yedek analizi, font/TMP kontrolü ve cihaz testleri
 
 ## ☁️ Cloudflare proxy (isteğe bağlı)
 

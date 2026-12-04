@@ -151,6 +151,7 @@ def test_full_pipeline_with_fake_toolchain(capsys=None):
     calls: list[list[str]] = []
     original_run, original_translate = B.run, B.translate_rows
     original_mkdtemp = B.tempfile.mkdtemp
+    original_patch_unity = B.patch_unity_rows
 
     def fake_run(cmd, **kw):
         calls.append(cmd)
@@ -181,6 +182,8 @@ def test_full_pipeline_with_fake_toolchain(capsys=None):
 
     B.run = fake_run
     B.translate_rows = fake_translate
+    unity_patch_calls = []
+    B.patch_unity_rows = lambda decoded, csv_path: (unity_patch_calls.append((decoded, csv_path)) or {"updated_strings": 2, "updated_objects": 1, "files": 1})
     B.missing_tools = lambda **kw: []
     original_which = B.shutil.which
     B.shutil.which = lambda n: "/fake/bin/" + n
@@ -191,10 +194,15 @@ def test_full_pipeline_with_fake_toolchain(capsys=None):
             apk = Path(tmp) / "oyun.apk"
             apk.write_bytes(b"PK\x03\x04fake")
             out = Path(tmp) / "oyun-tr.apk"
+            unity_csv_path = Path(tmp) / "unity.csv"
+            unity_csv_path.write_text("key,source,tr\ncandidate,Start,Başlat\n", encoding="utf-8")
             args = type("Args", (), {})()
             args.apk = str(apk)
             args.out = str(out)
             args.csv = None
+            unity_csv = Path(tmp) / "unity.csv"
+            unity_csv.write_text("key,source,tr\\na,Start,Başlat\\n", encoding="utf-8")
+            args.unity_csv = str(unity_csv)
             args.no_translate = False
             args.provider = "mistral"
             args.model = ""
@@ -219,10 +227,12 @@ def test_full_pipeline_with_fake_toolchain(capsys=None):
             verify_calls = [c for c in calls if Path(c[0]).name == "apksigner" and c[1] == "verify"]
             assert verify_calls, "apksigner verify çağrısı yok"
             assert any(Path(c[0]).name == "zipalign" for c in calls), "zipalign çağrısı yok"
+            assert unity_patch_calls and unity_patch_calls[0][1] == unity_csv, "Unity CSV geri yazımı çağrılmadı"
             assert not workdir_path.exists(), "geçici çalışma klasörü temizlenmedi"
     finally:
         B.run, B.translate_rows = original_run, original_translate
         B.tempfile.mkdtemp = original_mkdtemp
+        B.patch_unity_rows = original_patch_unity
         B.shutil.which = original_which
         Path("aide-debug.keystore").unlink(missing_ok=True)
 
@@ -385,6 +395,57 @@ def test_write_csv_creates_parent_directory():
         assert "Hoş geldin" in target.read_text(encoding="utf-8")
 
 
+
+def test_build_pipeline_unity_csv_wrapper():
+    import csv
+    import sys
+    from types import SimpleNamespace
+
+    class FakeParsed:
+        m_Name = "menu.json"
+        m_Script = '{"start":"Start"}'
+        def save(self):
+            pass
+
+    parsed = FakeParsed()
+    class FakeObject:
+        type = SimpleNamespace(name="TextAsset")
+        path_id = 321
+        assets_file = SimpleNamespace(name="sharedassets0.assets")
+        def parse_as_object(self):
+            return parsed
+
+    env = SimpleNamespace(objects=[FakeObject()], file=SimpleNamespace(save=lambda: b"PATCHED"))
+    old_module = sys.modules.get("UnityPy")
+    sys.modules["UnityPy"] = SimpleNamespace(load=lambda path: env)
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "decoded"
+            asset = root / "assets" / "bin" / "Data" / "sharedassets0.assets"
+            asset.parent.mkdir(parents=True)
+            asset.write_bytes(b"ORIGINAL")
+            csv_path = Path(tmp) / "unity.csv"
+            fields = ["key", "source", "tr", "source_path", "object_type", "field_path",
+                      "asset_name", "object_id", "container_path"]
+            with csv_path.open("w", newline="", encoding="utf-8-sig") as fh:
+                writer = csv.DictWriter(fh, fieldnames=fields)
+                writer.writeheader()
+                writer.writerow({
+                    "key": "candidate_000001", "source": "Start", "tr": "Başlat",
+                    "source_path": "sharedassets0.assets", "object_type": "TextAsset",
+                    "field_path": "$.start", "asset_name": "menu.json",
+                    "object_id": "321", "container_path": "assets/bin/Data/sharedassets0.assets",
+                })
+            stats = B.patch_unity_rows(root, csv_path)
+            assert stats == {"updated_objects": 1, "updated_strings": 1, "files": 1, "skipped_unsupported": 0}
+            assert asset.read_bytes() == b"PATCHED"
+    finally:
+        if old_module is None:
+            sys.modules.pop("UnityPy", None)
+        else:
+            sys.modules["UnityPy"] = old_module
+
+
 ok("extract_rows: translatable=false dışlanır", test_extract_rows_filters_fixed)
 ok("extract_rows: strings.xml yoksa açık hata", test_extract_rows_missing_xml_exits)
 ok("CSV yaz/oku döngüsü (uyarı sütunu dahil)", test_csv_roundtrip_keeps_uyari)
@@ -399,11 +460,89 @@ ok("APK hattı Android arrays/plurals kaynaklarını çıkarıp geri yazar", tes
 
 ok("APK hattı strings.xml dışındaki values XML dosyalarını da tarar", test_extract_reads_separate_arrays_xml)
 
+
+def test_unity_only_pipeline_builds_without_android_values():
+    calls: list[list[str]] = []
+    original_run = B.run
+    original_patch = B.patch_unity_rows
+    original_mkdtemp = B.tempfile.mkdtemp
+    original_which = B.shutil.which
+    original_missing = B.missing_tools
+
+    def fake_run(cmd, **kw):
+        calls.append(cmd)
+        tool = Path(cmd[0]).name
+        if tool == "apktool" and cmd[1] == "d":
+            out_dir = Path(cmd[cmd.index("-o") + 1])
+            data = out_dir / "assets" / "bin" / "Data"
+            data.mkdir(parents=True, exist_ok=True)
+            (data / "sharedassets0.assets").write_bytes(b"UNITY-ASSET")
+        elif tool == "apktool" and cmd[1] == "b":
+            Path(cmd[cmd.index("-o") + 1]).write_bytes(b"PK\\x03\\x04fake")
+        elif tool == "zipalign":
+            Path(cmd[-1]).write_bytes(Path(cmd[-2]).read_bytes())
+        elif tool == "keytool":
+            Path(cmd[cmd.index("-keystore") + 1]).write_text("test-key", encoding="utf-8")
+        elif tool == "apksigner" and cmd[1] == "sign":
+            Path(cmd[cmd.index("--out") + 1]).write_bytes(Path(cmd[-1]).read_bytes())
+
+    def fake_patch(decoded, csv_path):
+        assert (decoded / "assets/bin/Data/sharedassets0.assets").is_file()
+        assert csv_path.name == "unity-tr.csv"
+        return {"updated_objects": 1, "updated_strings": 2, "files": 1}
+
+    B.run = fake_run
+    B.patch_unity_rows = fake_patch
+    B.missing_tools = lambda **kw: []
+    B.shutil.which = lambda name: "/fake/bin/" + name
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            apk = root / "unity-game.apk"
+            apk.write_bytes(b"PK\\x03\\x04fake")
+            csv_path = root / "unity-tr.csv"
+            csv_path.write_text("key,source,tr\\na,Start,Başlat\\n", encoding="utf-8")
+            workdir = root / "work"
+            B.tempfile.mkdtemp = lambda prefix: str(workdir)
+            args = type("Args", (), {})()
+            args.apk = str(apk)
+            args.out = str(root / "build" / "unity-tr.apk")
+            args.csv = None
+            args.unity_csv = str(csv_path)
+            args.no_translate = True
+            args.provider = "mistral"
+            args.model = ""
+            args.glossary = ""
+            args.tone = ""
+            args.max_len = 0
+            args.batch_size = 8
+            args.ks = None
+            args.debug_signing = True
+            args.ks_pass = None
+            args.ks_alias = None
+            args.ks_key_pass = None
+            args.keep_workdir = False
+            B.run_pipeline(args)
+            assert Path(args.out).is_file()
+            assert not workdir.exists()
+            assert any(Path(call[0]).name == "apksigner" and call[1] == "verify" for call in calls)
+    finally:
+        B.run = original_run
+        B.patch_unity_rows = original_patch
+        B.tempfile.mkdtemp = original_mkdtemp
+        B.shutil.which = original_which
+        B.missing_tools = original_missing
+
+
+
 ok("APK imzalama modu açıkça seçilmelidir", test_signing_requires_explicit_mode)
 ok("Özel keystore varlığı ve parolası doğrulanır", test_custom_keystore_must_exist_and_have_password)
 ok("apksigner env parola ve hata redaksiyonu", test_apksigner_env_password_and_redaction)
 
+ok("Unity-only APK hattı Android values olmadan paketler", test_unity_only_pipeline_builds_without_android_values)
 ok("Araç zaman aşımı ve parola redaksiyonu", test_run_timeout_is_bounded_and_redacted)
 ok("CSV hedef klasörü otomatik oluşturulur", test_write_csv_creates_parent_directory)
+
+ok("APK hattı Unity CSV dosyasını TextAsset yazıcısına aktarır", test_build_pipeline_unity_csv_wrapper)
 
 print(f"{passed} test geçti.")

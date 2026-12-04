@@ -185,6 +185,7 @@ def test_unitypy_textasset_and_monobehaviour():
     class FakeObject:
         def __init__(self, type_name, parsed):
             self.type = SimpleNamespace(name=type_name)
+            self.path_id = 456
             self.assets_file = SimpleNamespace(name="sharedassets0.assets", unity_version="2022.3")
             self.parsed = parsed
         def peek_name(self):
@@ -210,7 +211,7 @@ def test_unitypy_textasset_and_monobehaviour():
     try:
         collector = U.CandidateCollector()
         stats = {}
-        U.extract_with_unitypy(Path("sample.apk"), collector, stats)
+        U.extract_with_unitypy(Path("sharedassets0.assets"), collector, stats)
     finally:
         if old_module is None:
             sys.modules.pop("UnityPy", None)
@@ -222,6 +223,9 @@ def test_unitypy_textasset_and_monobehaviour():
     assert "Health potion" in texts
     assert "QuestTable" not in texts
     assert stats["unitypy_objects"] == 2
+    textasset_row = next(row for row in collector.rows if row["object_type"] == "TextAsset")
+    assert textasset_row["object_id"] == "456"
+    assert textasset_row["container_path"] == "sharedassets0.assets"
 
 
 def test_ai_candidate_classification():
@@ -272,6 +276,7 @@ def test_extended_csv_metadata():
             "key": "a", "source": "Start", "tr": "Başlat",
             "source_path": "assets/sharedassets0.assets",
             "object_type": "TextAsset", "field_path": "$.button",
+            "object_id": "101", "container_path": "assets/sharedassets0.assets",
             "category": "ui", "confidence": "0.98",
         }], path)
         with path.open(newline="", encoding="utf-8-sig") as fh:
@@ -280,6 +285,284 @@ def test_extended_csv_metadata():
         assert row["tr"] == "Başlat"
         assert row["object_type"] == "TextAsset"
         assert row["category"] == "ui"
+        assert row["object_id"] == "101"
+        assert row["container_path"] == "assets/sharedassets0.assets"
+
+
+
+def test_unity_textasset_json_writeback():
+    import json
+    from types import SimpleNamespace
+
+    class FakeParsed:
+        def __init__(self):
+            self.m_Name = "dialogue.json"
+            self.m_Script = '{"intro": "Welcome", "items": ["Start"]}\n'
+            self.saved = False
+        def save(self):
+            self.saved = True
+
+    parsed = FakeParsed()
+    class FakeObject:
+        type = SimpleNamespace(name="TextAsset")
+        path_id = 123
+        assets_file = SimpleNamespace(name="sharedassets0.assets")
+        def parse_as_object(self):
+            return parsed
+
+    fake_env = SimpleNamespace(objects=[FakeObject()], file=SimpleNamespace(save=lambda: b"UNITY-SAVED"))
+    old_module = sys.modules.get("UnityPy")
+    sys.modules["UnityPy"] = SimpleNamespace(load=lambda path: fake_env)
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            asset = Path(tmp) / "sharedassets0.assets"
+            asset.write_bytes(b"ORIGINAL")
+            stats = U.apply_textasset_file(asset, [{
+                "object_type": "TextAsset", "object_id": "123",
+                "source_path": "sharedassets0.assets", "asset_name": "dialogue.json",
+                "field_path": "$.intro", "source": "Welcome", "tr": "Hoş geldin",
+            }])
+            assert stats == {"updated_objects": 1, "updated_strings": 1}
+            assert parsed.saved is True
+            assert json.loads(parsed.m_Script)["intro"] == "Hoş geldin"
+            assert asset.read_bytes() == b"UNITY-SAVED"
+    finally:
+        if old_module is None:
+            sys.modules.pop("UnityPy", None)
+        else:
+            sys.modules["UnityPy"] = old_module
+
+
+def test_unity_textasset_writeback_rejects_stale_source_without_output():
+    from types import SimpleNamespace
+
+    class FakeParsed:
+        m_Name = "dialogue.json"
+        m_Script = '{"intro":"Welcome"}'
+        def save(self):
+            raise AssertionError("stale source must not save")
+
+    parsed = FakeParsed()
+    class FakeObject:
+        type = SimpleNamespace(name="TextAsset")
+        path_id = 77
+        assets_file = SimpleNamespace(name="sharedassets0.assets")
+        def parse_as_object(self):
+            return parsed
+
+    fake_env = SimpleNamespace(objects=[FakeObject()], file=SimpleNamespace(save=lambda: b"SHOULD-NOT-SAVE"))
+    old_module = sys.modules.get("UnityPy")
+    sys.modules["UnityPy"] = SimpleNamespace(load=lambda path: fake_env)
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            asset = Path(tmp) / "sharedassets0.assets"
+            asset.write_bytes(b"ORIGINAL")
+            try:
+                U.apply_textasset_file(asset, [{
+                    "object_type": "TextAsset", "object_id": "77",
+                    "source_path": "sharedassets0.assets", "asset_name": "dialogue.json",
+                    "field_path": "$.intro", "source": "Not the source", "tr": "Türkçe",
+                }])
+                assert False, "stale source must be rejected"
+            except ValueError as exc:
+                assert "kaynak metni değişmiş" in str(exc)
+            assert asset.read_bytes() == b"ORIGINAL"
+    finally:
+        if old_module is None:
+            sys.modules.pop("UnityPy", None)
+        else:
+            sys.modules["UnityPy"] = old_module
+
+
+def test_unity_textasset_plain_text_line_writeback():
+    from types import SimpleNamespace
+
+    class FakeParsed:
+        m_Name = "story.txt"
+        m_Script = "  Hello  \r\nWorld\n"
+        def save(self):
+            self.saved = True
+
+    parsed = FakeParsed()
+    class FakeObject:
+        type = SimpleNamespace(name="TextAsset")
+        path_id = 88
+        assets_file = SimpleNamespace(name="dialogue.assets")
+        def parse_as_object(self):
+            return parsed
+
+    fake_env = SimpleNamespace(objects=[FakeObject()], file=SimpleNamespace(save=lambda: b"PATCHED"))
+    old_module = sys.modules.get("UnityPy")
+    sys.modules["UnityPy"] = SimpleNamespace(load=lambda path: fake_env)
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            asset = Path(tmp) / "dialogue.assets"
+            asset.write_bytes(b"ORIGINAL")
+            stats = U.apply_textasset_file(asset, [{
+                "object_type": "TextAsset", "object_id": "88",
+                "source_path": "dialogue.assets", "asset_name": "story.txt",
+                "field_path": "line[2]", "source": "World", "tr": "Dünya",
+            }])
+            assert stats["updated_strings"] == 1
+            assert parsed.m_Script == "  Hello  \r\nDünya\n"
+    finally:
+        if old_module is None:
+            sys.modules.pop("UnityPy", None)
+        else:
+            sys.modules["UnityPy"] = old_module
+
+
+
+def test_unity_textasset_patch_resolves_decoded_apk_member():
+    from types import SimpleNamespace
+
+    class FakeParsed:
+        m_Name = "menu.json"
+        m_Script = '{"start":"Start"}'
+        def save(self):
+            pass
+
+    parsed = FakeParsed()
+    class FakeObject:
+        type = SimpleNamespace(name="TextAsset")
+        path_id = 9
+        assets_file = SimpleNamespace(name="sharedassets0.assets")
+        def parse_as_object(self):
+            return parsed
+
+    env = SimpleNamespace(objects=[FakeObject()], file=SimpleNamespace(save=lambda: b"REPACKED"))
+    old_module = sys.modules.get("UnityPy")
+    sys.modules["UnityPy"] = SimpleNamespace(load=lambda path: env)
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            asset = root / "assets" / "bin" / "Data" / "sharedassets0.assets"
+            asset.parent.mkdir(parents=True)
+            asset.write_bytes(b"ORIGINAL")
+            stats = U.patch_textasset_rows(root, [{
+                "object_type": "TextAsset", "object_id": "9",
+                "source_path": "sharedassets0.assets", "asset_name": "menu.json",
+                "container_path": "assets/bin/Data/sharedassets0.assets",
+                "field_path": "$.start", "source": "Start", "tr": "Başlat",
+            }])
+            assert stats == {"updated_objects": 1, "updated_strings": 1, "files": 1, "skipped_unsupported": 0}
+            assert asset.read_bytes() == b"REPACKED"
+    finally:
+        if old_module is None:
+            sys.modules.pop("UnityPy", None)
+        else:
+            sys.modules["UnityPy"] = old_module
+
+
+def test_unity_textasset_patch_rejects_path_traversal():
+    with tempfile.TemporaryDirectory() as tmp:
+        try:
+            U.patch_textasset_rows(Path(tmp), [{
+                "object_type": "TextAsset", "object_id": "9",
+                "source_path": "sharedassets0.assets", "asset_name": "menu.json",
+                "container_path": "../outside.assets",
+                "field_path": "$.start", "source": "Start", "tr": "Başlat",
+            }])
+            assert False, "path traversal reddedilmeliydi"
+        except ValueError as exc:
+            assert "güvenli olmayan" in str(exc)
+
+
+
+def test_unitypy_apk_nested_asset_keeps_real_container_path():
+    import zipfile
+    from types import SimpleNamespace
+
+    class FakeParsed:
+        m_Name = "dialogue.json"
+        m_Script = '{"hello":"Welcome"}'
+
+    class FakeObject:
+        type = SimpleNamespace(name="TextAsset")
+        path_id = 456
+        assets_file = SimpleNamespace(name="sharedassets0.assets")
+        def peek_name(self):
+            return "dialogue.json"
+        def parse_as_object(self):
+            return FakeParsed()
+
+    root_env = SimpleNamespace(objects=[], files={}, typetree_generator=None)
+    nested_env = SimpleNamespace(objects=[FakeObject()], files={})
+    old_module = sys.modules.get("UnityPy")
+    sys.modules["UnityPy"] = SimpleNamespace(
+        load=lambda source: root_env if isinstance(source, str) else nested_env
+    )
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            apk = Path(tmp) / "game.apk"
+            with zipfile.ZipFile(apk, "w") as archive:
+                archive.writestr("assets/bin/Data/sharedassets0.assets", b"UNITY-DATA")
+            collector = U.CandidateCollector()
+            stats = {"unitypy_objects": 0, "unitypy_errors": 0, "unitypy_nested_files": 0}
+            U.extract_with_unitypy(apk, collector, stats)
+            row = next(row for row in collector.rows if row["object_type"] == "TextAsset")
+            assert row["container_path"] == "assets/bin/Data/sharedassets0.assets"
+            assert row["object_id"] == "456"
+            assert stats["unitypy_nested_files"] == 1
+    finally:
+        if old_module is None:
+            sys.modules.pop("UnityPy", None)
+        else:
+            sys.modules["UnityPy"] = old_module
+
+
+
+def test_unity_textasset_patch_skips_bundle_and_writes_standalone_assets():
+    from types import SimpleNamespace
+
+    class FakeParsed:
+        m_Name = "menu.json"
+        m_Script = '{"start":"Start"}'
+        def save(self):
+            pass
+
+    parsed = FakeParsed()
+    class FakeObject:
+        type = SimpleNamespace(name="TextAsset")
+        path_id = 9
+        assets_file = SimpleNamespace(name="sharedassets0.assets")
+        def parse_as_object(self):
+            return parsed
+
+    env = SimpleNamespace(objects=[FakeObject()], file=SimpleNamespace(save=lambda: b"REPACKED"))
+    old_module = sys.modules.get("UnityPy")
+    sys.modules["UnityPy"] = SimpleNamespace(load=lambda path: env)
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            asset = root / "assets" / "bin" / "Data" / "sharedassets0.assets"
+            asset.parent.mkdir(parents=True)
+            asset.write_bytes(b"ORIGINAL")
+            rows = [
+                {
+                    "object_type": "TextAsset", "object_id": "9",
+                    "source_path": "sharedassets0.assets", "asset_name": "menu.json",
+                    "container_path": "assets/bin/Data/sharedassets0.assets",
+                    "field_path": "$.start", "source": "Start", "tr": "Başlat",
+                },
+                {
+                    "object_type": "TextAsset", "object_id": "10",
+                    "source_path": "menu.bundle", "asset_name": "bundle-menu.json",
+                    "container_path": "assets/aa/menu.bundle",
+                    "field_path": "$.start", "source": "Start", "tr": "Başlat",
+                },
+            ]
+            stats = U.patch_textasset_rows(root, rows)
+            assert stats == {
+                "updated_objects": 1, "updated_strings": 1,
+                "files": 1, "skipped_unsupported": 1,
+            }
+            assert asset.read_bytes() == b"REPACKED"
+    finally:
+        if old_module is None:
+            sys.modules.pop("UnityPy", None)
+        else:
+            sys.modules["UnityPy"] = old_module
 
 
 ok("Unity nesne alanlarında özyinelemeli metin toplama", test_recursive_unity_fields)
@@ -292,5 +575,156 @@ ok("genişletilmiş CSV kaynak metaverisi", test_extended_csv_metadata)
 
 ok("Android string-array/plurals çıkarma ve geri yazma", test_android_array_and_plurals_roundtrip)
 ok("Android kaynak anahtarı uyumluluğu", test_android_resource_legacy_string_key)
+
+
+def test_unity_textasset_writeback_matches_extracted_zip_path():
+    from types import SimpleNamespace
+
+    class FakeParsed:
+        m_Name = "menu.json"
+        m_Script = '{"menu-title":"Start"}'
+        def save(self):
+            pass
+
+    parsed = FakeParsed()
+
+    class FakeObject:
+        type = SimpleNamespace(name="TextAsset")
+        path_id = 101
+        assets_file = SimpleNamespace(name="/tmp/decoded/assets/bin/Data/sharedassets0.assets")
+        def parse_as_object(self):
+            return parsed
+
+    env = SimpleNamespace(
+        objects=[FakeObject()],
+        file=SimpleNamespace(save=lambda: b"REPACKED"),
+    )
+    old_module = sys.modules.get("UnityPy")
+    sys.modules["UnityPy"] = SimpleNamespace(load=lambda path: env)
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            asset = Path(tmp) / "assets" / "bin" / "Data" / "sharedassets0.assets"
+            asset.parent.mkdir(parents=True)
+            asset.write_bytes(b"ORIGINAL")
+            result = U.apply_textasset_file(asset, [{
+                "object_type": "TextAsset",
+                "object_id": "101",
+                "source_path": "assets/bin/Data/sharedassets0.assets",
+                "asset_name": "menu.json",
+                "field_path": '$["menu-title"]',
+                "source": "Start",
+                "tr": "Başlat",
+            }])
+            assert result == {"updated_objects": 1, "updated_strings": 1}
+            assert parsed.m_Script == '{"menu-title": "Başlat"}'
+            assert asset.read_bytes() == b"REPACKED"
+    finally:
+        if old_module is None:
+            sys.modules.pop("UnityPy", None)
+        else:
+            sys.modules["UnityPy"] = old_module
+
+
+def test_unity_textasset_extract_uses_nested_apk_member_path():
+    from types import SimpleNamespace
+
+    parsed = SimpleNamespace(m_Name="lines.txt", m_Script="Hello")
+    obj = SimpleNamespace(
+        type=SimpleNamespace(name="TextAsset"),
+        path_id=55,
+        assets_file=SimpleNamespace(name="hash-of-bytes"),
+        peek_name=lambda: "lines.txt",
+        parse_as_object=lambda: parsed,
+    )
+    env = SimpleNamespace(objects=[obj])
+    collector = U.CandidateCollector()
+    U._extract_unity_environment(
+        env, "assets/bin/Data/sharedassets0.assets", collector,
+        {"unitypy_objects": 0, "unitypy_errors": 0},
+    )
+    assert collector.rows, f"aday bulunamadı; collector={collector.rows!r}"
+    assert collector.rows[0]["source_path"] == "sharedassets0.assets", f"source_path={collector.rows[0]!r}"
+    assert collector.rows[0]["container_path"] == "assets/bin/Data/sharedassets0.assets", f"container_path={collector.rows[0]!r}"
+
+
+
+
+def test_unitypy_apk_extract_retains_actual_archive_member_path():
+    from types import SimpleNamespace
+
+    parsed = SimpleNamespace(m_Name="dialogue.txt", m_Script="Welcome home")
+    obj = SimpleNamespace(
+        type=SimpleNamespace(name="TextAsset"),
+        path_id=900,
+        assets_file=SimpleNamespace(name="opaque-bytes-stream"),
+        peek_name=lambda: "dialogue.txt",
+        parse_as_object=lambda: parsed,
+    )
+    root_env = SimpleNamespace(objects=[], files={})
+    nested_env = SimpleNamespace(objects=[obj], files={})
+
+    old_module = sys.modules.get("UnityPy")
+    sys.modules["UnityPy"] = SimpleNamespace(
+        load=lambda value: root_env if isinstance(value, str) else nested_env
+    )
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            apk = Path(tmp) / "test.apk"
+            with __import__("zipfile").ZipFile(apk, "w") as archive:
+                archive.writestr("assets/bin/Data/sharedassets0.assets", b"fake-unity")
+            collector = U.CandidateCollector()
+            stats = {
+                "heuristic_files": 0, "scanned_bytes": 0, "skipped_large": 0,
+                "read_errors": 0, "unitypy_objects": 0, "unitypy_errors": 0,
+            }
+            U.extract_with_unitypy(apk, collector, stats)
+            assert len(collector.rows) == 1
+            row = collector.rows[0]
+            assert row["source_path"] == "sharedassets0.assets"
+            assert row["container_path"] == "assets/bin/Data/sharedassets0.assets"
+            assert row["object_id"] == "900"
+            assert stats["unitypy_nested_files"] == 1
+    finally:
+        if old_module is None:
+            sys.modules.pop("UnityPy", None)
+        else:
+            sys.modules["UnityPy"] = old_module
+
+
+
+
+def test_unity_textasset_writeback_rejects_bundle_repack():
+    with tempfile.TemporaryDirectory() as tmp:
+        bundle = Path(tmp) / "data.bundle"
+        bundle.write_bytes(b"UNITY-BUNDLE")
+        try:
+            U.apply_textasset_file(bundle, [{
+                "object_type": "TextAsset",
+                "object_id": "1",
+                "source_path": "data.bundle",
+                "asset_name": "strings.json",
+                "field_path": "$.start",
+                "source": "Start",
+                "tr": "Başlat",
+            }])
+            assert False, ".bundle dosyasına desteklenmeyen yeniden paketleme yapılmamalıydı"
+        except ValueError as exc:
+            assert "yalnızca bağımsız unity .assets" in str(exc).lower()
+
+
+ok("Unity bundle yeniden paketleme sınırı", test_unity_textasset_writeback_rejects_bundle_repack)
+ok("Unity TextAsset JSON geri yazımı", test_unity_textasset_json_writeback)
+ok("Unity TextAsset kaynak uyuşmazlığında yazmayı durdurur", test_unity_textasset_writeback_rejects_stale_source_without_output)
+ok("Unity TextAsset TXT satır geri yazımı", test_unity_textasset_plain_text_line_writeback)
+
+ok("Unity APK dosya yolu ile TextAsset eşleştirme", test_unity_textasset_patch_resolves_decoded_apk_member)
+ok("Unity CSV path traversal koruması", test_unity_textasset_patch_rejects_path_traversal)
+ok("UnityPy kaynak yolu ZIP→apktool eşleşmesi", test_unity_textasset_writeback_matches_extracted_zip_path)
+ok("Unity iç içe .assets dosya yolu metadata koruması", test_unity_textasset_extract_uses_nested_apk_member_path)
+ok("Unity APK ZIP üyesi yolu geri yazma için korunur", test_unitypy_apk_extract_retains_actual_archive_member_path)
+
+ok("Unity APK taramasında gerçek ZIP üye yolu korunur", test_unitypy_apk_nested_asset_keeps_real_container_path)
+
+ok("Unity bundle salt okunur kalırken bağımsız .assets yazılır", test_unity_textasset_patch_skips_bundle_and_writes_standalone_assets)
 
 print(f"\n{passed} test geçti.")

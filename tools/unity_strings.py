@@ -50,13 +50,13 @@ class CandidateCollector:
     def __init__(self, limit: int = MAX_CANDIDATES):
         self.limit = max(1, int(limit))
         self.rows: list[dict[str, Any]] = []
-        self.seen: set[tuple[str, str, str]] = set()
+        self.seen: set[tuple[str, str, str, str]] = set()
         self.skipped = 0
 
     def add(
         self, value: Any, source_path: str, object_type: str,
         field_path: str = "", candidate_kind: str = "string",
-        asset_name: str = "",
+        asset_name: str = "", object_id: str = "", container_path: str = "",
     ) -> None:
         if len(self.rows) >= self.limit:
             self.skipped += 1
@@ -66,7 +66,7 @@ class CandidateCollector:
         text = value.replace("\x00", "").strip()
         if not is_candidate_text(text):
             return
-        identity = (source_path, field_path, text)
+        identity = (container_path or source_path, object_id, field_path, text)
         if identity in self.seen:
             return
         self.seen.add(identity)
@@ -78,6 +78,8 @@ class CandidateCollector:
             "object_type": object_type,
             "field_path": field_path,
             "asset_name": asset_name,
+            "object_id": object_id,
+            "container_path": container_path,
             "candidate_kind": candidate_kind,
             "category": "",
             "confidence": "",
@@ -128,11 +130,12 @@ def looks_like_game_text(text: str) -> bool:
 def _recursive_strings(
     value: Any, collector: CandidateCollector, source_path: str,
     object_type: str, field_path: str, asset_name: str, depth: int = 0,
+    object_id: str = "", container_path: str = "",
 ) -> None:
     if depth > 18 or len(collector.rows) >= collector.limit:
         return
     if isinstance(value, str):
-        collector.add(value, source_path, object_type, field_path, "serialized-field", asset_name)
+        collector.add(value, source_path, object_type, field_path, "serialized-field", asset_name, object_id, container_path)
     elif isinstance(value, dict):
         for key, item in value.items():
             name = str(key)
@@ -142,16 +145,19 @@ def _recursive_strings(
                 "m_guid", "m_type", "m_hideflags",
             }:
                 continue
-            next_path = f"{field_path}.{name}" if field_path else name
-            _recursive_strings(item, collector, source_path, object_type, next_path, asset_name, depth + 1)
+            if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", name):
+                next_path = f"{field_path}.{name}" if field_path else name
+            else:
+                next_path = f"{field_path}[{json.dumps(name, ensure_ascii=False)}]" if field_path else json.dumps(name, ensure_ascii=False)
+            _recursive_strings(item, collector, source_path, object_type, next_path, asset_name, depth + 1, object_id, container_path)
     elif isinstance(value, (list, tuple)):
         for index, item in enumerate(value):
-            _recursive_strings(item, collector, source_path, object_type, f"{field_path}[{index}]", asset_name, depth + 1)
+            _recursive_strings(item, collector, source_path, object_type, f"{field_path}[{index}]", asset_name, depth + 1, object_id, container_path)
 
 
 def _extract_text_blob(
     text: str, collector: CandidateCollector, source_path: str,
-    object_type: str, asset_name: str = "",
+    object_type: str, asset_name: str = "", object_id: str = "", container_path: str = "",
 ) -> None:
     if not text:
         return
@@ -161,12 +167,12 @@ def _extract_text_blob(
     if stripped[:1] in ("{", "["):
         try:
             parsed = json.loads(stripped)
-            _recursive_strings(parsed, collector, source_path, object_type, "$", asset_name)
+            _recursive_strings(parsed, collector, source_path, object_type, "$", asset_name, object_id=object_id, container_path=container_path)
             return
         except (json.JSONDecodeError, RecursionError):
             pass
     for index, line in enumerate(text.splitlines()):
-        collector.add(line, source_path, object_type, f"line[{index + 1}]", "text-line", asset_name)
+        collector.add(line, source_path, object_type, f"line[{index + 1}]", "text-line", asset_name, object_id, container_path)
 
 
 def _zip_member_worth_scanning(name: str) -> bool:
@@ -283,8 +289,18 @@ def _extract_unity_environment(
         type_name = str(getattr(getattr(obj, "type", None), "name", "Unknown"))
         try:
             assets_file = getattr(obj, "assets_file", None)
-            asset_path = str(getattr(assets_file, "name", "") or fallback_path)
+            raw_source_path = str(getattr(assets_file, "name", "") or fallback_path)
+            fallback_suffix = Path(fallback_path.lower()).suffix
+            source_path = (
+                Path(fallback_path.replace("\\", "/")).name
+                if fallback_suffix in {".assets", ".bundle", ".unity3d"}
+                else Path(raw_source_path.replace("\\", "/")).name
+            )
             asset_name = ""
+            object_id = str(getattr(obj, "path_id", "") or "")
+            container_path = fallback_path if fallback_suffix not in {".apk", ".zip", ".obb"} else source_path
+            if Path(container_path).is_absolute():
+                container_path = Path(container_path).name
             try:
                 asset_name = str(obj.peek_name() or "")
             except Exception:
@@ -294,8 +310,11 @@ def _extract_unity_environment(
                 asset_name = str(getattr(parsed, "m_Name", asset_name) or asset_name)
                 script = getattr(parsed, "m_Script", "")
                 if isinstance(script, bytes):
-                    script = script.decode("utf-8", errors="replace")
-                _extract_text_blob(str(script or ""), collector, asset_path, "TextAsset", asset_name)
+                    script = script.decode("utf-8", errors="surrogateescape")
+                _extract_text_blob(
+                    str(script or ""), collector, source_path, "TextAsset", asset_name,
+                    object_id=object_id, container_path=container_path,
+                )
             elif type_name == "MonoBehaviour":
                 try:
                     tree = obj.parse_as_dict()
@@ -304,7 +323,7 @@ def _extract_unity_environment(
                     tree = vars(parsed) if hasattr(parsed, "__dict__") else {}
                 if isinstance(tree, dict):
                     asset_name = str(tree.get("m_Name") or asset_name)
-                    _recursive_strings(tree, collector, asset_path, "MonoBehaviour", "$", asset_name)
+                    _recursive_strings(tree, collector, source_path, "MonoBehaviour", "$", asset_name, object_id=object_id, container_path=container_path)
         except Exception:
             stats["unitypy_errors"] += 1
         if len(collector.rows) >= collector.limit:
@@ -318,23 +337,21 @@ def extract_with_unitypy(path: Path, collector: CandidateCollector, stats: dict[
     except ImportError as exc:
         raise RuntimeError("UnityPy kurulu değil. requirements-unity.txt dosyasını kurun.") from exc
 
-    root_env = UnityPy.load(str(path))
-    _try_attach_typetree_generator(root_env, path, stats)
-    stats["unitypy_objects"] = 0
-    stats["unitypy_errors"] = 0
-    stats["unitypy_nested_files"] = 0
-    _extract_unity_environment(root_env, path.name, collector, stats)
-    stats["unity_version"] = _get_unity_version(root_env)
-    stats["unitypy_files"] = len(getattr(root_env, "files", {}) or {})
+    # Root APK/ZIP loading supplies game assemblies for TypeTree generation. For writable
+    # candidates, inspect each actual archive member separately so CSV keeps the real
+    # container path and can later map it back to apktool's decoded tree.
+    if path.suffix.lower() in {".apk", ".zip", ".obb"}:
+        root_env = UnityPy.load(str(path))
+        _try_attach_typetree_generator(root_env, path, stats)
+        root_generator = getattr(root_env, "typetree_generator", None)
+        stats["unitypy_objects"] = 0
+        stats["unitypy_errors"] = 0
+        stats["unitypy_nested_files"] = 0
+        stats["unitypy_files"] = len(getattr(root_env, "files", {}) or {})
+        stats["unity_version"] = _get_unity_version(root_env)
 
-    # APK bir ZIP kapsayıcısıdır. Unity verisi ayrıca gömülü .assets/.bundle dosyalarında
-    # bulunabilir; bunları UnityPy'ye bağımsız stream olarak da yükle.
-    if path.suffix.lower() not in {".apk", ".zip", ".obb"} or len(collector.rows) >= collector.limit:
-        return
-    nested_suffixes = {".assets", ".bundle", ".unity3d"}
-    nested_total = 0
-    root_generator = getattr(root_env, "typetree_generator", None)
-    try:
+        nested_suffixes = {".assets", ".bundle", ".unity3d"}
+        nested_total = 0
         with zipfile.ZipFile(path) as archive:
             for info in archive.infolist():
                 if info.is_dir() or Path(info.filename.lower()).suffix not in nested_suffixes:
@@ -357,8 +374,295 @@ def extract_with_unitypy(path: Path, collector: CandidateCollector, stats: dict[
                     stats["unitypy_errors"] += 1
                 if len(collector.rows) >= collector.limit:
                     break
-    except (OSError, zipfile.BadZipFile):
-        pass
+        return
+
+    root_env = UnityPy.load(str(path))
+    _try_attach_typetree_generator(root_env, path, stats)
+    stats["unitypy_objects"] = 0
+    stats["unitypy_errors"] = 0
+    stats["unitypy_nested_files"] = 0
+    _extract_unity_environment(root_env, path.name, collector, stats)
+    stats["unity_version"] = _get_unity_version(root_env)
+    stats["unitypy_files"] = len(getattr(root_env, "files", {}) or {})
+
+
+
+def _json_path_tokens(field_path: str) -> list[str | int]:
+    """Bu aracın ürettiği güvenli JSON path biçimini token'lara ayırır."""
+    if field_path == "$":
+        return []
+    if not field_path.startswith("$"):
+        raise ValueError(f"Desteklenmeyen JSON alan yolu: {field_path}")
+    tokens: list[str | int] = []
+    index = 1
+    while index < len(field_path):
+        if field_path[index] == ".":
+            match = re.match(r"[A-Za-z_][A-Za-z0-9_]*", field_path[index + 1:])
+            if not match:
+                raise ValueError(f"Güvenli olmayan JSON alan adı: {field_path}")
+            tokens.append(match.group(0))
+            index += len(match.group(0)) + 1
+        elif field_path[index] == "[":
+            if index + 1 < len(field_path) and field_path[index + 1] == '"':
+                key, consumed = json.JSONDecoder().raw_decode(field_path[index + 1:])
+                if not isinstance(key, str) or index + 1 + consumed >= len(field_path) or field_path[index + 1 + consumed] != "]":
+                    raise ValueError(f"Geçersiz JSON nesne anahtarı: {field_path}")
+                tokens.append(key)
+                index += consumed + 2
+            else:
+                match = re.match(r"\[(\d+)\]", field_path[index:])
+                if not match:
+                    raise ValueError(f"Geçersiz JSON dizi indeksi: {field_path}")
+                tokens.append(int(match.group(1)))
+                index += len(match.group(0))
+        else:
+            raise ValueError(f"Desteklenmeyen JSON alan yolu: {field_path}")
+    return tokens
+
+
+def _replace_json_path(root: Any, field_path: str, source: str, target: str) -> Any:
+    tokens = _json_path_tokens(field_path)
+    if not tokens:
+        if not isinstance(root, str) or root.strip() != source:
+            raise ValueError(f"JSON kök metni kaynakla eşleşmiyor: {field_path}")
+        return target
+    parent = root
+    for token in tokens[:-1]:
+        if isinstance(token, int) and isinstance(parent, list) and token < len(parent):
+            parent = parent[token]
+        elif isinstance(token, str) and isinstance(parent, dict) and token in parent:
+            parent = parent[token]
+        else:
+            raise ValueError(f"JSON alan yolu bulunamadı: {field_path}")
+    leaf = tokens[-1]
+    if isinstance(leaf, int) and isinstance(parent, list) and leaf < len(parent):
+        current = parent[leaf]
+        if not isinstance(current, str) or current.strip() != source:
+            raise ValueError(f"JSON kaynak metni değişmiş: {field_path}")
+        prefix = current[:len(current) - len(current.lstrip())]
+        suffix = current[len(current.rstrip()):]
+        parent[leaf] = prefix + target + suffix
+    elif isinstance(leaf, str) and isinstance(parent, dict) and leaf in parent:
+        current = parent[leaf]
+        if not isinstance(current, str) or current.strip() != source:
+            raise ValueError(f"JSON kaynak metni değişmiş: {field_path}")
+        prefix = current[:len(current) - len(current.lstrip())]
+        suffix = current[len(current.rstrip()):]
+        parent[leaf] = prefix + target + suffix
+    else:
+        raise ValueError(f"JSON alan yolu bulunamadı: {field_path}")
+    return root
+
+
+def _replace_plain_text_lines(script: str, rows: list[dict[str, Any]]) -> tuple[str, int]:
+    lines = script.splitlines(keepends=True)
+    changed = 0
+    for row in rows:
+        match = re.fullmatch(r"line\[(\d+)\]", str(row.get("field_path", "")))
+        if not match:
+            raise ValueError("Düz metin TextAsset için yalnızca line[n] alanları desteklenir.")
+        index = int(match.group(1)) - 1
+        if index < 0 or index >= len(lines):
+            raise ValueError(f"TextAsset satırı bulunamadı: {row.get('field_path')}")
+        line = lines[index]
+        ending = "\r\n" if line.endswith("\r\n") else "\n" if line.endswith("\n") else "\r" if line.endswith("\r") else ""
+        body = line[:-len(ending)] if ending else line
+        source = str(row.get("source", ""))
+        target = str(row.get("tr") or row.get("target") or "")
+        if body.strip() != source:
+            raise ValueError(f"TextAsset kaynak satırı değişmiş: {row.get('field_path')}")
+        prefix = body[:len(body) - len(body.lstrip())]
+        suffix = body[len(body.rstrip()):]
+        lines[index] = prefix + target + suffix + ending
+        changed += 1
+    return "".join(lines), changed
+
+
+
+def _unity_source_path_matches(recorded: str, actual: str) -> bool:
+    """ZIP içindeki kaynak yolunu apktool çözümlemesindeki tam dosya yoluyla eşleştir."""
+    expected = recorded.replace("\\", "/").strip().lstrip("./")
+    current = actual.replace("\\", "/").strip()
+    if not expected or not current:
+        return False
+    return (
+        current == expected
+        or current.endswith("/" + expected)
+        or expected.endswith("/" + current)
+        or Path(current).name == Path(expected).name
+    )
+
+
+def apply_textasset_file(
+    asset_path: Path,
+    rows: list[dict[str, Any]],
+    out_path: Path | None = None,
+) -> dict[str, int]:
+    """UnityPy ile yalnızca kimliği doğrulanan TextAsset JSON/TXT metinlerini değiştirir.
+
+    MonoBehaviour, binary TextAsset ve tanınmayan yapılandırılmış metinler bilerek yazılmaz.
+    Herhangi bir kaynak eşleşmezse çıktı dosyası değiştirilmeden hata verir.
+    """
+    if not asset_path.is_file():
+        raise FileNotFoundError(f"Unity varlık dosyası bulunamadı: {asset_path}")
+    if asset_path.suffix.lower() != ".assets":
+        raise ValueError(
+            f"Yalnızca bağımsız Unity .assets dosyalarına geri yazma desteklenir: {asset_path.name}. "
+            ".bundle/.unity3d kapsayıcılarını yeniden paketleme henüz desteklenmiyor."
+        )
+    try:
+        import UnityPy  # type: ignore
+    except ImportError as exc:
+        raise RuntimeError("UnityPy kurulu değil. requirements-unity.txt dosyasını kurun.") from exc
+
+    selected = [
+        row for row in rows
+        if str(row.get("object_type", "")) == "TextAsset"
+        and str(row.get("tr") or row.get("target") or "").strip()
+    ]
+    if not selected:
+        raise ValueError("CSV'de çevrilmiş TextAsset satırı bulunamadı.")
+    if any(
+        not str(row.get(field, "")).strip()
+        for row in selected for field in ("object_id", "source_path", "asset_name")
+    ):
+        raise ValueError("TextAsset geri yazımı için CSV'de object_id, source_path ve asset_name zorunludur; eski CSV kullanılamaz.")
+
+    grouped: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    for row in selected:
+        identity = (str(row.get("source_path", "")), str(row["object_id"]))
+        grouped.setdefault(identity, []).append(row)
+
+    env = UnityPy.load(str(asset_path))
+    updated_objects = 0
+    updated_strings = 0
+    errors: list[str] = []
+    for obj in env.objects:
+        if str(getattr(getattr(obj, "type", None), "name", "")) != "TextAsset":
+            continue
+        object_id = str(getattr(obj, "path_id", "") or "")
+        assets_file = getattr(obj, "assets_file", None)
+        source_path = str(getattr(assets_file, "name", "") or "")
+        object_rows = [
+            row for (recorded_path, recorded_id), grouped_rows in grouped.items()
+            if recorded_id == object_id and _unity_source_path_matches(recorded_path, source_path)
+            for row in grouped_rows
+        ]
+        if not object_rows:
+            continue
+        try:
+            parsed = obj.parse_as_object()
+            asset_name = str(getattr(parsed, "m_Name", "") or "")
+            for row in object_rows:
+                if row.get("source_path") and not _unity_source_path_matches(str(row["source_path"]), source_path):
+                    raise ValueError(f"SerializedFile uyuşmuyor: {source_path}")
+                if row.get("asset_name") and str(row["asset_name"]) != asset_name:
+                    raise ValueError(f"TextAsset adı uyuşmuyor: {asset_name}")
+            script_value = getattr(parsed, "m_Script", "")
+            was_bytes = isinstance(script_value, bytes)
+            script = script_value.decode("utf-8", errors="surrogateescape") if was_bytes else str(script_value or "")
+            if "\x00" in script or "\ufffd" in script:
+                raise ValueError("Binary veya bozuk UTF-8 TextAsset geri yazımına kapalıdır.")
+            bom = "\ufeff" if script.startswith("\ufeff") else ""
+            content = script[len(bom):]
+            try:
+                document = json.loads(content)
+            except (json.JSONDecodeError, RecursionError):
+                if Path(asset_name).suffix.lower() not in {".txt", ".text"}:
+                    raise ValueError(
+                        f"{asset_name or object_id}: yalnızca JSON veya açıkça .txt/.text olan TextAsset yazılabilir."
+                    )
+                updated_text, count = _replace_plain_text_lines(content, object_rows)
+            else:
+                for row in object_rows:
+                    document = _replace_json_path(
+                        document, str(row.get("field_path", "")),
+                        str(row.get("source", "")), str(row.get("tr") or row.get("target") or ""),
+                    )
+                indent = 2 if "\n  " in content else 4 if "\n    " in content else None
+                updated_text = json.dumps(document, ensure_ascii=False, indent=indent)
+                if content.endswith("\n"):
+                    updated_text += "\n"
+                count = len(object_rows)
+            parsed.m_Script = (bom + updated_text).encode("utf-8", "surrogateescape") if was_bytes else bom + updated_text
+            parsed.save()
+            updated_objects += 1
+            updated_strings += count
+        except Exception as exc:
+            errors.append(f"object_id={object_id}: {exc}")
+
+    if errors:
+        raise ValueError("Unity TextAsset geri yazımı güvenli şekilde tamamlanamadı: " + "; ".join(errors[:8]))
+    if updated_objects != len(grouped):
+        raise ValueError(
+            f"Unity TextAsset kimlikleri tekil eşleşmedi: CSV={len(grouped)}, bulunan={updated_objects}."
+        )
+    if updated_objects == 0:
+        raise ValueError("CSV'deki object_id değerleri bu Unity varlık dosyasında eşleşmedi.")
+
+    saved = env.file.save()
+    destination = out_path or asset_path
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    temporary = destination.with_name(destination.name + ".aide-tmp")
+    temporary.write_bytes(bytes(saved))
+    temporary.replace(destination)
+    return {"updated_objects": updated_objects, "updated_strings": updated_strings}
+
+
+
+def patch_textasset_rows(decoded_dir: Path, rows: list[dict[str, Any]]) -> dict[str, int]:
+    """Apktool'un çözülmüş APK klasöründe CSV ile işaretlenen TextAsset dosyalarını günceller."""
+    selected = [
+        row for row in rows
+        if str(row.get("object_type", "")) == "TextAsset"
+        and str(row.get("tr") or row.get("target") or "").strip()
+    ]
+    if not selected:
+        raise ValueError("--unity-csv içinde çevrilmiş TextAsset satırı yok.")
+    grouped: dict[str, list[dict[str, Any]]] = {}
+    skipped_unsupported = 0
+    for row in selected:
+        container = str(row.get("container_path", "")).replace("\\", "/").strip()
+        if not container or Path(container).is_absolute() or re.match(r"^[A-Za-z]:/", container) or ".." in Path(container).parts:
+            raise ValueError(f"CSV'de güvenli olmayan/eksik container_path: {container!r}")
+        if Path(container).suffix.lower() != ".assets":
+            skipped_unsupported += 1
+            continue
+        grouped.setdefault(container, []).append(row)
+
+    if not grouped:
+        raise ValueError(
+            "Geri yazılabilir Unity TextAsset bulunamadı: yalnızca bağımsız .assets dosyaları desteklenir; "
+            f"{skipped_unsupported} bundle/Unity3D satırı salt okunur."
+        )
+    root = decoded_dir.resolve()
+    totals = {
+        "updated_objects": 0, "updated_strings": 0, "files": 0,
+        "skipped_unsupported": skipped_unsupported,
+    }
+    for container, file_rows in grouped.items():
+        candidate = (root / Path(container)).resolve()
+        if root not in candidate.parents and candidate != root:
+            raise ValueError(f"APK dışına çıkan Unity yolu reddedildi: {container}")
+        if not candidate.is_file():
+            basename = Path(container).name
+            matches = []
+            for p in root.rglob("*"):
+                if p.name != basename or not p.is_file():
+                    continue
+                resolved = p.resolve()
+                if root in resolved.parents:
+                    matches.append(resolved)
+            if len(matches) != 1:
+                raise FileNotFoundError(
+                    f"Unity dosyası çözülen APK içinde tekil olarak bulunamadı: {container} ({len(matches)} eşleşme)"
+                )
+            candidate = matches[0]
+        stats = apply_textasset_file(candidate, file_rows)
+        totals["updated_objects"] += stats["updated_objects"]
+        totals["updated_strings"] += stats["updated_strings"]
+        totals["files"] += 1
+    return totals
 
 
 def _load_actions_translate():
@@ -437,6 +741,8 @@ def classify_candidates(
                     "object_type": row.get("object_type", ""),
                     "field": row.get("field_path", ""),
                     "asset": row.get("asset_name", ""),
+                    "object_id": row.get("object_id", ""),
+                    "container_path": row.get("container_path", ""),
                 }
                 for index, row in enumerate(batch)
             ],
@@ -507,7 +813,7 @@ def classify_candidates(
 def write_csv(rows: Iterable[dict[str, Any]], out_path: Path) -> None:
     fields = [
         "key", "source", "tr", "source_path", "object_type",
-        "field_path", "asset_name", "candidate_kind", "category",
+        "field_path", "asset_name", "object_id", "container_path", "candidate_kind", "category",
         "confidence", "reason",
     ]
     out_path.parent.mkdir(parents=True, exist_ok=True)
