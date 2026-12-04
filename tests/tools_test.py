@@ -140,7 +140,8 @@ def test_android_array_and_plurals_roundtrip():
         target = Path(tmp) / "values-tr" / "strings.xml"
         A.write_android_resources(target, translated, metadata)
         parsed, _ = A.parse_android_resources(target)
-        assert {key: value[0] for key, value in parsed.items()} == translated
+        expected = {**translated, "string-array:fixed:0": "Internal"}
+        assert {key: value[0] for key, value in parsed.items()} == expected
 
 
 def test_android_resource_legacy_string_key():
