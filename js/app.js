@@ -789,7 +789,7 @@
       if (state.running) throw new Error("Başka bir AI çevirisi devam ediyor. Önce onu durdurun.");
       const provider = $("#provider").value;
       const apiKey = keyInput.value.trim();
-      if (provider === "nvidia" || provider === "nvidia-worker") throw new Error("NVIDIA seçenekleri APK analizi için uygun değil (Riva çeviri modeli sohbet yapamaz). APK için OpenRouter, Google, Mistral, OpenAI, Cloudflare veya Özel sağlayıcıyı seçin.");
+      if (provider === "nvidia") throw new Error("NVIDIA GitHub robotu APK analizi yapmaz. APK için \"NVIDIA — Cloudflare Worker üzerinden\" seçeneğini veya başka bir sağlayıcıyı seçin.");
       if (!apiKey) throw new Error("AI analizi için API anahtarı gerekli. Ayarlar bölümünden anahtarınızı girin.");
 
       const opts = {

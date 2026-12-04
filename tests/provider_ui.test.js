@@ -47,3 +47,16 @@ test("nvidia-worker proxy adresi olmadan çağrı yapılamaz (translate.js hata 
   // callLLM dışa açık değil; sözleşme: needsProxy sağlayıcılarda boş adres kodda reddedilir.
   assert.match(read("js/translate.js"), /p\.needsProxy && !baseUrl/);
 });
+
+test("nvidia-worker APK analizinde Riva yerine sohbet modeline geçer (Worker'da izinli olan)", async () => {
+  const keep = globalThis.fetch;
+  globalThis.fetch = async () => { throw new Error("cors"); };
+  try {
+    const m = await T.resolveAnalysisModel({ provider: "nvidia-worker", model: "nvidia/riva-translate-4b-instruct-v2", baseUrl: "https://w.example", apiKey: "x" });
+    assert.equal(m, "nvidia/nemotron-3.5-lightning-30b-a3b");
+  } finally { globalThis.fetch = keep; }
+});
+
+test("APK analizi engeli yalnızca GitHub robotu (nvidia) için geçerli", () => {
+  assert.match(read("js/app.js"), /provider === "nvidia"\) throw new Error\("NVIDIA GitHub robotu/);
+});
