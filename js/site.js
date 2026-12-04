@@ -94,28 +94,16 @@
 
 (function () {
   var sel = document.getElementById("provider");
-  var saved = null;
-  try { saved = localStorage.getItem("aide-provider"); } catch (e) { /* yok say */ }
-  if (saved === "nvidia") sel.value = "nvidia";
-
+  /* Yalnızca GitHub Actions robotu kartı (sağlayıcı "nvidia"). Diğer alanların görünürlüğü app.js'te
+     tek yerden yönetilir (applyProviderUI); burada onlara dokunulmaz. */
   function show(id, on) { var el = document.getElementById(id); if (el) el.classList.toggle("hidden", !on); }
-
   function render() {
-    var p = sel.value, isN = p === "nvidia";
-    // Çeviri sayfası: NVIDIA'da robot kartı, diğer sağlayıcılarda APK AI akışı kullanılır
-    show("card-robot", isN);
-    // Ayarlar: NVIDIA'da anahtar/model alanları gerekmez (robot GitHub secret kullanır)
-    show("field-apikey", !isN);
-    show("key-note", !isN);
-    show("group-model", !isN);
-    show("nvidia-note", isN);
+    var isRobot = sel.value === "nvidia";
+    show("card-robot", isRobot);
+    show("nvidia-note", isRobot);
   }
-
   sel.addEventListener("change", function () { setTimeout(render, 0); });
-  document.getElementById("model").addEventListener("input", render);
-  document.getElementById("model").addEventListener("change", render);
   render();
-  if (saved === "nvidia") sel.dispatchEvent(new Event("change"));
 })();
 
 (function () {

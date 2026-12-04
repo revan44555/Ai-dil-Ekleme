@@ -1,0 +1,49 @@
+/* Sağlayıcıya özel alan görünürlüğü ve NVIDIA Worker yolu: node --test tests/provider_ui.test.js */
+const test = require("node:test");
+const assert = require("node:assert");
+const fs = require("node:fs");
+const path = require("node:path");
+const T = require("../js/translate.js");
+
+const read = (p) => fs.readFileSync(path.join(__dirname, "..", p), "utf8");
+
+test("nvidia-worker sağlayıcısı proxy kullanır ve X-Upstream başlığını gönderir", () => {
+  const p = T.PROVIDERS["nvidia-worker"];
+  assert.ok(p, "nvidia-worker tanımlı olmalı");
+  assert.equal(p.needsProxy, true);
+  assert.equal(p.url, null);
+  assert.equal(p.modelsUrl, null, "Worker üzerinden model listesi çekilmez");
+  const h = p.buildHeaders("sifre");
+  assert.equal(h["X-Upstream"], "nvidia");
+  assert.equal(h.Authorization, "Bearer sifre");
+});
+
+test("nvidia-worker önerilen modelleri Worker'ın izinli NVIDIA listesiyle aynıdır", () => {
+  const worker = read("worker/index.js");
+  const m = worker.match(/NVIDIA_DEFAULT_MODELS = \[([\s\S]*?)\];/);
+  assert.ok(m, "worker NVIDIA_DEFAULT_MODELS bulunmalı");
+  const workerModels = [...m[1].matchAll(/"([^"]+)"/g)].map((x) => x[1]);
+  assert.deepEqual(T.PROVIDERS["nvidia-worker"].suggestedModels, workerModels);
+  assert.ok(workerModels.includes(T.PROVIDERS["nvidia-worker"].defaultModel));
+});
+
+test("sağlayıcı seçeneği HTML'de var ve etiket alanları işaretli", () => {
+  const html = read("arac/index.html");
+  assert.match(html, /<option value="nvidia-worker">/);
+  assert.match(html, /id="api-key-label"/);
+  assert.match(html, /id="cf-proxy-label"/);
+});
+
+test("görünürlük tek yerde (app.js) yönetilir; site.js anahtar/model alanlarına dokunmaz", () => {
+  const app = read("js/app.js");
+  const site = read("js/site.js");
+  assert.match(app, /function applyProviderUI\(/);
+  assert.doesNotMatch(app, /function toggleCustomUrl\(/);
+  assert.doesNotMatch(site, /group-model|field-apikey|key-note/);
+  assert.match(site, /card-robot/);
+});
+
+test("nvidia-worker proxy adresi olmadan çağrı yapılamaz (translate.js hata verir)", async () => {
+  // callLLM dışa açık değil; sözleşme: needsProxy sağlayıcılarda boş adres kodda reddedilir.
+  assert.match(read("js/translate.js"), /p\.needsProxy && !baseUrl/);
+});

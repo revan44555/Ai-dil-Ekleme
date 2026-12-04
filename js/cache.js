@@ -138,6 +138,26 @@
         if (out.size) write(map);
         return out;
       },
+      /* Model farketmeksizin: aynı bağlamda (ton, sözlük vb. parmak izi) daha önce herhangi bir
+         sağlayıcı/modelle üretilmiş geçerli çevirileri bulur. Model değişince ilerleme sıfırlanmasın diye. */
+      lookupAnyModel(sources, ctx) {
+        const map = read();
+        const want = new Set((sources || []).map((s) => String(s == null ? "" : s)));
+        const out = new Map();
+        const ctxStr = String(ctx || "");
+        const now = stamp(map);
+        for (const k of Object.keys(map)) {
+          const a = k.indexOf("|"), b = k.indexOf("|", a + 1), c = k.indexOf("|", b + 1);
+          if (c < 0) continue;
+          if (k.slice(b + 1, c) !== ctxStr) continue;
+          const src = k.slice(c + 1);
+          if (!want.has(src) || out.has(src)) continue;
+          const t = validHit(map[k]);
+          if (t != null) { out.set(src, t); map[k].ts = now; }
+        }
+        if (out.size) write(map);
+        return out;
+      },
       size() { return Object.keys(read()).length; },
       clear() {
         try { storage.removeItem(k); } catch (e) { void e; }
@@ -157,6 +177,7 @@
     get: (p, m, s, c) => defaultCache.get(p, m, s, c),
     put: (p, m, s, t, c) => defaultCache.put(p, m, s, t, c),
     lookupMany: (p, m, s, c) => defaultCache.lookupMany(p, m, s, c),
+    lookupAnyModel: (s, c) => defaultCache.lookupAnyModel(s, c),
     putMany: (items) => defaultCache.putMany(items),
     lastError: () => defaultCache.lastError(),
     size: () => defaultCache.size(),

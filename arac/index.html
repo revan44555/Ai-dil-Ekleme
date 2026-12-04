@@ -237,7 +237,7 @@
 
       <div class="btn-row">
         <button id="btn-stop" class="btn danger" disabled>Duraklat</button>
-        <button id="btn-export" class="btn" disabled>Çıktıyı indir</button>
+        <button id="btn-export" class="btn" disabled title="Dolu satırlar dosyada kalır; bu dosyayı başka bir AI veya bilgisayarda yükleyince çeviri kaldığı yerden devam eder">Ara kayıt / çıktıyı indir</button>
         <button id="btn-export-report" class="btn" disabled>QA raporu</button>
       </div>
       <div id="progress-wrap" class="hidden">
@@ -307,6 +307,7 @@
         <label>AI sağlayıcı
           <select id="provider">
             <option value="nvidia">NVIDIA Riva — GitHub Actions robotu (anahtar GitHub'da)</option>
+            <option value="nvidia-worker">NVIDIA — Cloudflare Worker üzerinden (anahtar Worker'da)</option>
             <option value="openrouter" selected>OpenRouter — tek anahtarla birçok model (ücretsiz modelleri var)</option>
             <option value="google">Google AI Studio (Gemma/Gemini) — ücretsiz kota, tarayıcıdan çalışır</option>
             <option value="mistral">Mistral AI</option>
@@ -315,7 +316,7 @@
             <option value="custom">Özel adres (OpenAI-uyumlu, gelişmiş)</option>
           </select>
         </label>
-        <label id="field-apikey">API anahtarı
+        <label id="field-apikey"><span id="api-key-label">API anahtarı</span>
           <input type="password" id="api-key" placeholder="API anahtarınız (yalnızca tarayıcınızda kalır)" autocomplete="off">
           <span class="check"><input type="checkbox" id="save-key"> Bu cihazda kalıcı sakla <button type="button" id="btn-clear-key" class="link-btn">Kayıtlı anahtarı sil</button></span>
         </label>
@@ -340,9 +341,9 @@
         <label id="cf-account-row" class="hidden">Cloudflare Hesap ID (32 karakter)
           <input type="text" id="cf-account" placeholder="Workers & Pages sayfasındaki Account ID" autocomplete="off" spellcheck="false">
         </label>
-        <label id="cf-proxy-row" class="hidden">Cloudflare proxy adresi (tarayıcıdan çağrı için önerilir)
+        <label id="cf-proxy-row" class="hidden"><span id="cf-proxy-label">Worker adresi</span>
           <input type="text" id="cf-proxy" placeholder="https://ad.sizin-hesabiniz.workers.dev" autocomplete="off" spellcheck="false">
-          <span class="hint">Worker kurulumu: worker/index.js. Boşsa Hesap ID ile doğrudan istek atılır; tarayıcıdan CORS nedeniyle çalışmayabilir.</span>
+          <span class="hint">Worker kurulumu: worker/index.js. Cloudflare'de boşsa Hesap ID ile doğrudan istek atılır; tarayıcıdan CORS nedeniyle çalışmayabilir.</span>
         </label>
         <label id="custom-url-row" class="hidden">Özel API adresi
           <input type="text" id="custom-url" placeholder="https://.../v1/chat/completions">

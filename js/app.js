@@ -400,10 +400,10 @@
     const savedModel = localStorage.getItem("aide-model");
     if (savedModel) $("#model").value = savedModel;
     const savedProvider = localStorage.getItem("aide-provider");
-    if (savedProvider && savedProvider !== "nvidia") {
+    if (savedProvider && $("#provider").querySelector('option[value="' + savedProvider + '"]')) {
       $("#provider").value = savedProvider;
-      toggleCustomUrl();
     }
+    applyProviderUI();
     const savedCfAccount = localStorage.getItem("aide-cf-account");
     if (savedCfAccount) $("#cf-account").value = savedCfAccount;
     const savedCfProxy = localStorage.getItem("aide-cf-proxy");
@@ -424,16 +424,34 @@
     });
   }
 
-  $("#provider").addEventListener("change", toggleCustomUrl);
-  function toggleCustomUrl() {
+  $("#provider").addEventListener("change", () => applyProviderUI(true));
+
+  /* Sağlayıcıya göre görünürlük: her sağlayıcı yalnızca kendi alanlarını gösterir.
+     - nvidia (GitHub robotu): anahtar, model ve bağlantı alanları gizli; robot kartı görünür.
+     - nvidia-worker / cloudflare: Worker adresi (ve Cloudflare'de Hesap ID); anahtar = Worker şifresi.
+     - custom: özel adres; diğerleri: yalnızca anahtar ve model. */
+  function applyProviderUI(persist) {
     const p = $("#provider").value;
+    const isRobot = p === "nvidia";
+    const isWorker = p === "nvidia-worker" || p === "cloudflare";
+    const labelsByProvider = {
+      "nvidia-worker": { key: "Worker şifresi (PROXY_KEY)", proxy: "NVIDIA Worker adresi" },
+      cloudflare: { key: "Worker şifresi (PROXY_KEY) veya API token", proxy: "Cloudflare proxy adresi (tarayıcıdan çağrı için önerilir)" }
+    };
+    const labels = labelsByProvider[p] || { key: "API anahtarı", proxy: "Worker adresi" };
+    $("#field-apikey").classList.toggle("hidden", isRobot);
+    $("#key-note").classList.toggle("hidden", isRobot);
+    $("#group-model").classList.toggle("hidden", isRobot);
     $("#custom-url-row").classList.toggle("hidden", p !== "custom");
     $("#cf-account-row").classList.toggle("hidden", p !== "cloudflare");
-    $("#cf-proxy-row").classList.toggle("hidden", p !== "cloudflare");
+    $("#cf-proxy-row").classList.toggle("hidden", !isWorker);
+    $("#api-key-label").textContent = labels.key;
+    $("#cf-proxy-label").textContent = labels.proxy;
+    $("#btn-models").classList.toggle("hidden", !(window.Translator && Translator.PROVIDERS[p] && Translator.PROVIDERS[p].modelsUrl));
     const prov = window.Translator && Translator.PROVIDERS[p];
     fillModelSuggestions(prov ? prov.suggestedModels || [] : []);
     $("#model-hint").textContent = prov ? "Varsayılan: " + prov.defaultModel : "";
-    try { localStorage.setItem("aide-provider", p); } catch (e) { void e; }
+    if (persist) { try { localStorage.setItem("aide-provider", p); } catch (e) { void e; } }
   }
 
   function fillModelSuggestions(ids) {
@@ -511,6 +529,9 @@
     if (provider === "cloudflare" && !$("#cf-proxy").value.trim() && !/^[a-f0-9]{32}$/i.test($("#cf-account").value.trim())) {
       alert("Cloudflare proxy adresi ya da Hesap ID'si (32 karakter) girilmeli."); $("#cf-proxy").focus(); return;
     }
+    if (provider === "nvidia-worker" && !$("#cf-proxy").value.trim()) {
+      alert("NVIDIA için Worker adresi girilmeli."); $("#cf-proxy").focus(); return;
+    }
 
     // Zaten çevrilmiş satırları atla (boş hedefler çevrilir)
     let pending = doc.entries.filter((e) => !e.target || !e.target.trim());
@@ -521,7 +542,12 @@
     // API çağrısı olmadan kabul edilir — kesinti sonrası 0'dan başlanmaz.
     const cacheCtx = translationCacheCtx();
     if (pending.length && window.TranslationCache) {
-      const hits = TranslationCache.lookupMany(provider, modelId, pending.map((e) => e.source), cacheCtx);
+      const srcs = pending.map((e) => e.source);
+      const hits = TranslationCache.lookupMany(provider, modelId, srcs, cacheCtx);
+      // Model değişmiş olsa da aynı bağlamda üretilmiş çeviriler kullanılır: ilerleme model farkı yüzünden sıfırlanmaz.
+      if (TranslationCache.lookupAnyModel) {
+        TranslationCache.lookupAnyModel(srcs.filter((s) => !hits.has(s)), cacheCtx).forEach((t, s) => hits.set(s, t));
+      }
       if (hits.size) {
         const idxOfCache = new Map(doc.entries.map((e, i) => [e, i]));
         const maxLenNow = Number($("#max-len").value) || 0;
@@ -553,7 +579,7 @@
     const batchSize = Math.max(1, Number($("#batch-size").value) || 8);
     const opts = {
       provider,
-      baseUrl: provider === "custom" ? $("#custom-url").value.trim() : (provider === "cloudflare" ? cfProxyUrl() : ""),
+      baseUrl: provider === "custom" ? $("#custom-url").value.trim() : ((provider === "cloudflare" || provider === "nvidia-worker") ? cfProxyUrl() : ""),
       accountId: $("#cf-account").value.trim(),
       model: modelId,
       apiKey,
@@ -763,12 +789,12 @@
       if (state.running) throw new Error("Başka bir AI çevirisi devam ediyor. Önce onu durdurun.");
       const provider = $("#provider").value;
       const apiKey = keyInput.value.trim();
-      if (provider === "nvidia") throw new Error("NVIDIA seçeneği GitHub Actions robotudur ve tarayıcıya API anahtarı vermez. APK için OpenRouter, Google, Mistral, OpenAI veya doğrudan API anahtarı olan Özel sağlayıcıyı seçin.");
+      if (provider === "nvidia" || provider === "nvidia-worker") throw new Error("NVIDIA seçenekleri APK analizi için uygun değil (Riva çeviri modeli sohbet yapamaz). APK için OpenRouter, Google, Mistral, OpenAI, Cloudflare veya Özel sağlayıcıyı seçin.");
       if (!apiKey) throw new Error("AI analizi için API anahtarı gerekli. Ayarlar bölümünden anahtarınızı girin.");
 
       const opts = {
         provider,
-        baseUrl: provider === "custom" ? $("#custom-url").value.trim() : (provider === "cloudflare" ? cfProxyUrl() : ""),
+        baseUrl: provider === "custom" ? $("#custom-url").value.trim() : ((provider === "cloudflare" || provider === "nvidia-worker") ? cfProxyUrl() : ""),
         accountId: $("#cf-account").value.trim(),
         model: $("#model").value.trim(),
         apiKey,

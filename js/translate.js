@@ -17,6 +17,20 @@
       ],
       buildHeaders: (key) => ({ "Authorization": "Bearer " + key })
     },
+    "nvidia-worker": {
+      // NVIDIA'yı Cloudflare Worker üzerinden çağırır: anahtar Worker'daki NVIDIA_API_KEY'de durur;
+      // buraya girilen değer Worker şifresidir (PROXY_KEY), adres Worker adresidir (baseUrl).
+      url: null,
+      needsProxy: true,
+      modelsUrl: null,
+      defaultModel: "nvidia/riva-translate-4b-instruct-v2",
+      // Worker varsayılanıyla aynı olmalı (worker/index.js NVIDIA_DEFAULT_MODELS); tests/translate.test.js denetler.
+      suggestedModels: [
+        "nvidia/riva-translate-4b-instruct-v2",
+        "nvidia/nemotron-3.5-lightning-30b-a3b"
+      ],
+      buildHeaders: (key) => ({ "Authorization": "Bearer " + key, "X-Upstream": "nvidia" })
+    },
     mistral: {
       url: "https://api.mistral.ai/v1/chat/completions",
       modelsUrl: "https://api.mistral.ai/v1/models",
@@ -159,7 +173,8 @@
       const p = PROVIDERS[provider];
       if (!p) throw new Error("Bilinmeyen sağlayıcı: " + provider);
       // Cloudflare: proxy adresi girildiyse (CORS için) oraya, yoksa doğrudan hesap adresine gider.
-      url = p.needsAccountId ? (baseUrl || cloudflareUrl(accountId)) : p.url;
+      if (p.needsProxy && !baseUrl) throw new Error("Worker adresi boş. Proxy adresini girin.");
+      url = p.needsAccountId ? (baseUrl || cloudflareUrl(accountId)) : (p.needsProxy ? baseUrl : p.url);
       headers = p.buildHeaders(apiKey);
     }
     headers = Object.assign({ "Content-Type": "application/json" }, headers);
