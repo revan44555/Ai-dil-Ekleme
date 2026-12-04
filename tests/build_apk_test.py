@@ -456,10 +456,86 @@ ok("APK hattı Android arrays/plurals kaynaklarını çıkarıp geri yazar", tes
 
 ok("APK hattı strings.xml dışındaki values XML dosyalarını da tarar", test_extract_reads_separate_arrays_xml)
 
+
+def test_unity_only_pipeline_builds_without_android_values():
+    calls: list[list[str]] = []
+    original_run = B.run
+    original_patch = B.patch_unity_rows
+    original_mkdtemp = B.tempfile.mkdtemp
+    original_which = B.shutil.which
+    original_missing = B.missing_tools
+
+    def fake_run(cmd, **kw):
+        calls.append(cmd)
+        tool = Path(cmd[0]).name
+        if tool == "apktool" and cmd[1] == "d":
+            out_dir = Path(cmd[cmd.index("-o") + 1])
+            data = out_dir / "assets" / "bin" / "Data"
+            data.mkdir(parents=True, exist_ok=True)
+            (data / "sharedassets0.assets").write_bytes(b"UNITY-ASSET")
+        elif tool == "apktool" and cmd[1] == "b":
+            Path(cmd[cmd.index("-o") + 1]).write_bytes(b"PK\\x03\\x04fake")
+        elif tool == "zipalign":
+            Path(cmd[-1]).write_bytes(Path(cmd[-2]).read_bytes())
+        elif tool == "keytool":
+            Path(cmd[cmd.index("-keystore") + 1]).write_text("test-key", encoding="utf-8")
+        elif tool == "apksigner" and cmd[1] == "sign":
+            Path(cmd[cmd.index("--out") + 1]).write_bytes(Path(cmd[-1]).read_bytes())
+
+    def fake_patch(decoded, csv_path):
+        assert (decoded / "assets/bin/Data/sharedassets0.assets").is_file()
+        assert csv_path.name == "unity-tr.csv"
+        return {"updated_objects": 1, "updated_strings": 2, "files": 1}
+
+    B.run = fake_run
+    B.patch_unity_rows = fake_patch
+    B.missing_tools = lambda **kw: []
+    B.shutil.which = lambda name: "/fake/bin/" + name
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            apk = root / "unity-game.apk"
+            apk.write_bytes(b"PK\\x03\\x04fake")
+            csv_path = root / "unity-tr.csv"
+            csv_path.write_text("key,source,tr\\na,Start,Başlat\\n", encoding="utf-8")
+            workdir = root / "work"
+            B.tempfile.mkdtemp = lambda prefix: str(workdir)
+            args = type("Args", (), {})()
+            args.apk = str(apk)
+            args.out = str(root / "build" / "unity-tr.apk")
+            args.csv = None
+            args.unity_csv = str(csv_path)
+            args.no_translate = True
+            args.provider = "mistral"
+            args.model = ""
+            args.glossary = ""
+            args.tone = ""
+            args.max_len = 0
+            args.batch_size = 8
+            args.ks = None
+            args.debug_signing = True
+            args.ks_pass = None
+            args.ks_alias = None
+            args.ks_key_pass = None
+            args.keep_workdir = False
+            B.run_pipeline(args)
+            assert Path(args.out).is_file()
+            assert not workdir.exists()
+            assert any(Path(call[0]).name == "apksigner" and call[1] == "verify" for call in calls)
+    finally:
+        B.run = original_run
+        B.patch_unity_rows = original_patch
+        B.tempfile.mkdtemp = original_mkdtemp
+        B.shutil.which = original_which
+        B.missing_tools = original_missing
+
+
+
 ok("APK imzalama modu açıkça seçilmelidir", test_signing_requires_explicit_mode)
 ok("Özel keystore varlığı ve parolası doğrulanır", test_custom_keystore_must_exist_and_have_password)
 ok("apksigner env parola ve hata redaksiyonu", test_apksigner_env_password_and_redaction)
 
+ok("Unity-only APK hattı Android values olmadan paketler", test_unity_only_pipeline_builds_without_android_values)
 ok("Araç zaman aşımı ve parola redaksiyonu", test_run_timeout_is_bounded_and_redacted)
 ok("CSV hedef klasörü otomatik oluşturulur", test_write_csv_creates_parent_directory)
 
