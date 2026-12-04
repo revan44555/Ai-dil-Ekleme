@@ -195,7 +195,7 @@ def test_full_pipeline_with_fake_toolchain(capsys=None):
             apk.write_bytes(b"PK\x03\x04fake")
             out = Path(tmp) / "oyun-tr.apk"
             unity_csv_path = Path(tmp) / "unity.csv"
-            unity_csv_path.write_text("key,source,tr\\ncandidate,Start,Başlat\\n", encoding="utf-8")
+            unity_csv_path.write_text("key,source,tr\ncandidate,Start,Başlat\n", encoding="utf-8")
             args = type("Args", (), {})()
             args.apk = str(apk)
             args.out = str(out)
