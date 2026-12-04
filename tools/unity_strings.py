@@ -333,13 +333,17 @@ def extract_with_unitypy(path: Path, collector: CandidateCollector, stats: dict[
     stats["unitypy_objects"] = 0
     stats["unitypy_errors"] = 0
     stats["unitypy_nested_files"] = 0
-    _extract_unity_environment(root_env, path.name, collector, stats)
+    is_archive = path.suffix.lower() in {".apk", ".zip", ".obb"}
+    # APK kök Environment'ı aynı SerializedFile nesnelerini iç dosya taramasında da
+    # gösterebilir. Çift CSV kaydı/iki kez geri yazma riskini önlemek için arşivlerde
+    # yalnızca gerçek ZIP üye yollarını kullan.
+    if not is_archive:
+        _extract_unity_environment(root_env, path.name, collector, stats)
     stats["unity_version"] = _get_unity_version(root_env)
     stats["unitypy_files"] = len(getattr(root_env, "files", {}) or {})
 
-    # APK bir ZIP kapsayıcısıdır. Unity verisi ayrıca gömülü .assets/.bundle dosyalarında
-    # bulunabilir; bunları UnityPy'ye bağımsız stream olarak da yükle.
-    if path.suffix.lower() not in {".apk", ".zip", ".obb"} or len(collector.rows) >= collector.limit:
+    # APK bir ZIP kapsayıcısıdır; .assets/.bundle dosyalarını gerçek ZIP yollarıyla yükle.
+    if not is_archive or len(collector.rows) >= collector.limit:
         return
     nested_suffixes = {".assets", ".bundle", ".unity3d"}
     nested_total = 0
