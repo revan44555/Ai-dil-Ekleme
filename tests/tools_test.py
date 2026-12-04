@@ -138,7 +138,9 @@ def test_android_array_and_plurals_roundtrip():
             "plurals:coins:other": "%d jeton",
         }
         target = Path(tmp) / "values-tr" / "strings.xml"
-        A.write_android_resources(target, translated, metadata)
+        fallback = {key: value for key, (value, _translatable) in values.items()}
+        complete = A.merge_resource_translations(fallback, translated)
+        A.write_android_resources(target, complete, metadata)
         parsed, _ = A.parse_android_resources(target)
         expected = {**translated, "string-array:fixed:0": "Internal"}
         assert {key: value[0] for key, value in parsed.items()} == expected
