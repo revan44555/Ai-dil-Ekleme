@@ -126,6 +126,24 @@ def parse_android_resources(path: Path) -> tuple[dict[str, tuple[str, bool]], di
     return values, metadata
 
 
+
+def parse_android_resource_files(paths: list[Path]) -> tuple[dict[str, tuple[str, bool]], dict[str, tuple[str, str, str]]]:
+    """values/ altındaki XML dosyalarının desteklenen metin kaynaklarını birleştirir."""
+    values: dict[str, tuple[str, bool]] = {}
+    metadata: dict[str, tuple[str, str, str]] = {}
+    for path in sorted(paths, key=lambda item: item.name.casefold()):
+        file_values, file_metadata = parse_android_resources(path)
+        values.update(file_values)
+        metadata.update(file_metadata)
+    return values, metadata
+
+
+def android_values_files(res_dir: Path) -> list[Path]:
+    """Varsayılan (dil niteleyicisiz) res/values klasöründeki XML dosyaları."""
+    values_dir = res_dir / "values"
+    return sorted(values_dir.glob("*.xml")) if values_dir.is_dir() else []
+
+
 def write_android_resources(
     path: Path,
     translations: dict[str, str],
@@ -215,11 +233,11 @@ def cmd_extract(args: argparse.Namespace) -> None:
         check=True,
         stdout=subprocess.DEVNULL,
     )
-    strings_xml = out_dir / "res" / "values" / "strings.xml"
-    if not strings_xml.exists():
-        sys.exit("Hata: res/values/strings.xml bulunamadı; metinler muhtemelen oyun veri dosyalarında.")
-    print("[2/3] strings.xml okunuyor")
-    resources, _metadata = parse_android_resources(strings_xml)
+    value_files = android_values_files(out_dir / "res")
+    if not value_files:
+        sys.exit("Hata: res/values/*.xml bulunamadı; metinler muhtemelen oyun veri dosyalarında.")
+    print(f"[2/3] {len(value_files)} Android values XML dosyası taranıyor")
+    resources, _metadata = parse_android_resource_files(value_files)
     translatable = {k: v for k, v in resources.items() if v[1] and v[0]}
     out_path = Path(args.out)
     out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -236,10 +254,10 @@ def cmd_extract(args: argparse.Namespace) -> None:
 def cmd_inject(args: argparse.Namespace) -> None:
     src_dir = Path(args.dir)
     values_tr = src_dir / "res" / TR_DIR
-    source_xml = src_dir / "res" / "values" / "strings.xml"
-    if not source_xml.exists():
-        sys.exit(f"Hata: {source_xml} bulunamadı.")
-    _source_values, metadata = parse_android_resources(source_xml)
+    source_files = android_values_files(src_dir / "res")
+    if not source_files:
+        sys.exit(f"Hata: {src_dir / 'res' / 'values'} içinde Android kaynak XML dosyası bulunamadı.")
+    _source_values, metadata = parse_android_resource_files(source_files)
 
     target = values_tr / "strings.xml"
     existing: dict[str, str] = {}
