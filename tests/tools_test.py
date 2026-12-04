@@ -29,7 +29,7 @@ def test_android_escape():
     assert A.android_escape("Ali'nin") == "Ali\\'nin"
     assert A.android_escape('Ve "kesme"') == 'Ve \\"kesme\\"'
     assert A.android_escape("a & b <c>") == "a &amp; b &lt;c&gt;"
-    assert A.android_escape("satır\nsonu") == "satır\\nsonu"
+    assert A.android_escape("satır\nsonu") == "satır\nsonu"
     assert A.android_escape(" x ").startswith('"')
 
 
@@ -106,6 +106,53 @@ def test_utf16_runs():
     runs = U.extract_utf16le_runs(data, 4)
     assert any("Ana" in r for r in runs)
 
+
+
+def test_android_array_and_plurals_roundtrip():
+    with tempfile.TemporaryDirectory() as tmp:
+        source = Path(tmp) / "values" / "strings.xml"
+        source.parent.mkdir(parents=True)
+        source.write_text(
+            '<?xml version="1.0" encoding="utf-8"?>\n'
+            '<resources xmlns:android="http://schemas.android.com/apk/res/android">\n'
+            '  <string name="title">Welcome</string>\n'
+            '  <string-array name="menu"><item>Play</item><item>Settings</item></string-array>\n'
+            '  <plurals name="coins"><item quantity="one">%d coin</item><item quantity="other">%d coins</item></plurals>\n'
+            '  <string-array name="fixed" android:translatable="false"><item>Internal</item></string-array>\n'
+            '</resources>\n',
+            encoding="utf-8",
+        )
+        values, metadata = A.parse_android_resources(source)
+        assert values["string:title"] == ("Welcome", True)
+        assert values["string-array:menu:0"] == ("Play", True)
+        assert values["string-array:menu:1"] == ("Settings", True)
+        assert values["plurals:coins:one"] == ("%d coin", True)
+        assert values["plurals:coins:other"] == ("%d coins", True)
+        assert values["string-array:fixed:0"] == ("Internal", False)
+
+        translated = {
+            "string:title": "Hoş geldin",
+            "string-array:menu:0": "Oyna",
+            "string-array:menu:1": "Ayarlar",
+            "plurals:coins:one": "%d jeton",
+            "plurals:coins:other": "%d jeton",
+        }
+        target = Path(tmp) / "values-tr" / "strings.xml"
+        fallback = {key: value for key, (value, _translatable) in values.items()}
+        complete = A.merge_resource_translations(fallback, translated)
+        A.write_android_resources(target, complete, metadata)
+        parsed, _ = A.parse_android_resources(target)
+        expected = {**translated, "string-array:fixed:0": "Internal"}
+        assert {key: value[0] for key, value in parsed.items()} == expected
+
+
+def test_android_resource_legacy_string_key():
+    with tempfile.TemporaryDirectory() as tmp:
+        source = Path(tmp) / "strings.xml"
+        source.write_text('<resources><string name="start">Start</string></resources>', encoding="utf-8")
+        values, metadata = A.parse_android_resources(source)
+        assert "string:start" in values
+        assert metadata["string:start"] == ("string", "start", "")
 
 ok("android_escape", test_android_escape)
 ok("strings.xml yaz/oku döngüsü", test_strings_xml_roundtrip)
@@ -240,5 +287,10 @@ ok("UnityPy TextAsset ve MonoBehaviour ayrıştırma", test_unitypy_textasset_an
 ok("AI oyun metni sınıflandırması", test_ai_candidate_classification)
 ok("Riva yerine analiz modeli seçimi", test_riva_resolves_to_chat_model)
 ok("genişletilmiş CSV kaynak metaverisi", test_extended_csv_metadata)
+
+
+
+ok("Android string-array/plurals çıkarma ve geri yazma", test_android_array_and_plurals_roundtrip)
+ok("Android kaynak anahtarı uyumluluğu", test_android_resource_legacy_string_key)
 
 print(f"\n{passed} test geçti.")

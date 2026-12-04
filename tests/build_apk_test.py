@@ -43,8 +43,8 @@ def test_extract_rows_filters_fixed():
         d = make_decoded(tmp, {"hello": "Hello", "btn": "Start"}, fixed={"version": "1.0"})
         rows = B.extract_rows(d)
         keys = [r["key"] for r in rows]
-        assert "hello" in keys and "btn" in keys
-        assert "version" not in keys
+        assert "string:hello" in keys and "string:btn" in keys
+        assert "string:version" not in keys
         assert all(r["tr"] == "" for r in rows)
 
 
@@ -55,7 +55,7 @@ def test_extract_rows_missing_xml_exits():
             B.extract_rows(d)
             assert False, "SystemExit beklenirdi"
         except SystemExit as e:
-            assert "strings.xml" in str(e)
+            assert "values" in str(e)
 
 
 def test_csv_roundtrip_keeps_uyari():
@@ -235,6 +235,59 @@ def test_pipeline_missing_tools_exits():
         B.missing_tools = lambda: [n for n in ["apktool", "java", "keytool", "apksigner"] if not __import__("shutil").which(n)]
 
 
+
+def test_extract_and_inject_arrays_plurals():
+    with tempfile.TemporaryDirectory() as tmp:
+        d = Path(tmp) / "decoded"
+        source = d / "res" / "values" / "strings.xml"
+        source.parent.mkdir(parents=True)
+        source.write_text(
+            '<?xml version="1.0" encoding="utf-8"?>\n'
+            '<resources xmlns:android="http://schemas.android.com/apk/res/android">\n'
+            '  <string name="hello">Hello</string>\n'
+            '  <string-array name="menu"><item>Play</item><item>Quit</item></string-array>\n'
+            '  <plurals name="lives"><item quantity="one">%d life</item><item quantity="other">%d lives</item></plurals>\n'
+            '  <string name="fixed" translatable="false">Build</string>\n'
+            '</resources>\n',
+            encoding="utf-8",
+        )
+        rows = B.extract_rows(d)
+        keys = {row["key"] for row in rows}
+        assert keys == {
+            "string:hello", "string-array:menu:0", "string-array:menu:1",
+            "plurals:lives:one", "plurals:lives:other",
+        }
+        translations = [
+            {"key": "string:hello", "source": "Hello", "tr": "Merhaba"},
+            {"key": "string-array:menu:0", "source": "Play", "tr": "Oyna"},
+            {"key": "plurals:lives:one", "source": "%d life", "tr": "%d can"},
+        ]
+        assert B.inject_rows(d, translations) == 6
+        output = d / "res" / "values-tr" / "strings.xml"
+        parsed, _ = __import__("apk_strings").parse_android_resources(output)
+        assert parsed["string-array:menu:0"][0] == "Oyna"
+        assert parsed["string-array:menu:1"][0] == "Quit"  # çevrilmeyen öğe kaynak metinle korunur
+        assert parsed["plurals:lives:other"][0] == "%d lives"  # eksik çoğul kategorisi korunur
+        assert parsed["string:fixed"][0] == "Build"
+
+
+
+def test_extract_reads_separate_arrays_xml():
+    with tempfile.TemporaryDirectory() as tmp:
+        d = Path(tmp) / "decoded"
+        values = d / "res" / "values"
+        values.mkdir(parents=True)
+        (values / "arrays.xml").write_text(
+            '<resources><string-array name="actions"><item>Continue</item></string-array>'
+            '<plurals name="score"><item quantity="one">%d point</item></plurals></resources>',
+            encoding="utf-8",
+        )
+        rows = B.extract_rows(d)
+        assert {row["key"] for row in rows} == {
+            "string-array:actions:0", "plurals:score:one"
+        }
+
+
 ok("extract_rows: translatable=false dışlanır", test_extract_rows_filters_fixed)
 ok("extract_rows: strings.xml yoksa açık hata", test_extract_rows_missing_xml_exits)
 ok("CSV yaz/oku döngüsü (uyarı sütunu dahil)", test_csv_roundtrip_keeps_uyari)
@@ -244,5 +297,9 @@ ok("keystore: mevcut kullanılır, yoksa debug üretilir", test_ensure_keystore_
 ok("eksik araç tespiti", test_missing_tools_lists_all)
 ok("uçtan uca hatı (sahte araç zinciri): sök→çevir→yaz→paketle→hizala→imzala→doğrula", test_full_pipeline_with_fake_toolchain)
 ok("eksik araçta anlaşılır çıkış", test_pipeline_missing_tools_exits)
+
+ok("APK hattı Android arrays/plurals kaynaklarını çıkarıp geri yazar", test_extract_and_inject_arrays_plurals)
+
+ok("APK hattı strings.xml dışındaki values XML dosyalarını da tarar", test_extract_reads_separate_arrays_xml)
 
 print(f"{passed} test geçti.")

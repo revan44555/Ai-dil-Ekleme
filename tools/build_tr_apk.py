@@ -72,17 +72,17 @@ def decode_apk(apktool: str, apk: Path, out_dir: Path) -> None:
 
 def extract_rows(decoded_dir: Path) -> list[dict]:
     """strings.xml'den (key, source, tr) satırlarını üretir; çevrilemezler dışlanır."""
-    strings_xml = decoded_dir / "res" / "values" / "strings.xml"
-    if not strings_xml.exists():
+    value_files = A.android_values_files(decoded_dir / "res")
+    if not value_files:
         sys.exit(
-            "Hata: res/values/strings.xml bulunamadı. Bu oyunun metinleri Android kaynaklarında "
+            "Hata: res/values/*.xml bulunamadı. Bu oyunun metinleri Android kaynaklarında "
             "değil, Unity veri dosyalarında olabilir: tools/unity_strings.py ile aday çıkarıp "
             "çeviriyi CSV olarak elde edin."
         )
-    strings = A.parse_strings_xml(strings_xml)
+    resources, _metadata = A.parse_android_resource_files(value_files)
     return [
         {"key": key, "source": value, "tr": ""}
-        for key, (value, translatable) in sorted(strings.items())
+        for key, (value, translatable) in sorted(resources.items())
         if translatable and value
     ]
 
@@ -116,13 +116,32 @@ def translate_rows(rows: list[dict], *, provider: str, model: str, glossary_path
 
 def inject_rows(decoded_dir: Path, rows: list[dict]) -> int:
     values_tr = decoded_dir / "res" / A.TR_DIR
-    existing: dict[str, str] = {}
-    if (values_tr / "strings.xml").exists():
-        for key, (value, _) in A.parse_strings_xml(values_tr / "strings.xml").items():
-            existing[key] = value
-    incoming = {r["key"]: r["tr"] for r in rows if (r.get("tr") or "").strip()}
-    merged = A.merge_translations(existing, incoming)
-    A.write_strings_xml(values_tr / "strings.xml", merged, header_comment="AI Dil Ekleme ile üretildi")
+    source_files = A.android_values_files(decoded_dir / "res")
+    if not source_files:
+        raise FileNotFoundError(f"Android values XML kaynakları bulunamadı: {decoded_dir / 'res' / 'values'}")
+    source_values, metadata = A.parse_android_resource_files(source_files)
+
+    target = values_tr / "strings.xml"
+    existing: dict[str, str] = {key: value for key, (value, _translatable) in source_values.items()}
+    if target.exists():
+        old_values, old_metadata = A.parse_android_resources(target)
+        existing.update({key: value for key, (value, _translatable) in old_values.items()})
+        metadata.update(old_metadata)
+
+    incoming: dict[str, str] = {}
+    for row in rows:
+        key = (row.get("key") or "").strip()
+        value = row.get("tr") or ""
+        if not key or not value.strip():
+            continue
+        # Eski CSV dosyalarındaki yalnızca string adı biçimini koru.
+        if key not in metadata and f"string:{key}" in metadata:
+            key = f"string:{key}"
+        if key in metadata:
+            incoming[key] = value
+
+    merged = A.merge_resource_translations(existing, incoming)
+    A.write_android_resources(target, merged, metadata, header_comment="AI Dil Ekleme ile üretildi")
     return len(merged)
 
 
