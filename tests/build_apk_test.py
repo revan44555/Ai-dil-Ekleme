@@ -242,13 +242,13 @@ def test_extract_and_inject_arrays_plurals():
         source = d / "res" / "values" / "strings.xml"
         source.parent.mkdir(parents=True)
         source.write_text(
-            '<?xml version="1.0" encoding="utf-8"?>\\n'
-            '<resources xmlns:android="http://schemas.android.com/apk/res/android">\\n'
-            '  <string name="hello">Hello</string>\\n'
-            '  <string-array name="menu"><item>Play</item><item>Quit</item></string-array>\\n'
-            '  <plurals name="lives"><item quantity="one">%d life</item><item quantity="other">%d lives</item></plurals>\\n'
-            '  <string name="fixed" translatable="false">Build</string>\\n'
-            '</resources>\\n',
+            '<?xml version="1.0" encoding="utf-8"?>\n'
+            '<resources xmlns:android="http://schemas.android.com/apk/res/android">\n'
+            '  <string name="hello">Hello</string>\n'
+            '  <string-array name="menu"><item>Play</item><item>Quit</item></string-array>\n'
+            '  <plurals name="lives"><item quantity="one">%d life</item><item quantity="other">%d lives</item></plurals>\n'
+            '  <string name="fixed" translatable="false">Build</string>\n'
+            '</resources>\n',
             encoding="utf-8",
         )
         rows = B.extract_rows(d)
