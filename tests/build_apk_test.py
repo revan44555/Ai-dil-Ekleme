@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import sys
 import tempfile
+import subprocess
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
@@ -149,6 +150,7 @@ def test_full_pipeline_with_fake_toolchain(capsys=None):
     """Sahte apktool/zipalign/keytool/apksigner ile uçtan uca hat."""
     calls: list[list[str]] = []
     original_run, original_translate = B.run, B.translate_rows
+    original_mkdtemp = B.tempfile.mkdtemp
 
     def fake_run(cmd, **kw):
         calls.append(cmd)
@@ -184,6 +186,8 @@ def test_full_pipeline_with_fake_toolchain(capsys=None):
     B.shutil.which = lambda n: "/fake/bin/" + n
     try:
         with tempfile.TemporaryDirectory() as tmp:
+            workdir_path = Path(tmp) / "aide-work"
+            B.tempfile.mkdtemp = lambda prefix: str(workdir_path)
             apk = Path(tmp) / "oyun.apk"
             apk.write_bytes(b"PK\x03\x04fake")
             out = Path(tmp) / "oyun-tr.apk"
@@ -215,8 +219,10 @@ def test_full_pipeline_with_fake_toolchain(capsys=None):
             verify_calls = [c for c in calls if Path(c[0]).name == "apksigner" and c[1] == "verify"]
             assert verify_calls, "apksigner verify çağrısı yok"
             assert any(Path(c[0]).name == "zipalign" for c in calls), "zipalign çağrısı yok"
+            assert not workdir_path.exists(), "geçici çalışma klasörü temizlenmedi"
     finally:
         B.run, B.translate_rows = original_run, original_translate
+        B.tempfile.mkdtemp = original_mkdtemp
         B.shutil.which = original_which
         Path("aide-debug.keystore").unlink(missing_ok=True)
 
@@ -348,6 +354,37 @@ def test_apksigner_env_password_and_redaction(monkeypatch=None):
         os.environ.pop("AIDE_TEST_KS_PASS", None)
 
 
+
+def test_run_timeout_is_bounded_and_redacted():
+    original = B.subprocess.run
+    captured = {}
+
+    def fake_run(cmd, **kwargs):
+        captured["timeout"] = kwargs.get("timeout")
+        raise subprocess.TimeoutExpired(cmd, kwargs.get("timeout"))
+
+    B.subprocess.run = fake_run
+    try:
+        try:
+            B.run(["apksigner", "sign", "--ks-pass", "pass:secret-value"], timeout=7)
+            assert False, "timeout RuntimeError beklenirdi"
+        except RuntimeError as exc:
+            assert "7 saniyede" in str(exc)
+            assert "secret-value" not in str(exc)
+            assert "<redacted>" in str(exc)
+        assert captured["timeout"] == 7
+    finally:
+        B.subprocess.run = original
+
+
+def test_write_csv_creates_parent_directory():
+    with tempfile.TemporaryDirectory() as tmp:
+        target = Path(tmp) / "nested" / "folder" / "translation.csv"
+        B.write_csv(target, [{"key": "welcome", "source": "Welcome", "tr": "Hoş geldin"}])
+        assert target.is_file()
+        assert "Hoş geldin" in target.read_text(encoding="utf-8")
+
+
 ok("extract_rows: translatable=false dışlanır", test_extract_rows_filters_fixed)
 ok("extract_rows: strings.xml yoksa açık hata", test_extract_rows_missing_xml_exits)
 ok("CSV yaz/oku döngüsü (uyarı sütunu dahil)", test_csv_roundtrip_keeps_uyari)
@@ -367,3 +404,6 @@ ok("Özel keystore varlığı ve parolası doğrulanır", test_custom_keystore_m
 ok("apksigner env parola ve hata redaksiyonu", test_apksigner_env_password_and_redaction)
 
 print(f"{passed} test geçti.")
+
+ok("Araç zaman aşımı ve parola redaksiyonu", test_run_timeout_is_bounded_and_redacted)
+ok("CSV hedef klasörü otomatik oluşturulur", test_write_csv_creates_parent_directory)
