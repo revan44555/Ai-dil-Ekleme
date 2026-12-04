@@ -177,6 +177,8 @@ python3 tests/kanit_test.py    # KANIT rapor biçimi (4 test)
 
 Push ve PR'larda testler GitHub Actions'ta da koşar (`.github/workflows/test.yml`).
 
+Ayrı Android smoke workflow'u (`.github/workflows/android-smoke.yml`) gerçek Gradle APK'sını Apktool + zipalign + apksigner ile yeniden üretir, Android emülatörüne kurar ve `string`, `string-array`, `plurals` Türkçe kaynaklarının uygulama çalışma anında yüklendiğini doğrular.
+
 ## KANIT kuralı (ajanlar için)
 
 Bu depoda çalışan ajanlar **her isteğin sonunda** kanıt raporu verir: commit SHA,
