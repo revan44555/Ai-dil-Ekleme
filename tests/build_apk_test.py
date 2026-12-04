@@ -55,7 +55,7 @@ def test_extract_rows_missing_xml_exits():
             B.extract_rows(d)
             assert False, "SystemExit beklenirdi"
         except SystemExit as e:
-            assert "strings.xml" in str(e)
+            assert "values" in str(e)
 
 
 def test_csv_roundtrip_keeps_uyari():
@@ -272,6 +272,23 @@ def test_extract_and_inject_arrays_plurals():
         assert parsed["plurals:lives:other"][0] == "%d can"
 
 
+
+def test_extract_reads_separate_arrays_xml():
+    with tempfile.TemporaryDirectory() as tmp:
+        d = Path(tmp) / "decoded"
+        values = d / "res" / "values"
+        values.mkdir(parents=True)
+        (values / "arrays.xml").write_text(
+            '<resources><string-array name="actions"><item>Continue</item></string-array>'
+            '<plurals name="score"><item quantity="one">%d point</item></plurals></resources>',
+            encoding="utf-8",
+        )
+        rows = B.extract_rows(d)
+        assert {row["key"] for row in rows} == {
+            "string-array:actions:0", "plurals:score:one"
+        }
+
+
 ok("extract_rows: translatable=false dışlanır", test_extract_rows_filters_fixed)
 ok("extract_rows: strings.xml yoksa açık hata", test_extract_rows_missing_xml_exits)
 ok("CSV yaz/oku döngüsü (uyarı sütunu dahil)", test_csv_roundtrip_keeps_uyari)
@@ -285,3 +302,5 @@ ok("eksik araçta anlaşılır çıkış", test_pipeline_missing_tools_exits)
 print(f"{passed} test geçti.")
 
 ok("APK hattı Android arrays/plurals kaynaklarını çıkarıp geri yazar", test_extract_and_inject_arrays_plurals)
+
+ok("APK hattı strings.xml dışındaki values XML dosyalarını da tarar", test_extract_reads_separate_arrays_xml)
