@@ -290,8 +290,12 @@ def _extract_unity_environment(
         try:
             assets_file = getattr(obj, "assets_file", None)
             raw_source_path = str(getattr(assets_file, "name", "") or fallback_path)
-            source_path = Path(raw_source_path.replace("\\", "/")).name
             fallback_suffix = Path(fallback_path.lower()).suffix
+            source_path = (
+                fallback_path.replace("\\", "/")
+                if fallback_suffix in {".assets", ".bundle", ".unity3d"}
+                else Path(raw_source_path.replace("\\", "/")).name
+            )
             asset_name = ""
             object_id = str(getattr(obj, "path_id", "") or "")
             container_path = fallback_path if fallback_suffix not in {".apk", ".zip", ".obb"} else source_path
