@@ -391,6 +391,57 @@ def test_write_csv_creates_parent_directory():
         assert "Hoş geldin" in target.read_text(encoding="utf-8")
 
 
+
+def test_build_pipeline_unity_csv_wrapper():
+    import csv
+    import sys
+    from types import SimpleNamespace
+
+    class FakeParsed:
+        m_Name = "menu.json"
+        m_Script = '{"start":"Start"}'
+        def save(self):
+            pass
+
+    parsed = FakeParsed()
+    class FakeObject:
+        type = SimpleNamespace(name="TextAsset")
+        path_id = 321
+        assets_file = SimpleNamespace(name="sharedassets0.assets")
+        def parse_as_object(self):
+            return parsed
+
+    env = SimpleNamespace(objects=[FakeObject()], file=SimpleNamespace(save=lambda: b"PATCHED"))
+    old_module = sys.modules.get("UnityPy")
+    sys.modules["UnityPy"] = SimpleNamespace(load=lambda path: env)
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "decoded"
+            asset = root / "assets" / "bin" / "Data" / "sharedassets0.assets"
+            asset.parent.mkdir(parents=True)
+            asset.write_bytes(b"ORIGINAL")
+            csv_path = Path(tmp) / "unity.csv"
+            fields = ["key", "source", "tr", "source_path", "object_type", "field_path",
+                      "asset_name", "object_id", "container_path"]
+            with csv_path.open("w", newline="", encoding="utf-8-sig") as fh:
+                writer = csv.DictWriter(fh, fieldnames=fields)
+                writer.writeheader()
+                writer.writerow({
+                    "key": "candidate_000001", "source": "Start", "tr": "Başlat",
+                    "source_path": "sharedassets0.assets", "object_type": "TextAsset",
+                    "field_path": "$.start", "asset_name": "menu.json",
+                    "object_id": "321", "container_path": "assets/bin/Data/sharedassets0.assets",
+                })
+            stats = B.patch_unity_rows(root, csv_path)
+            assert stats == {"updated_objects": 1, "updated_strings": 1, "files": 1}
+            assert asset.read_bytes() == b"PATCHED"
+    finally:
+        if old_module is None:
+            sys.modules.pop("UnityPy", None)
+        else:
+            sys.modules["UnityPy"] = old_module
+
+
 ok("extract_rows: translatable=false dışlanır", test_extract_rows_filters_fixed)
 ok("extract_rows: strings.xml yoksa açık hata", test_extract_rows_missing_xml_exits)
 ok("CSV yaz/oku döngüsü (uyarı sütunu dahil)", test_csv_roundtrip_keeps_uyari)
@@ -411,5 +462,7 @@ ok("apksigner env parola ve hata redaksiyonu", test_apksigner_env_password_and_r
 
 ok("Araç zaman aşımı ve parola redaksiyonu", test_run_timeout_is_bounded_and_redacted)
 ok("CSV hedef klasörü otomatik oluşturulur", test_write_csv_creates_parent_directory)
+
+ok("APK hattı Unity CSV dosyasını TextAsset yazıcısına aktarır", test_build_pipeline_unity_csv_wrapper)
 
 print(f"{passed} test geçti.")
