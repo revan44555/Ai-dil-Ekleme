@@ -35,7 +35,7 @@ def android_escape(value: str) -> str:
     s = s.replace("&", "&amp;")
     s = s.replace("<", "&lt;")
     s = s.replace(">", "&gt;")
-    s = s.replace("\n", "\n")
+    s = s.replace("\n", "\\n")
     s = s.replace("\t", "\\t")
     s = s.replace("'", "\\'")
     s = s.replace('"', '\\"')
