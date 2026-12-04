@@ -3,30 +3,30 @@
 
 Akış:
   1. apktool d          : APK'yı kaynaklara söker (--no-src)
-  2. extract            : res/values/strings.xml → metin CSV'si (key,source,tr)
+  2. extract            : res/values/*.xml içindeki string/array/plurals → CSV
   3. AI çeviri          : actions_translate motoru ile boş 'tr' hücrelerini doldurur
   4. inject             : çeviriler → res/values-tr/strings.xml (mevcut değerler korunur)
   5. apktool b          : klasör yeniden APK'ya paketlenir
   6. zipalign           : 4 bayt hizalama (varsa)
-  7. apksigner          : imzalar (keystore yoksa debug anahtarı üretir) ve doğrular
+  7. apksigner          : yalnızca açıkça seçilen debug veya kullanıcı keystore'u ile imzalar ve doğrular
 
-Gereksinim: apktool, java; imzalama için zipalign + apksigner (build-tools) ve
+Gereksinim: apktool, java, zipalign + apksigner (build-tools); debug anahtarı üretmek için
 keytool (JDK). AI anahtarı MISTRAL_API_KEY / OPENAI_API_KEY / NVIDIA_API_KEY.
 
 Örnekler:
-  # Tam hatı — çeviri + imzalı oyun-tr.apk üretir:
-  MISTRAL_API_KEY=... python3 tools/build_tr_apk.py oyun.apk -o oyun-tr.apk
+  # Test APK'sı — debug anahtarı açıkça seçilir:
+  MISTRAL_API_KEY=... python3 tools/build_tr_apk.py oyun.apk -o oyun-tr.apk --debug-signing
 
   # Çeviri olmadan yalnızca paketle + imzala (CSV hazır):
-  python3 tools/build_tr_apk.py oyun.apk -o oyun-tr.apk --csv hazir-tr.csv --no-translate
+  python3 tools/build_tr_apk.py oyun.apk -o oyun-tr.apk --csv hazir-tr.csv --no-translate --debug-signing
 
-  # Kendi keystore ile:
-  python3 tools/build_tr_apk.py oyun.apk -o oyun-tr.apk --ks benim.jks \
-    --ks-pass pass:sifrem --ks-alias anahtaring
+  # Kendi keystore ile (parolayı ortam değişkeninden al):
+  APK_KS_PASS=... APK_KEY_PASS=... python3 tools/build_tr_apk.py oyun.apk -o oyun-tr.apk \
+    --ks benim.jks --ks-pass env:APK_KS_PASS --ks-key-pass env:APK_KEY_PASS --ks-alias anahtaring
 
 Yalnızca kendi oyunlarınızda veya izin aldığınız içeriklerde kullanın
-(bkz. README sorumluluk reddi). İmzalama için üretilen debug keystore'u
-saklayın; güncellemeler aynı anahtarla imzalanmalıdır.
+(bkz. README sorumluluk reddi). Debug imzası test içindir; dağıtım/güncelleme için
+uygulamanın orijinal imza anahtarını kullanmanız gerekir.
 """
 from __future__ import annotations
 
@@ -56,6 +56,17 @@ def require_tool(name: str, hint: str) -> str:
     return path
 
 
+def _redact_command(cmd: list[str]) -> list[str]:
+    """Hata mesajlarında komut satırına verilmiş parola değerlerini gizle."""
+    safe = list(cmd)
+    for flag in ("--ks-pass", "--key-pass", "-storepass", "-keypass"):
+        if flag in safe:
+            index = safe.index(flag)
+            if index + 1 < len(safe):
+                safe[index + 1] = "<redacted>"
+    return safe
+
+
 def run(cmd: list[str], *, quiet: bool = False) -> None:
     proc = subprocess.run(
         cmd,
@@ -63,7 +74,9 @@ def run(cmd: list[str], *, quiet: bool = False) -> None:
         stderr=subprocess.STDOUT if quiet else None,
     )
     if proc.returncode != 0:
-        raise RuntimeError("komut başarısız (" + str(proc.returncode) + "): " + " ".join(cmd))
+        raise RuntimeError(
+            "komut başarısız (" + str(proc.returncode) + "): " + " ".join(_redact_command(cmd))
+        )
 
 
 def decode_apk(apktool: str, apk: Path, out_dir: Path) -> None:
@@ -157,11 +170,19 @@ def align_apk(zipalign: str, apk: Path) -> Path:
     return apk
 
 
-def ensure_keystore(ks: Path | None, keytool: str) -> Path:
-    """Keystore yoksa standart debug anahtarı üretir; yolunu döndürür."""
+def ensure_keystore(ks: Path | None, keytool: str | None, *, debug_signing: bool = False) -> Path:
+    """Var olan kullanıcı anahtarını kullanır; yalnızca açık debug seçeneğinde test anahtarı üretir."""
     if ks and ks.exists():
         return ks
+    if not debug_signing:
+        if ks:
+            raise FileNotFoundError(f"Keystore bulunamadı: {ks}")
+        raise ValueError("İmzalama için --ks veya açıkça --debug-signing seçilmelidir.")
+    if not keytool:
+        raise RuntimeError("Debug keystore üretmek için keytool bulunamadı.")
     target = ks or Path("aide-debug.keystore")
+    if target.exists():
+        return target
     run([
         keytool, "-genkeypair",
         "-keystore", str(target),
@@ -175,25 +196,44 @@ def ensure_keystore(ks: Path | None, keytool: str) -> Path:
     return target
 
 
-def sign_apk(apksigner: str, apk: Path, ks: Path, ks_pass: str, alias: str,
-             key_pass: str, out: Path) -> None:
-    run([
+def _apksigner_password(value: str) -> str:
+    """apksigner'ın pass:/env:/file: biçimlerini destekle; çıplak değerleri pass: yap."""
+    if value.startswith("env:"):
+        variable = value[4:]
+        if not variable or variable not in os.environ:
+            raise ValueError(f"Keystore parola ortam değişkeni tanımlı değil: {variable or '<boş>'}")
+        return value
+    if value.startswith("file:"):
+        if not Path(value[5:]).is_file():
+            raise FileNotFoundError(f"Keystore parola dosyası bulunamadı: {value[5:]}")
+        return value
+    return value if value.startswith("pass:") else "pass:" + value
+
+
+def sign_apk(apksigner: str, apk: Path, ks: Path, ks_pass: str, alias: str | None,
+             key_pass: str | None, out: Path) -> None:
+    cmd = [
         apksigner, "sign",
         "--ks", str(ks),
-        "--ks-key-alias", alias,
-        "--ks-pass", "pass:" + ks_pass,
-        "--key-pass", "pass:" + key_pass,
+        "--ks-pass", _apksigner_password(ks_pass),
         "--out", str(out),
-        str(apk),
-    ])
+    ]
+    if alias:
+        cmd.extend(["--ks-key-alias", alias])
+    if key_pass:
+        cmd.extend(["--key-pass", _apksigner_password(key_pass)])
+    cmd.append(str(apk))
+    run(cmd)
 
 
 def verify_apk(apksigner: str, apk: Path) -> None:
     run([apksigner, "verify", str(apk)], quiet=True)
 
 
-def missing_tools() -> list[str]:
-    need = ["apktool", "java", "keytool", "apksigner"]
+def missing_tools(*, debug_signing: bool = False) -> list[str]:
+    need = ["apktool", "java", "apksigner"]
+    if debug_signing:
+        need.append("keytool")
     if not os.environ.get("AIDE_SKIP_ZIPALIGN"):
         need.append("zipalign")
     return [n for n in need if not shutil.which(n)]
@@ -204,11 +244,25 @@ def run_pipeline(args: argparse.Namespace) -> None:
     if not apk.exists():
         sys.exit(f"Hata: {apk} bulunamadı.")
     out = Path(args.out)
-    workdir = Path(tempfile.mkdtemp(prefix="aidetr-"))
-    decoded = workdir / "decoded"
-    unsigned = workdir / "unsigned.apk"
+    debug_signing = bool(getattr(args, "debug_signing", False))
+    ks_arg = Path(args.ks) if getattr(args, "ks", None) else None
+    if debug_signing and ks_arg is not None:
+        sys.exit("Hata: --debug-signing ile --ks birlikte kullanılamaz.")
+    if ks_arg is None and not debug_signing:
+        sys.exit("Hata: imzalama anahtarı seçilmedi. Test için --debug-signing; dağıtım için --ks kullanın.")
+    if ks_arg is not None and not ks_arg.is_file():
+        sys.exit(f"Hata: belirtilen keystore bulunamadı: {ks_arg}")
+    if ks_arg is not None and not getattr(args, "ks_pass", None):
+        sys.exit("Hata: özel keystore için --ks-pass zorunludur (öneri: --ks-pass env:APK_KS_PASS).")
+    if ks_arg is not None:
+        try:
+            _apksigner_password(args.ks_pass)
+            if getattr(args, "ks_key_pass", None):
+                _apksigner_password(args.ks_key_pass)
+        except (ValueError, FileNotFoundError) as exc:
+            sys.exit(f"Hata: {exc}")
 
-    missing = missing_tools()
+    missing = missing_tools(debug_signing=debug_signing)
     if missing:
         sys.exit(
             "Hata: şu araçlar eksik: " + ", ".join(missing) + ".\n"
@@ -219,8 +273,11 @@ def run_pipeline(args: argparse.Namespace) -> None:
 
     apktool = shutil.which("apktool")
     zipalign = shutil.which("zipalign")
-    keytool = shutil.which("keytool")
+    keytool = shutil.which("keytool") if debug_signing else None
     apksigner = shutil.which("apksigner")
+    workdir = Path(tempfile.mkdtemp(prefix="aidetr-"))
+    decoded = workdir / "decoded"
+    unsigned = workdir / "unsigned.apk"
 
     print(f"[1/7] APK çözülüyor: {apk}")
     decode_apk(apktool, apk, decoded)
@@ -265,12 +322,16 @@ def run_pipeline(args: argparse.Namespace) -> None:
         print("      zipalign yok — atlandı (AIDE_SKIP_ZIPALIGN=1 ile bu uyarıyı kapatmayın; kurulum önerilir)")
 
     print("[7/7] imzalama (apksigner)")
-    ks = ensure_keystore(Path(args.ks) if args.ks else None, keytool)
-    if not args.ks and not Path("aide-debug.keystore").exists():
-        print("      debug anahtarı üretildi: aide-debug.keystore — GÜNCELLEMELER İÇİN SAKLAYIN")
-    ks_pass = args.ks_pass or DEBUG_KEYSTORE_PASS
-    key_pass = args.ks_key_pass or ks_pass
-    alias = args.ks_alias or DEBUG_ALIAS
+    ks = ensure_keystore(ks_arg, keytool, debug_signing=debug_signing)
+    if debug_signing:
+        print(f"      TEST İMZASI: {ks} — dağıtım ve orijinal uygulamanın üzerine güncelleme için kullanmayın")
+        ks_pass = "pass:" + DEBUG_KEYSTORE_PASS
+        key_pass = ks_pass
+        alias = DEBUG_ALIAS
+    else:
+        ks_pass = args.ks_pass
+        key_pass = args.ks_key_pass or args.ks_pass
+        alias = args.ks_alias
     sign_apk(apksigner, unsigned, ks, ks_pass, alias, key_pass, out)
     verify_apk(apksigner, out)
 
@@ -293,10 +354,11 @@ def main() -> None:
     parser.add_argument("--ton", default="", help="çeviri tonu")
     parser.add_argument("--max-len", type=int, default=0, help="çeviri başına en fazla karakter")
     parser.add_argument("--batch-size", type=int, default=8, help="istek başına satır sayısı")
-    parser.add_argument("--ks", help="keystore dosyası (yoksa aide-debug.keystore üretilir)")
-    parser.add_argument("--ks-pass", help="keystore şifresi (varsayılan: android / debug)")
-    parser.add_argument("--ks-alias", help="anahtar takma adı (varsayılan: androiddebugkey)")
-    parser.add_argument("--ks-key-pass", help="anahtar şifresi (varsayılan: keystore şifresi)")
+    parser.add_argument("--ks", help="mevcut dağıtım keystore dosyası")
+    parser.add_argument("--debug-signing", action="store_true", help="yalnızca test için varsayılan debug anahtarıyla imzala")
+    parser.add_argument("--ks-pass", help="keystore parolası; env:VAR veya file:YOL kullanımı önerilir")
+    parser.add_argument("--ks-alias", help="keystore içindeki anahtar takma adı (tek anahtar varsa boş bırakılabilir)")
+    parser.add_argument("--ks-key-pass", help="anahtar parolası; boşsa keystore parolası kullanılır")
     args = parser.parse_args()
     if not args.out:
         args.out = str(Path(args.apk).with_suffix("")) + "-tr.apk"

@@ -95,22 +95,28 @@ Not: apk_strings.py için apktool ve Java gerekir; imzalama zipalign + apksigner
 tools/build_tr_apk.py bu adımların tamamını tek komutta çalıştırır:
 
 ~~~bash
-# Gereksinimler PATH'te: apktool, java, keytool, zipalign, apksigner (SDK build-tools)
+# Gereksinimler PATH'te: apktool, java, zipalign, apksigner (SDK build-tools)
+# Debug anahtarı üretilecekse ayrıca keytool gerekir.
 # AI anahtarı: MISTRAL_API_KEY / OPENAI_API_KEY / NVIDIA_API_KEY ortam değişkeni
 
-# Tam hatı: APK'yı söker, strings.xml'i AI ile Türkçeleştirir, values-tr yazar,
-# yeniden paketler, zipalign + apksigner ile imzalar ve doğrular:
-MISTRAL_API_KEY=... python3 tools/build_tr_apk.py oyun.apk -o oyun-tr.apk
+# Tam hatı: APK'yı söker, Android string/array/plurals kaynaklarını çevirir,
+# values-tr yazar, yeniden paketler, zipalign + apksigner ile imzalar ve doğrular.
+# --debug-signing yalnızca test içindir; dağıtım imzası değildir:
+MISTRAL_API_KEY=... python3 tools/build_tr_apk.py oyun.apk -o oyun-tr.apk --debug-signing
 
-# Hazır çeviri CSV'niz varsa AI'yı atlayıp paketle + imzala:
-python3 tools/build_tr_apk.py oyun.apk -o oyun-tr.apk --csv hazir-tr.csv --no-translate
+# Hazır çeviri CSV'niz varsa AI'yı atlayıp test APK'sı üret:
+python3 tools/build_tr_apk.py oyun.apk -o oyun-tr.apk --csv hazir-tr.csv --no-translate --debug-signing
 
-# Kendi keystore ile imzala:
-python3 tools/build_tr_apk.py oyun.apk -o oyun-tr.apk --ks benim.jks --ks-pass pass:sifrem --ks-alias anahtaring
+# Dağıtım/orijinal uygulama imzası için mevcut keystore kullanın:
+APK_KS_PASS=... APK_KEY_PASS=... python3 tools/build_tr_apk.py oyun.apk -o oyun-tr.apk \\
+  --ks benim.jks --ks-pass env:APK_KS_PASS --ks-key-pass env:APK_KEY_PASS --ks-alias anahtaring
 ~~~
 
-- Keystore verilmezse `aide-debug.keystore` üretilir; **güncellemeler için bu dosyayı saklayın**
-  (Play Store'a yüklemede kendi imza anahtarınızı kullanın).
+- Keystore otomatik oluşturulmaz. Test için `--debug-signing` açıkça seçilmelidir.
+- Debug imzası, orijinal uygulamanın imzasıyla aynı değildir; mevcut uygulamanın üzerine güncelleme
+  kurulmasını veya Play Store dağıtımını garanti etmez. Orijinal sertifikaya erişiminiz yoksa
+  yeniden imzalanan APK'yı ayrı paket olarak test edin; uygulamayı kaldırmadan önce kayıtlarınızı yedekleyin.
+- Parolaları komut satırına düz metin olarak yazmayın; `env:DEĞİŞKEN` veya `file:YOL` kullanın.
 - Çeviri sonuçları `<çıktı-adı>.ceviri.csv` dosyasına da yazılır; uyarıları buradan denetleyebilirsiniz.
 - Oyunun metinleri Android kaynaklarında değil Unity veri dosyalarındaysa önce
   `tools/unity_strings.py` ile adayları çıkarın; bu araç sizi yönlendirir.
@@ -157,7 +163,7 @@ node --test tests/compare.test.js   # model karşılaştırma aracı (8 test)
 node --test tests/worker.test.js    # Cloudflare proxy: origin, şifre, model izin listesi (10 test)
 python3 tests/tools_test.py    # APK/UnityPy/AI sınıflandırma CLI testleri
 python3 tests/actions_test.py  # Actions çeviri betiği, <think> ayıklama dahil (21 test)
-python3 tests/build_apk_test.py # uçtan uca APK hattı: sök→çevir→paketle→imzala (9 test)
+python3 tests/build_apk_test.py # APK hattı ve imzalama güvenlik testleri
 python3 tests/kanit_test.py    # KANIT rapor biçimi (4 test)
 ```
 
