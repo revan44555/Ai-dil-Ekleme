@@ -297,7 +297,7 @@ def test_unity_textasset_json_writeback():
     class FakeParsed:
         def __init__(self):
             self.m_Name = "dialogue.json"
-            self.m_Script = '{\\"intro\\": \\"Welcome\\", \\"items\\": [\\"Start\\"]}\\n'
+            self.m_Script = '{"intro": "Welcome", "items": ["Start"]}\n'
             self.saved = False
         def save(self):
             self.saved = True
@@ -379,7 +379,7 @@ def test_unity_textasset_plain_text_line_writeback():
 
     class FakeParsed:
         m_Name = "story.txt"
-        m_Script = "  Hello  \\r\\nWorld\\n"
+        m_Script = "  Hello  \r\nWorld\n"
         def save(self):
             self.saved = True
 
@@ -404,7 +404,7 @@ def test_unity_textasset_plain_text_line_writeback():
                 "field_path": "line[2]", "source": "World", "tr": "Dünya",
             }])
             assert stats["updated_strings"] == 1
-            assert parsed.m_Script == "  Hello  \\r\\nDünya\\n"
+            assert parsed.m_Script == "  Hello  \r\nDünya\n"
     finally:
         if old_module is None:
             sys.modules.pop("UnityPy", None)
