@@ -79,10 +79,10 @@ def extract_rows(decoded_dir: Path) -> list[dict]:
             "değil, Unity veri dosyalarında olabilir: tools/unity_strings.py ile aday çıkarıp "
             "çeviriyi CSV olarak elde edin."
         )
-    strings = A.parse_strings_xml(strings_xml)
+    resources, _metadata = A.parse_android_resources(strings_xml)
     return [
         {"key": key, "source": value, "tr": ""}
-        for key, (value, translatable) in sorted(strings.items())
+        for key, (value, translatable) in sorted(resources.items())
         if translatable and value
     ]
 
@@ -116,13 +116,32 @@ def translate_rows(rows: list[dict], *, provider: str, model: str, glossary_path
 
 def inject_rows(decoded_dir: Path, rows: list[dict]) -> int:
     values_tr = decoded_dir / "res" / A.TR_DIR
+    source_xml = decoded_dir / "res" / "values" / "strings.xml"
+    if not source_xml.exists():
+        raise FileNotFoundError(f"Android kaynak dosyası bulunamadı: {source_xml}")
+    _source_values, metadata = A.parse_android_resources(source_xml)
+
+    target = values_tr / "strings.xml"
     existing: dict[str, str] = {}
-    if (values_tr / "strings.xml").exists():
-        for key, (value, _) in A.parse_strings_xml(values_tr / "strings.xml").items():
-            existing[key] = value
-    incoming = {r["key"]: r["tr"] for r in rows if (r.get("tr") or "").strip()}
-    merged = A.merge_translations(existing, incoming)
-    A.write_strings_xml(values_tr / "strings.xml", merged, header_comment="AI Dil Ekleme ile üretildi")
+    if target.exists():
+        old_values, old_metadata = A.parse_android_resources(target)
+        existing = {key: value for key, (value, _translatable) in old_values.items()}
+        metadata.update(old_metadata)
+
+    incoming: dict[str, str] = {}
+    for row in rows:
+        key = (row.get("key") or "").strip()
+        value = row.get("tr") or ""
+        if not key or not value.strip():
+            continue
+        # Eski CSV dosyalarındaki yalnızca string adı biçimini koru.
+        if key not in metadata and f"string:{key}" in metadata:
+            key = f"string:{key}"
+        if key in metadata:
+            incoming[key] = value
+
+    merged = A.merge_resource_translations(existing, incoming)
+    A.write_android_resources(target, merged, metadata, header_comment="AI Dil Ekleme ile üretildi")
     return len(merged)
 
 
