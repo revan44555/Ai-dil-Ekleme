@@ -47,6 +47,7 @@ import apk_strings as A  # noqa: E402
 DEBUG_KEYSTORE_PASS = "android"
 DEBUG_ALIAS = "androiddebugkey"
 DEBUG_DNAME = "CN=AI Dil Ekleme Debug,O=AI Dil Ekleme,C=TR"
+DEFAULT_TOOL_TIMEOUT = 600
 
 
 def require_tool(name: str, hint: str) -> str:
@@ -67,12 +68,18 @@ def _redact_command(cmd: list[str]) -> list[str]:
     return safe
 
 
-def run(cmd: list[str], *, quiet: bool = False) -> None:
-    proc = subprocess.run(
-        cmd,
-        stdout=subprocess.DEVNULL if quiet else None,
-        stderr=subprocess.STDOUT if quiet else None,
-    )
+def run(cmd: list[str], *, quiet: bool = False, timeout: int = DEFAULT_TOOL_TIMEOUT) -> None:
+    try:
+        proc = subprocess.run(
+            cmd,
+            stdout=subprocess.DEVNULL if quiet else None,
+            stderr=subprocess.STDOUT if quiet else None,
+            timeout=timeout,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise RuntimeError(
+            f"komut {timeout} saniyede zaman aşımına uğradı: " + " ".join(_redact_command(cmd))
+        ) from exc
     if proc.returncode != 0:
         raise RuntimeError(
             "komut başarısız (" + str(proc.returncode) + "): " + " ".join(_redact_command(cmd))
@@ -106,6 +113,7 @@ def read_csv(path: Path) -> list[dict]:
 
 
 def write_csv(path: Path, rows: list[dict]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", newline="", encoding="utf-8") as fh:
         writer = csv.DictWriter(fh, fieldnames=["key", "source", "tr", "uyari"], extrasaction="ignore")
         writer.writeheader()
@@ -243,7 +251,6 @@ def run_pipeline(args: argparse.Namespace) -> None:
     apk = Path(args.apk)
     if not apk.exists():
         sys.exit(f"Hata: {apk} bulunamadı.")
-    out = Path(args.out)
     debug_signing = bool(getattr(args, "debug_signing", False))
     ks_arg = Path(args.ks) if getattr(args, "ks", None) else None
     if debug_signing and ks_arg is not None:
@@ -275,71 +282,82 @@ def run_pipeline(args: argparse.Namespace) -> None:
     zipalign = shutil.which("zipalign")
     keytool = shutil.which("keytool") if debug_signing else None
     apksigner = shutil.which("apksigner")
+    out = Path(args.out)
+    if apk.resolve() == out.resolve():
+        sys.exit("Hata: çıktı APK yolu kaynak APK ile aynı olamaz.")
+    out.parent.mkdir(parents=True, exist_ok=True)
     workdir = Path(tempfile.mkdtemp(prefix="aidetr-"))
-    decoded = workdir / "decoded"
-    unsigned = workdir / "unsigned.apk"
+    try:
+        decoded = workdir / "decoded"
+        unsigned = workdir / "unsigned.apk"
 
-    print(f"[1/7] APK çözülüyor: {apk}")
-    decode_apk(apktool, apk, decoded)
+        print(f"[1/7] APK çözülüyor: {apk}")
+        decode_apk(apktool, apk, decoded)
 
-    if args.csv:
-        rows = read_csv(Path(args.csv))
-        if not any((r.get("tr") or "").strip() for r in rows):
-            sys.exit("Hata: --csv dosyasında dolu 'tr' sütunu yok; çeviri olmadan çıktı üretilemez.")
-        print(f"[2/7] Hazır CSV kullanılıyor: {len(rows)} satır")
-    else:
-        print("[2/7] Android metinleri çıkarılıyor")
-        rows = extract_rows(decoded)
-        if not rows:
-            sys.exit("Hata: strings.xml'de çevrilebilir metin yok.")
+        if args.csv:
+            rows = read_csv(Path(args.csv))
+            if not any((r.get("tr") or "").strip() for r in rows):
+                sys.exit("Hata: --csv dosyasında dolu 'tr' sütunu yok; çeviri olmadan çıktı üretilemez.")
+            print(f"[2/7] Hazır CSV kullanılıyor: {len(rows)} satır")
+        else:
+            print("[2/7] Android metinleri çıkarılıyor")
+            rows = extract_rows(decoded)
+            if not rows:
+                sys.exit("Hata: strings.xml'de çevrilebilir metin yok.")
 
-    if not args.no_translate:
-        print(f"[3/7] AI çeviri: {sum(1 for r in rows if not (r.get('tr') or '').strip())} satır "
-              f"(sağlayıcı={args.provider}, model={args.model or 'varsayılan'})")
-        rows = translate_rows(
-            rows, provider=args.provider, model=args.model,
-            glossary_path=args.glossary, tone=args.tone,
-            max_len=args.max_len, batch_size=args.batch_size,
-        )
-        tr_csv = out.with_suffix(".ceviri.csv")
-        write_csv(tr_csv, rows)
-        warn_count = sum(1 for r in rows if (r.get("uyari") or "").strip())
-        print(f"      çeviri CSV: {tr_csv} ({warn_count} satırda uyarı)")
-    else:
-        print("[3/7] atlandı (--no-translate)")
+        if not args.no_translate:
+            print(f"[3/7] AI çeviri: {sum(1 for r in rows if not (r.get('tr') or '').strip())} satır "
+                  f"(sağlayıcı={args.provider}, model={args.model or 'varsayılan'})")
+            rows = translate_rows(
+                rows, provider=args.provider, model=args.model,
+                glossary_path=args.glossary, tone=args.tone,
+                max_len=args.max_len, batch_size=args.batch_size,
+            )
+            tr_csv = out.with_suffix(".ceviri.csv")
+            write_csv(tr_csv, rows)
+            warn_count = sum(1 for r in rows if (r.get("uyari") or "").strip())
+            print(f"      çeviri CSV: {tr_csv} ({warn_count} satırda uyarı)")
+        else:
+            print("[3/7] atlandı (--no-translate)")
 
-    print("[4/7] values-tr/strings.xml yazılıyor")
-    total = inject_rows(decoded, rows)
-    print(f"      {total} kayıt yazıldı")
+        print("[4/7] values-tr/strings.xml yazılıyor")
+        total = inject_rows(decoded, rows)
+        print(f"      {total} kayıt yazıldı")
 
-    print("[5/7] APK paketleniyor (apktool b)")
-    build_apk(apktool, decoded, unsigned)
+        print("[5/7] APK paketleniyor (apktool b)")
+        build_apk(apktool, decoded, unsigned)
 
-    print("[6/7] zipalign")
-    if zipalign:
-        align_apk(zipalign, unsigned)
-    else:
-        print("      zipalign yok — atlandı (AIDE_SKIP_ZIPALIGN=1 ile bu uyarıyı kapatmayın; kurulum önerilir)")
+        print("[6/7] zipalign")
+        if zipalign:
+            align_apk(zipalign, unsigned)
+        else:
+            print("      zipalign yok — atlandı (AIDE_SKIP_ZIPALIGN=1 ile bu uyarıyı kapatmayın; kurulum önerilir)")
 
-    print("[7/7] imzalama (apksigner)")
-    ks = ensure_keystore(ks_arg, keytool, debug_signing=debug_signing)
-    if debug_signing:
-        print(f"      TEST İMZASI: {ks} — dağıtım ve orijinal uygulamanın üzerine güncelleme için kullanmayın")
-        ks_pass = "pass:" + DEBUG_KEYSTORE_PASS
-        key_pass = ks_pass
-        alias = DEBUG_ALIAS
-    else:
-        ks_pass = args.ks_pass
-        key_pass = args.ks_key_pass or args.ks_pass
-        alias = args.ks_alias
-    sign_apk(apksigner, unsigned, ks, ks_pass, alias, key_pass, out)
-    verify_apk(apksigner, out)
+        print("[7/7] imzalama (apksigner)")
+        ks = ensure_keystore(ks_arg, keytool, debug_signing=debug_signing)
+        if debug_signing:
+            print(f"      TEST İMZASI: {ks} — dağıtım ve orijinal uygulamanın üzerine güncelleme için kullanmayın")
+            ks_pass = "pass:" + DEBUG_KEYSTORE_PASS
+            key_pass = ks_pass
+            alias = DEBUG_ALIAS
+        else:
+            ks_pass = args.ks_pass
+            key_pass = args.ks_key_pass or args.ks_pass
+            alias = args.ks_alias
+        sign_apk(apksigner, unsigned, ks, ks_pass, alias, key_pass, out)
+        verify_apk(apksigner, out)
 
-    translated = sum(1 for r in rows if (r.get("tr") or "").strip())
-    print("")
-    print(f"✅ Hazır: {out}")
-    print(f"   {translated}/{len(rows)} metin Türkçeleştirildi; imza doğrulandı (apksigner verify).")
-    print(f"   İmza anahtarı: {ks} — güncelleme dağıtımı için aynı anahtarı kullanın.")
+        translated = sum(1 for r in rows if (r.get("tr") or "").strip())
+        print("")
+        print(f"✅ Hazır: {out}")
+        print(f"   {translated}/{len(rows)} metin Türkçeleştirildi; imza doğrulandı (apksigner verify).")
+        print(f"   İmza anahtarı: {ks} — güncelleme dağıtımı için aynı anahtarı kullanın.")
+
+    finally:
+        if getattr(args, "keep_workdir", False):
+            print(f"Geçici çalışma klasörü korundu: {workdir}")
+        else:
+            shutil.rmtree(workdir, ignore_errors=True)
 
 
 def main() -> None:
@@ -356,6 +374,7 @@ def main() -> None:
     parser.add_argument("--batch-size", type=int, default=8, help="istek başına satır sayısı")
     parser.add_argument("--ks", help="mevcut dağıtım keystore dosyası")
     parser.add_argument("--debug-signing", action="store_true", help="yalnızca test için varsayılan debug anahtarıyla imzala")
+    parser.add_argument("--keep-workdir", action="store_true", help="hata ayıklama için geçici APK çözümleme klasörünü silme")
     parser.add_argument("--ks-pass", help="keystore parolası; env:VAR veya file:YOL kullanımı önerilir")
     parser.add_argument("--ks-alias", help="keystore içindeki anahtar takma adı (tek anahtar varsa boş bırakılabilir)")
     parser.add_argument("--ks-key-pass", help="anahtar parolası; boşsa keystore parolası kullanılır")
