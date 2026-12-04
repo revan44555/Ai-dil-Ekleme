@@ -118,7 +118,6 @@ APK_KS_PASS=... APK_KEY_PASS=... python3 tools/build_tr_apk.py oyun.apk -o oyun-
   yeniden imzalanan APK'yı ayrı paket olarak test edin; uygulamayı kaldırmadan önce kayıtlarınızı yedekleyin.
 - Parolaları komut satırına düz metin olarak yazmayın; `env:DEĞİŞKEN` veya `file:YOL` kullanın.
 - Çeviri sonuçları `<çıktı-adı>.ceviri.csv` dosyasına da yazılır; uyarıları buradan denetleyebilirsiniz.
-- Çeviri sonuçları `<çıktı-adı>.ceviri.csv` dosyasına da yazılır; uyarıları buradan denetleyebilirsiniz.
 - Oyunun metinleri Android kaynaklarında değil Unity veri dosyalarındaysa önce
   `tools/unity_strings.py` ile adayları çıkarın; bu araç sizi yönlendirir.
 
