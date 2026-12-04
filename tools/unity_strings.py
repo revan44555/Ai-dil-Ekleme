@@ -289,15 +289,12 @@ def _extract_unity_environment(
         type_name = str(getattr(getattr(obj, "type", None), "name", "Unknown"))
         try:
             assets_file = getattr(obj, "assets_file", None)
-            asset_path = str(getattr(assets_file, "name", "") or fallback_path)
+            raw_source_path = str(getattr(assets_file, "name", "") or fallback_path)
+            source_path = Path(raw_source_path.replace("\\", "/")).name
             fallback_suffix = Path(fallback_path.lower()).suffix
-            # A raw .assets file loaded from ZIP bytes loses its filename in UnityPy's BytesIO.
-            # Preserve the APK member path supplied by the ZIP iterator for this case.
-            if fallback_suffix in {".assets", ".resource", ".ress", ".dat"}:
-                asset_path = fallback_path
             asset_name = ""
             object_id = str(getattr(obj, "path_id", "") or "")
-            container_path = fallback_path if fallback_suffix not in {".apk", ".zip", ".obb"} else asset_path.replace("\\", "/")
+            container_path = fallback_path if fallback_suffix not in {".apk", ".zip", ".obb"} else source_path
             if Path(container_path).is_absolute():
                 container_path = Path(container_path).name
             try:
@@ -311,7 +308,7 @@ def _extract_unity_environment(
                 if isinstance(script, bytes):
                     script = script.decode("utf-8", errors="surrogateescape")
                 _extract_text_blob(
-                    str(script or ""), collector, asset_path, "TextAsset", asset_name,
+                    str(script or ""), collector, source_path, "TextAsset", asset_name,
                     object_id=object_id, container_path=container_path,
                 )
             elif type_name == "MonoBehaviour":
@@ -322,7 +319,7 @@ def _extract_unity_environment(
                     tree = vars(parsed) if hasattr(parsed, "__dict__") else {}
                 if isinstance(tree, dict):
                     asset_name = str(tree.get("m_Name") or asset_name)
-                    _recursive_strings(tree, collector, asset_path, "MonoBehaviour", "$", asset_name, object_id=object_id, container_path=container_path)
+                    _recursive_strings(tree, collector, source_path, "MonoBehaviour", "$", asset_name, object_id=object_id, container_path=container_path)
         except Exception:
             stats["unitypy_errors"] += 1
         if len(collector.rows) >= collector.limit:
