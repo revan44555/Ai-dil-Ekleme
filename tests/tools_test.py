@@ -588,9 +588,9 @@ def test_unity_textasset_extract_uses_nested_apk_member_path():
         env, "assets/bin/Data/sharedassets0.assets", collector,
         {"unitypy_objects": 0, "unitypy_errors": 0},
     )
-    assert collector.rows
-    assert collector.rows[0]["source_path"] == "sharedassets0.assets"
-    assert collector.rows[0]["container_path"] == "assets/bin/Data/sharedassets0.assets"
+    assert collector.rows, f"aday bulunamadı; collector={collector.rows!r}"
+    assert collector.rows[0]["source_path"] == "sharedassets0.assets", f"source_path={collector.rows[0]!r}"
+    assert collector.rows[0]["container_path"] == "assets/bin/Data/sharedassets0.assets", f"container_path={collector.rows[0]!r}"
 
 
 
