@@ -104,3 +104,21 @@ test("landing aracın gerçek akışı dışında bir yükleme iddiası taşım�
   assert.ok(!/tarayıcıda işlenir/i.test(html));
   assert.match(html, /herkese açık/, "CSV robot yolu için herkese açık depo uyarısı olmalı");
 });
+
+test("robots.txt ve sitemap.xml canonical adreslerle uyumlu", () => {
+  const robots = fs.readFileSync(path.join(__dirname, "..", "robots.txt"), "utf8");
+  const sitemap = fs.readFileSync(path.join(__dirname, "..", "sitemap.xml"), "utf8");
+  const index = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  const canonical = index.match(/rel="canonical" href="([^"]+)"/)[1];
+  assert.match(robots, new RegExp("Sitemap: " + canonical.replace(/\//g, "/") + "sitemap\\.xml"));
+  assert.ok(sitemap.includes("<loc>" + canonical + "</loc>"), "sitemap ana sayfayı içermeli");
+  assert.ok(sitemap.includes("<loc>" + canonical + "arac/</loc>"), "sitemap araç sayfasını içermeli");
+});
+
+test("ana sayfada yapılandırılmış veri (JSON-LD) geçerli JSON", () => {
+  const index = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  const m = index.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
+  assert.ok(m, "JSON-LD bloğu olmalı");
+  const data = JSON.parse(m[1]);
+  assert.equal(data["@type"], "SoftwareApplication");
+});

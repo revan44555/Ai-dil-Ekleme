@@ -60,3 +60,12 @@ test("nvidia-worker APK analizinde Riva yerine sohbet modeline geçer (Worker'da
 test("APK analizi engeli yalnızca GitHub robotu (nvidia) için geçerli", () => {
   assert.match(read("js/app.js"), /provider === "nvidia"\) throw new Error\("NVIDIA GitHub robotu/);
 });
+
+test("ara kayıt yükleme düğmesi ve dosya girişi sayfada var; app.js bunları bağlar", () => {
+  const html = read("arac/index.html");
+  assert.match(html, /id="btn-progress-load"/);
+  assert.match(html, /<input type="file" id="progress-file" accept="\.csv,text\/csv" hidden>/);
+  const app = read("js/app.js");
+  assert.match(app, /\$\("#progress-file"\)\.addEventListener\("change"/);
+  assert.match(app, /"source"\), ti = hdr\.indexOf\("target"\)/);
+});

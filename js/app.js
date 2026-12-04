@@ -1085,6 +1085,47 @@
     startRobot(file.name);
   });
 
+  /* ---------- Ara kayıt yükleme ----------
+     Daha önce indirilen ara kayıt CSV'si (dolu hedef sütunlu) kaldığı yerden devam ettirir.
+     Tarayıcıdaki önbelleğe bağlı değildir: dosya hangi cihazda/AI'da olursa olsun aynı sonucu verir. */
+  $("#btn-progress-load").addEventListener("click", () => {
+    if (state.running) { alert("Çeviri sürerken ara kayıt yüklenemez. Önce duraklatın."); return; }
+    $("#progress-file").click();
+  });
+  $("#progress-file").addEventListener("change", async () => {
+    const file = $("#progress-file").files[0];
+    $("#progress-file").value = "";
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const doc = Parsers.detectAndParse(file.name, text);
+      state.doc = doc;
+      state.filename = file.name;
+      state.rawText = text;
+      setupColumns();
+      // Ara kayıt dosyaları "source"/"target" sütunlarını kullanır; genel "en/tr" varsayımını geçersiz kılın.
+      const hdr = doc.header.map((h) => String(h || "").trim().toLowerCase());
+      const si = hdr.indexOf("source"), ti = hdr.indexOf("target");
+      if (si >= 0) $("#source-col").value = String(si);
+      if (ti >= 0) $("#target-col").value = String(ti);
+      if (doc.kind === "csv") applyColumns();
+      renderTable();
+      state.doc.entries.forEach((e, i) => { if (e.target && e.target.trim()) setStatus(i, "ok", "tamam"); });
+      const filled = doc.entries.filter((e) => e.target && e.target.trim()).length;
+      $("#table-wrap").classList.remove("hidden");
+      $("#file-info").classList.remove("hidden");
+      $("#file-info").innerHTML =
+        "📄 <strong>" + Utils.escapeHtml(file.name) + "</strong> · " +
+        doc.kind.toUpperCase() + " · " + doc.entries.length + " satır · " + filled + " çevrili (ara kayıttan yüklendi)";
+      $("#btn-export").disabled = false;
+      $("#btn-export-report").disabled = filled === 0;
+      logMsg("info", "Ara kayıt yüklendi: " + file.name + " · " + doc.entries.length + " satır · " +
+        filled + " çevrili, " + (doc.entries.length - filled) + " satır kaldı.");
+    } catch (err) {
+      alert("Ara kayıt okunamadı: " + (err && err.message ? err.message : String(err)));
+    }
+  });
+
   /* ---------- Dışa aktarma ---------- */
   $("#btn-export").addEventListener("click", () => {
     const doc = state.doc;

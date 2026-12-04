@@ -1,0 +1,38 @@
+name: "Canlı site duman testi"
+
+# Pages yayınlandıktan sonra canlı adresin gerçekten çalıştığını kontrol eder.
+# Deploy başarılı görünse de site bozuk olabilir; bu adım onu yakalar.
+on:
+  workflow_run:
+    workflows: ["Testler"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  smoke:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Yayın için bekle ve kontrol et
+        run: |
+          BASE="https://revan44555.github.io/Ai-dil-Ekleme"
+          check() {
+            local url="$1" pattern="$2"
+            for i in $(seq 1 20); do
+              body=$(curl -sL --max-time 20 "$url" || true)
+              if [ -n "$pattern" ]; then
+                if echo "$body" | grep -q -- "$pattern"; then echo "OK  $url"; return 0; fi
+              else
+                if [ -n "$body" ]; then echo "OK  $url"; return 0; fi
+              fi
+              echo "bekleniyor ($i/20): $url"; sleep 15
+            done
+            echo "HATA: $url içinde '$pattern' bulunamadı"; return 1
+          }
+          check "$BASE/" "AI Dil Ekleme"
+          check "$BASE/arac/" 'value="nvidia-worker"'
+          check "$BASE/css/style.css" ""
+          check "$BASE/js/app.js" "applyProviderUI"
+          check "$BASE/robots.txt" "Sitemap:"
+          check "$BASE/sitemap.xml" "<urlset"

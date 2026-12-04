@@ -239,6 +239,8 @@
         <button id="btn-stop" class="btn danger" disabled>Duraklat</button>
         <button id="btn-export" class="btn" disabled title="Dolu satırlar dosyada kalır; bu dosyayı başka bir AI veya bilgisayarda yükleyince çeviri kaldığı yerden devam eder">Ara kayıt / çıktıyı indir</button>
         <button id="btn-export-report" class="btn" disabled>QA raporu</button>
+        <button type="button" id="btn-progress-load" class="btn" title="Daha önce indirdiğiniz ara kayıt CSV'sini yükleyin; dolu satırlar korunur, boşlar çevrilir">Ara kayıt yükle</button>
+        <input type="file" id="progress-file" accept=".csv,text/csv" hidden>
       </div>
       <div id="progress-wrap" class="hidden">
         <div class="progress"><div id="progress-bar"></div></div>
@@ -301,7 +303,7 @@
     <div class="card-head"><div><h2>Çeviri ayarları</h2></div></div>
 
     <div class="settings-group">
-      <h3>AI sağlayıcı</h3>
+      <h3>1. AI sağlayıcı</h3>
       <p class="hint hidden" id="nvidia-note">NVIDIA Riva seçildiğinde çeviri GitHub Actions robotuyla, Riva çeviri modeliyle yapılır. Anahtar GitHub'da (NVIDIA_API_KEY) saklanır, buraya girmeniz gerekmez. Riva saf bir çeviri modeli olduğundan sözlük ve ton ayarları uygulanmaz.</p>
       <div class="grid-2">
         <label>AI sağlayıcı
@@ -336,7 +338,7 @@
     </div>
 
     <div class="settings-group" id="group-model">
-      <h3>Model ve bağlantı</h3>
+      <h3>2. Bağlantı ve model <span class="muted">sağlayıcıya göre alanlar değişir</span></h3>
       <div class="grid-2">
         <label id="cf-account-row" class="hidden">Cloudflare Hesap ID (32 karakter)
           <input type="text" id="cf-account" placeholder="Workers & Pages sayfasındaki Account ID" autocomplete="off" spellcheck="false">

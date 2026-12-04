@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://revan44555.github.io/Ai-dil-Ekleme/sitemap.xml
