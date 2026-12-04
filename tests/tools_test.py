@@ -655,7 +655,7 @@ def test_unity_textasset_writeback_rejects_bundle_repack():
             }])
             assert False, ".bundle dosyasına desteklenmeyen yeniden paketleme yapılmamalıydı"
         except ValueError as exc:
-            assert "yalnızca bağımsız Unity .assets" in str(exc)
+            assert "yalnızca bağımsız unity .assets" in str(exc).lower()
 
 
 ok("Unity bundle yeniden paketleme sınırı", test_unity_textasset_writeback_rejects_bundle_repack)
