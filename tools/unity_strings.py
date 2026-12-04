@@ -289,7 +289,9 @@ def _extract_unity_environment(
             asset_path = str(getattr(assets_file, "name", "") or fallback_path)
             asset_name = ""
             object_id = str(getattr(obj, "path_id", "") or "")
-            container_path = fallback_path if Path(fallback_path).suffix.lower() not in {".apk", ".zip", ".obb"} else asset_path
+            container_path = fallback_path if Path(fallback_path).suffix.lower() not in {".apk", ".zip", ".obb"} else asset_path.replace("\\", "/")
+            if Path(container_path).is_absolute():
+                container_path = Path(container_path).name
             try:
                 asset_name = str(obj.peek_name() or "")
             except Exception:
