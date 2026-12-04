@@ -84,6 +84,7 @@ AI sınıflandırması için CLI tarafında NVIDIA_API_KEY, MISTRAL_API_KEY veya
 - AI kaynak metnini değiştirmez; yalnızca adayın çevrilebilir olup olmadığını, kategorisini ve güven puanını döndürür.
 - Çıktı CSV'si kaynak yolu, nesne türü, alan yolu, `object_id`, `container_path` ve AI kararını korur; geri yazma bu kimliklerle kaynak dosyayı yeniden doğrular.
 - Unity TextAsset için sınırlı geri yazma eklendi: bağımsız `.assets` dosyalarındaki JSON alanları ve açıkça `.txt/.text` olan düz metin satırları, `container_path + object_id + SerializedFile + asset_name` eşleşmesiyle güncellenir.
+- `.bundle/.unity3d` dosyaları çıkarılabilir; ancak yeniden paketleme güvenli biçimde doğrulanmadığı için geri yazılmaz. Build raporunda salt okunur bırakılan satır sayısı bildirilir.
 - Unity geri yazımı yalnızca `--unity-csv` ile APK derleme hattına bağlanır; apktool'un çözdüğü bağımsız `.assets` dosyası doğrulanıp güncellenir, ardından APK yeniden paketlenir ve imzalanır.
 - MonoBehaviour, Unity Localization ScriptableObject tabloları, binary TextAsset ve belirsiz yapılandırılmış dosyalar henüz yazılmaz. Bu türler için AssetRipper/Cpp2IL ve türe özel yazıcılar ayrı sonraki aşamalardır.
 
