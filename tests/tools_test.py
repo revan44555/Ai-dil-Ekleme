@@ -468,6 +468,49 @@ def test_unity_textasset_patch_rejects_path_traversal():
             assert "güvenli olmayan" in str(exc)
 
 
+
+def test_unitypy_apk_nested_asset_keeps_real_container_path():
+    import zipfile
+    from types import SimpleNamespace
+
+    class FakeParsed:
+        m_Name = "dialogue.json"
+        m_Script = '{"hello":"Welcome"}'
+
+    class FakeObject:
+        type = SimpleNamespace(name="TextAsset")
+        path_id = 456
+        assets_file = SimpleNamespace(name="sharedassets0.assets")
+        def peek_name(self):
+            return "dialogue.json"
+        def parse_as_object(self):
+            return FakeParsed()
+
+    root_env = SimpleNamespace(objects=[], files={}, typetree_generator=None)
+    nested_env = SimpleNamespace(objects=[FakeObject()], files={})
+    old_module = sys.modules.get("UnityPy")
+    sys.modules["UnityPy"] = SimpleNamespace(
+        load=lambda source: root_env if isinstance(source, str) else nested_env
+    )
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            apk = Path(tmp) / "game.apk"
+            with zipfile.ZipFile(apk, "w") as archive:
+                archive.writestr("assets/bin/Data/sharedassets0.assets", b"UNITY-DATA")
+            collector = U.CandidateCollector()
+            stats = {"unitypy_objects": 0, "unitypy_errors": 0, "unitypy_nested_files": 0}
+            U.extract_with_unitypy(apk, collector, stats)
+            row = next(row for row in collector.rows if row["object_type"] == "TextAsset")
+            assert row["container_path"] == "assets/bin/Data/sharedassets0.assets"
+            assert row["object_id"] == "456"
+            assert stats["unitypy_nested_files"] == 1
+    finally:
+        if old_module is None:
+            sys.modules.pop("UnityPy", None)
+        else:
+            sys.modules["UnityPy"] = old_module
+
+
 ok("Unity nesne alanlarında özyinelemeli metin toplama", test_recursive_unity_fields)
 ok("UnityPy TextAsset ve MonoBehaviour ayrıştırma", test_unitypy_textasset_and_monobehaviour)
 ok("AI oyun metni sınıflandırması", test_ai_candidate_classification)
@@ -485,5 +528,7 @@ ok("Unity TextAsset TXT satır geri yazımı", test_unity_textasset_plain_text_l
 
 ok("Unity APK dosya yolu ile TextAsset eşleştirme", test_unity_textasset_patch_resolves_decoded_apk_member)
 ok("Unity CSV path traversal koruması", test_unity_textasset_patch_rejects_path_traversal)
+
+ok("Unity APK taramasında gerçek ZIP üye yolu korunur", test_unitypy_apk_nested_asset_keeps_real_container_path)
 
 print(f"\n{passed} test geçti.")
