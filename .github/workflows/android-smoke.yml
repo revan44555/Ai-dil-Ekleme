@@ -52,8 +52,8 @@ jobs:
           disable-animations: true
           pre-emulator-launch-script: |
             set -euo pipefail
-            BUILD_TOOLS="$(ls -1 "$ANDROID_HOME/build-tools" | sort -V | tail -n1)"
-            test -n "$BUILD_TOOLS"
+            sdkmanager --install "build-tools;35.0.0" "platforms;android-35"
+            BUILD_TOOLS="35.0.0"
             export PATH="$ANDROID_HOME/build-tools/$BUILD_TOOLS:$PATH"
             zipalign -h >/dev/null 2>&1 || true
             apksigner version
