@@ -299,8 +299,8 @@ ok("eksik araç tespiti", test_missing_tools_lists_all)
 ok("uçtan uca hatı (sahte araç zinciri): sök→çevir→yaz→paketle→hizala→imzala→doğrula", test_full_pipeline_with_fake_toolchain)
 ok("eksik araçta anlaşılır çıkış", test_pipeline_missing_tools_exits)
 
-print(f"{passed} test geçti.")
-
 ok("APK hattı Android arrays/plurals kaynaklarını çıkarıp geri yazar", test_extract_and_inject_arrays_plurals)
 
 ok("APK hattı strings.xml dışındaki values XML dosyalarını da tarar", test_extract_reads_separate_arrays_xml)
+
+print(f"{passed} test geçti.")
