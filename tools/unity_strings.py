@@ -505,6 +505,11 @@ def apply_textasset_file(
     """
     if not asset_path.is_file():
         raise FileNotFoundError(f"Unity varlık dosyası bulunamadı: {asset_path}")
+    if asset_path.suffix.lower() != ".assets":
+        raise ValueError(
+            f"Yalnızca bağımsız Unity .assets dosyalarına geri yazma desteklenir: {asset_path.name}. "
+            ".bundle/.unity3d kapsayıcılarını yeniden paketleme henüz desteklenmiyor."
+        )
     try:
         import UnityPy  # type: ignore
     except ImportError as exc:
@@ -619,6 +624,11 @@ def patch_textasset_rows(decoded_dir: Path, rows: list[dict[str, Any]]) -> dict[
         container = str(row.get("container_path", "")).replace("\\", "/").strip()
         if not container or Path(container).is_absolute() or re.match(r"^[A-Za-z]:/", container) or ".." in Path(container).parts:
             raise ValueError(f"CSV'de güvenli olmayan/eksik container_path: {container!r}")
+        if Path(container).suffix.lower() != ".assets":
+            raise ValueError(
+                f"Unity geri yazımı şu anda yalnızca bağımsız .assets dosyalarında desteklenir: {container}. "
+                ".bundle/.unity3d dosyaları yalnızca çıkarılabilir, yeniden paketlenemez."
+            )
         grouped.setdefault(container, []).append(row)
 
     root = decoded_dir.resolve()
