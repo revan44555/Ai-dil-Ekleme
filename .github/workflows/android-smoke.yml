@@ -29,6 +29,20 @@ jobs:
         with:
           gradle-version: "8.9"
 
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools'
+
+      - name: Install Android platform and build tools
+        run: |
+          set +o pipefail
+          yes | sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          set -o pipefail
+          echo "$ANDROID_HOME/build-tools/35.0.0" >> "$GITHUB_PATH"
+          export PATH="$ANDROID_HOME/build-tools/35.0.0:$PATH"
+          apksigner version
+
       - name: Install pinned Apktool
         run: |
           curl -fL --retry 3 \
@@ -38,6 +52,20 @@ jobs:
             | sudo tee /usr/local/bin/apktool >/dev/null
           sudo chmod +x /usr/local/bin/apktool
           apktool --version
+
+      - name: Build the original Android fixture
+        run: gradle --no-daemon -p tests/fixtures/android-smoke :app:assembleDebug
+
+      - name: Translate, rebuild, align and sign with the real toolchain
+        run: |
+          mkdir -p artifacts
+          python3 tools/build_tr_apk.py \
+            tests/fixtures/android-smoke/app/build/outputs/apk/debug/app-debug.apk \
+            -o artifacts/aide-smoke-tr.apk \
+            --csv tests/fixtures/android-smoke/translations.csv \
+            --no-translate --debug-signing
+          test -s artifacts/aide-smoke-tr.apk
+          apksigner verify --verbose artifacts/aide-smoke-tr.apk
 
       - name: Install and launch translated APK in Android emulator
         uses: reactivecircus/android-emulator-runner@v2
@@ -50,22 +78,6 @@ jobs:
           arch: x86_64
           profile: pixel_2
           disable-animations: true
-          pre-emulator-launch-script: |
-            set -euo pipefail
-            sdkmanager --install "build-tools;35.0.0" "platforms;android-35"
-            BUILD_TOOLS="35.0.0"
-            export PATH="$ANDROID_HOME/build-tools/$BUILD_TOOLS:$PATH"
-            zipalign -h >/dev/null 2>&1 || true
-            apksigner version
-            gradle --no-daemon -p tests/fixtures/android-smoke :app:assembleDebug
-            mkdir -p artifacts
-            python3 tools/build_tr_apk.py \
-              tests/fixtures/android-smoke/app/build/outputs/apk/debug/app-debug.apk \
-              -o artifacts/aide-smoke-tr.apk \
-              --csv tests/fixtures/android-smoke/translations.csv \
-              --no-translate --debug-signing
-            test -s artifacts/aide-smoke-tr.apk
-            apksigner verify --verbose artifacts/aide-smoke-tr.apk
           script: |
             set -euo pipefail
             adb install -r "$APK_PATH"
