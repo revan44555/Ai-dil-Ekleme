@@ -403,7 +403,7 @@ ok("APK imzalama modu açıkça seçilmelidir", test_signing_requires_explicit_m
 ok("Özel keystore varlığı ve parolası doğrulanır", test_custom_keystore_must_exist_and_have_password)
 ok("apksigner env parola ve hata redaksiyonu", test_apksigner_env_password_and_redaction)
 
-print(f"{passed} test geçti.")
-
 ok("Araç zaman aşımı ve parola redaksiyonu", test_run_timeout_is_bounded_and_redacted)
 ok("CSV hedef klasörü otomatik oluşturulur", test_write_csv_creates_parent_directory)
+
+print(f"{passed} test geçti.")
