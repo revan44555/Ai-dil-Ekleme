@@ -3,14 +3,14 @@
 
 Akış:
   1. apktool d          : APK'yı kaynaklara söker (--no-src)
-  2. extract            : res/values/strings.xml → metin CSV'si (key,source,tr)
+  2. extract            : res/values/*.xml içindeki string/array/plurals → CSV
   3. AI çeviri          : actions_translate motoru ile boş 'tr' hücrelerini doldurur
   4. inject             : çeviriler → res/values-tr/strings.xml (mevcut değerler korunur)
   5. apktool b          : klasör yeniden APK'ya paketlenir
   6. zipalign           : 4 bayt hizalama (varsa)
   7. apksigner          : yalnızca açıkça seçilen debug veya kullanıcı keystore'u ile imzalar ve doğrular
 
-Gereksinim: apktool, java; imzalama için zipalign + apksigner (build-tools) ve
+Gereksinim: apktool, java, zipalign + apksigner (build-tools); debug anahtarı üretmek için
 keytool (JDK). AI anahtarı MISTRAL_API_KEY / OPENAI_API_KEY / NVIDIA_API_KEY.
 
 Örnekler:
@@ -18,7 +18,7 @@ keytool (JDK). AI anahtarı MISTRAL_API_KEY / OPENAI_API_KEY / NVIDIA_API_KEY.
   MISTRAL_API_KEY=... python3 tools/build_tr_apk.py oyun.apk -o oyun-tr.apk --debug-signing
 
   # Çeviri olmadan yalnızca paketle + imzala (CSV hazır):
-  python3 tools/build_tr_apk.py oyun.apk -o oyun-tr.apk --csv hazir-tr.csv --no-translate
+  python3 tools/build_tr_apk.py oyun.apk -o oyun-tr.apk --csv hazir-tr.csv --no-translate --debug-signing
 
   # Kendi keystore ile (parolayı ortam değişkeninden al):
   APK_KS_PASS=... APK_KEY_PASS=... python3 tools/build_tr_apk.py oyun.apk -o oyun-tr.apk \
