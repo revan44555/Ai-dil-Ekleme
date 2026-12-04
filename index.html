@@ -4,15 +4,23 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>AI Dil Ekleme — Unity oyunlarına Türkçe</title>
-<meta name="description" content="Unity oyunlarınız için Türkçe dil katmanı: yer tutucuları koruyarak çeviri, otomatik QA ve Türkçe ek uyumu. Anahtarınız tarayıcınızda kalır.">
+<meta name="description" content="Unity oyunları için Türkçe lokalizasyon aracı: APK cihazınızda açılır, AI metinleri seçip yer tutucuları koruyarak çevirir, otomatik QA yapar. Açık kaynak.">
 <meta name="theme-color" content="#e30a17">
 <meta property="og:title" content="AI Dil Ekleme — Unity oyunlarına Türkçe">
-<meta property="og:description" content="Kodu bozmadan Türkçeye çevirin. Yer tutucu kilidi, QA ve ek uyumu tek yerde.">
+<meta property="og:description" content="Unity oyunlarını kodu bozmadan Türkçeye çevirin: yer tutucu kilidi, otomatik QA ve ek uyumu tek yerde.">
 <meta property="og:type" content="website">
+<meta property="og:url" content="https://revan44555.github.io/Ai-dil-Ekleme/">
+<meta property="og:image" content="https://revan44555.github.io/Ai-dil-Ekleme/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="AI Dil Ekleme: Oyununuz Türkçe konuşsun. Kodu bozmadan.">
+<meta property="og:locale" content="tr_TR">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://revan44555.github.io/Ai-dil-Ekleme/">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%23e30a17'/><path d='M14 20h36v6H36v22h-8V26H14z' fill='white'/></svg>">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap">
+<link rel="preload" href="assets/fonts/fraunces-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/instrument-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/fonts.css">
 <link rel="stylesheet" href="css/landing.css">
 </head>
 <body>
@@ -21,7 +29,7 @@
 
 <header class="nav">
   <div class="wrap nav-in">
-    <a class="brand" href="#" aria-label="Ana sayfa">
+    <a class="brand" href="#" title="Sayfanın başına dön">
       <span class="brand-mark" aria-hidden="true">TR</span>
       <span>AI Dil Ekleme</span>
     </a>
@@ -32,7 +40,7 @@
       <a href="#sss">SSS</a>
     </nav>
     <div class="nav-right">
-      <button class="theme" id="theme" type="button" aria-label="Temayı değiştir" title="Tema: sistem / açık / koyu">
+      <button class="theme" id="theme" type="button" aria-label="Tema: Sistem. Değiştirmek için basın." title="Tema: sistem / açık / koyu">
         <span id="theme-label">Sistem</span>
       </button>
       <a class="btn btn-ghost sm" href="https://github.com/revan44555/Ai-dil-Ekleme" target="_blank" rel="noopener">GitHub</a>
@@ -47,22 +55,22 @@
     <div class="hero-copy">
       <p class="kicker"><span class="dot" aria-hidden="true"></span>Unity oyunları için Türkçe lokalizasyon</p>
       <h1>Oyununuz <em>Türkçe</em> konuşsun. Kodu bozmadan.</h1>
-      <p class="lead">CSV, XLIFF veya PO dosyanızı yükleyin. Yapay zekâ metni çevirir; <code>{player}</code>, <code>%s</code> ve <code>&lt;b&gt;</code> gibi parçalar çeviriye hiç girmeden kilitlenir ve yerine geri konur. Sonuç otomatik kalite kontrolünden geçer.</p>
+      <p class="lead">Android oyununuzun APK'sını seçin. Yapay zekâ oyun içi metinleri bulup çevirir; <code>{player}</code>, <code>%s</code> ve <code>&lt;b&gt;</code> gibi parçalar çeviriye hiç girmeden kilitlenir ve yerine geri konur. Sonuç otomatik kalite kontrolünden geçer.</p>
       <div class="cta">
         <a class="btn btn-primary lg" href="arac/">Çeviri aracını aç</a>
         <a class="btn btn-ghost lg" href="#demo">Önce demoya bak</a>
       </div>
       <ul class="trust" aria-label="Öne çıkanlar">
-        <li>Anahtarınız tarayıcınızda kalır</li>
-        <li>Sunucu veya hesap gerekmez</li>
+        <li>APK dosyası cihazınızdan çıkmaz</li>
+        <li>API anahtarı tarayıcınızda tutulur</li>
         <li>Açık kaynak</li>
       </ul>
     </div>
 
     <figure class="hero-card" aria-label="Çeviri akışı örneği">
-      <div class="hc-row"><span class="hc-tag">kaynak</span><code class="hc-code">Saldırı hedefi: {player}!</code></div>
+      <div class="hc-row"><span class="hc-tag">kaynak</span><code class="hc-code">Attack target: {player}!</code></div>
       <div class="hc-arrow" aria-hidden="true">↓ kilitle</div>
-      <div class="hc-row"><span class="hc-tag">kilitli</span><code class="hc-code">Saldırı hedefi: @@L0@@!</code></div>
+      <div class="hc-row"><span class="hc-tag">kilitli</span><code class="hc-code">Attack target: @@L0@@!</code></div>
       <div class="hc-arrow" aria-hidden="true">↓ çevir + geri koy</div>
       <div class="hc-row ok"><span class="hc-tag">çıktı</span><code class="hc-code">Saldırı hedefi: {player}!</code></div>
       <div class="hc-qa"><span class="ok-dot" aria-hidden="true"></span>QA: yer tutucular tam · uzunluk uygun</div>
@@ -72,8 +80,8 @@
   <!-- ============ TICKER ============ -->
   <div class="ticker" aria-hidden="true">
     <div class="ticker-track">
-      <span>CSV</span><span>XLIFF</span><span>PO</span><span>APK</span><span>String Table</span><span>Yer tutucu kilidi</span><span>Ek uyumu</span><span>QA denetimi</span><span>Sözlük</span><span>Ton ayarı</span>
-      <span>CSV</span><span>XLIFF</span><span>PO</span><span>APK</span><span>String Table</span><span>Yer tutucu kilidi</span><span>Ek uyumu</span><span>QA denetimi</span><span>Sözlük</span><span>Ton ayarı</span>
+      <span>APK</span><span>CSV</span><span>Unity Localization</span><span>Yer tutucu kilidi</span><span>Ek uyumu</span><span>QA denetimi</span><span>Sözlük</span><span>Ton ayarı</span><span>Önbellek</span>
+      <span>APK</span><span>CSV</span><span>Unity Localization</span><span>Yer tutucu kilidi</span><span>Ek uyumu</span><span>QA denetimi</span><span>Sözlük</span><span>Ton ayarı</span><span>Önbellek</span>
     </div>
   </div>
 
@@ -81,14 +89,14 @@
   <section class="section wrap" id="nasil">
     <header class="sec-head">
       <p class="eyebrow">Akış</p>
-      <h2>Dört adım, tek dosya</h2>
-      <p class="muted">Dosyanız hiçbir zaman bir sunucuya yüklenmez. Yalnızca çevrilecek metinler seçtiğiniz sağlayıcıya gider.</p>
+      <h2>Dört adım</h2>
+      <p class="muted">APK dosyanız cihazınızda açılır, hiçbir zaman yüklenmez. Yalnızca bulunan metin adayları seçtiğiniz AI sağlayıcısına gider.</p>
     </header>
     <ol class="steps">
       <li class="step">
         <span class="step-n">01</span>
-        <h3>Yükleyin</h3>
-        <p>Unity Localization'dan dışa aktardığınız CSV, XLIFF veya PO dosyasını bırakın. Oturumunuz kaldığınız yerden devam eder.</p>
+        <h3>APK'yı seçin</h3>
+        <p>Araç APK içindeki okunabilir metin adaylarını çıkarır. AI diyalog, arayüz, görev ve eşya metinlerini ayıklar.</p>
       </li>
       <li class="step">
         <span class="step-n">02</span>
@@ -98,12 +106,12 @@
       <li class="step">
         <span class="step-n">03</span>
         <h3>Çevirin</h3>
-        <p>Ton, sözlük ve sağlayıcı seçimiyle çeviri başlar. Hız sınırına takılırsa araç bekleyip kaldığı yerden sürdürür.</p>
+        <p>Ayarlar'dan sağlayıcı, model, ton ve sözlük seçilir. Hız sınırında araç bekler, sayfa yenilenirse kaldığı yerden sürer.</p>
       </li>
       <li class="step">
         <span class="step-n">04</span>
         <h3>Doğrulayın</h3>
-        <p>Eksik yer tutucu, boş satır, uzunluk aşımı ve tekrar eden çeviriler işaretlenir. Düzeltip indirin.</p>
+        <p>Eksik yer tutucu, boş satır, uzunluk aşımı ve tekrar eden çeviriler işaretlenir. Çıktıyı ve QA raporunu indirin.</p>
       </li>
     </ol>
   </section>
@@ -185,44 +193,65 @@
       </article>
       <article class="tile t-wide dark">
         <h3>Kesintiye dayanıklı</h3>
-        <p>Sayfa yenilense bile çeviri kaldığı satırdan devam eder. Sağlayıcının hız limitinde araç Retry-After süresine uyar, kendi kendine bekler ve sürdürür.</p>
-        <div class="meter" aria-label="Örnek ilerleme">
+        <p>Sayfa yenilense bile çeviri kaldığı satırdan devam eder. Hız limitinde (429) araç sağlayıcının Retry-After süresine uyarak kendisi bekler; bütçe bitince çeviriyi geçici durdurur.</p>
+        <div class="meter" role="progressbar" aria-label="Örnek ilerleme" aria-valuemin="0" aria-valuemax="100" aria-valuenow="64" aria-valuetext="Yüzde 64 (örnek gösterim)">
           <span style="width:64%"></span>
         </div>
-        <p class="small muted-on-dark">Örnek: 640 / 1000 satır çevrildi, kalan satırlar için bekleme sürüyor.</p>
+        <p class="small muted-on-dark">Örnek gösterim: 640 / 1000 satır çevrildi, kalan satırlar için bekleme sürüyor.</p>
       </article>
       <article class="tile">
         <h3>Önbellek</h3>
-        <p>Aynı metin tekrar geldiğinde API çağrısı yapılmaz. Tekrarlayan metinler için kota harcanmaz.</p>
+        <p>Çevrilen her kaynak metin sağlayıcı ve model bazlı tarayıcıda saklanır. Aynı metin tekrar geldiğinde API çağrısı yapılmaz.</p>
       </article>
       <article class="tile">
         <h3>Anahtar güvenliği</h3>
-        <p>API anahtarı tarayıcıda saklanır, sunucuya gitmez. İsterseniz kaydetmeden kullanın.</p>
+        <p>Anahtar yalnızca istek atarken seçtiğiniz sağlayıcıya gider. Varsayılan olarak yalnızca bu sekmede kalır; kalıcı saklama sizin seçiminizdir.</p>
       </article>
     </div>
   </section>
 
-  <!-- ============ FORMATLAR ============ -->
+  <!-- ============ ARAÇTAN ============ -->
+  <section class="section wrap" id="arac-goruntu">
+    <header class="sec-head">
+      <p class="eyebrow">Araçtan</p>
+      <h2>Gerçek arayüz</h2>
+      <p class="muted">Aşağıdakiler aracın kendi ekran görüntüleridir; içlerinde örnek çeviri verisi yoktur.</p>
+    </header>
+    <div class="shots">
+      <figure class="shot">
+        <img src="assets/ekran-arac.webp" width="1280" height="800" loading="lazy" decoding="async"
+             alt="Çeviri aracı sekmesi: APK seçme alanı, ilerleme çubuğu ve AI çevirisi bölümü">
+        <figcaption><strong>Çeviri Aracı.</strong> APK seçilir; ilerleme, QA ve çıktı indirme aynı sayfada.</figcaption>
+      </figure>
+      <figure class="shot">
+        <img src="assets/ekran-ayarlar.webp" width="1280" height="800" loading="lazy" decoding="async"
+             alt="Ayarlar sayfası: tema seçimi, AI sağlayıcı listesi ve API anahtarı alanı">
+        <figcaption><strong>Ayarlar.</strong> Sağlayıcı, model, anahtar saklama ve tema tek yerde.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ============ YOLLAR ============ -->
   <section class="section wrap" id="formatlar">
     <header class="sec-head">
-      <p class="eyebrow">Desteklenen girdiler</p>
-      <h2>Oyununuzun formatına göre yol seçin</h2>
+      <p class="eyebrow">Üç yol</p>
+      <h2>İhtiyacınıza göre seçin</h2>
     </header>
     <div class="formats">
       <div class="fmt">
-        <span class="fmt-tag">Önerilen</span>
-        <h3>Unity Localization</h3>
-        <p>String Table'ı CSV, XLIFF veya PO olarak dışa aktarın, siteye yükleyin, <code>tr</code> locale'ini içe aktarın.</p>
-      </div>
-      <div class="fmt">
-        <span class="fmt-tag">Otomasyon</span>
-        <h3>GitHub Actions</h3>
-        <p>CSV'yi depoya koyun. Çeviri, anahtarınız repo gizli değişkeninde kalarak sunucuda yapılır ve sonuç commit edilir.</p>
-      </div>
-      <div class="fmt">
-        <span class="fmt-tag">Deneysel</span>
+        <span class="fmt-tag">Önerilen · tarayıcı</span>
         <h3>APK analizi</h3>
-        <p>Metin adaylarını AI seçer. Tam Unity asset çıkarımı için yerel CLI ve UnityPy gerekir. Geri yazma henüz yol haritasında.</p>
+        <p>APK cihazınızda açılır. AI metin adaylarını seçer ve çevirir. Tarayıcı taraması Unity SerializedFile nesnelerini tam çözmez; APK yeniden paketleme bu akışta yoktur.</p>
+      </div>
+      <div class="fmt">
+        <span class="fmt-tag">Otomasyon · CSV</span>
+        <h3>GitHub Actions</h3>
+        <p>CSV, depodaki <code>ceviri/girdi/</code> klasörüne commit edilir; sonuç <code>ceviri/cikti/</code>'ya gelir. Depo herkese açık olduğundan gizli içerik için kullanmayın.</p>
+      </div>
+      <div class="fmt">
+        <span class="fmt-tag">Gelişmiş · yerel</span>
+        <h3>Python CLI</h3>
+        <p>UnityPy ile TextAsset ve MonoBehaviour alanlarını çıkarır. Tam Unity analizi gerektiğinde kendi bilgisayarınızda çalıştırılır.</p>
       </div>
     </div>
   </section>
@@ -236,11 +265,11 @@
     <div class="faq">
       <details open>
         <summary>Oyunumun dosyaları siteye yükleniyor mu?</summary>
-        <p>CSV, XLIFF ve PO dosyaları tarayıcıda işlenir. APK dosyası siteye yüklenmez; yalnızca seçtiğiniz AI sağlayıcısına çevrilecek metin satırları gönderilir.</p>
+        <p>APK dosyası cihazınızda açılır ve yüklenmez. Yalnızca bulunan metin adayları, sınıflandırma ve çeviri için seçtiğiniz AI sağlayıcısına gönderilir. CSV'yi GitHub Actions yoluyla çevirirseniz dosya herkese açık depoya commit edilir.</p>
       </details>
       <details>
         <summary>API anahtarım güvende mi?</summary>
-        <p>Anahtar tarayıcınızda tutulur ve yalnızca sağlayıcıya istek atarken kullanılır. "Anahtarı kaydet" seçeneğini işaretlemezseniz sayfa kapandığında silinir. Ortak bilgisayarlarda kaydetmeyin.</p>
+        <p>Anahtar tarayıcınızda tutulur ve yalnızca istek atarken sağlayıcıya gönderilir. Varsayılan olarak yalnızca açık sekmede kalır ve sekme kapanınca silinir. "Bu cihazda kalıcı sakla"yı yalnızca kendi bilgisayarınızda işaretleyin.</p>
       </details>
       <details>
         <summary>Çeviri yarıda kalırsa ne olur?</summary>
@@ -261,7 +290,7 @@
   <section class="cta-band wrap">
     <div>
       <h2>İlk satırınızı bugün çevirin.</h2>
-      <p>Kurulum yok. Bir CSV ve bir API anahtarı yeterli.</p>
+      <p>Kurulum yok. Bir APK ve bir API anahtarı yeterli.</p>
     </div>
     <a class="btn btn-light lg" href="arac/">Aracı aç</a>
   </section>

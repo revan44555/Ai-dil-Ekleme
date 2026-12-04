@@ -272,6 +272,19 @@ def test_process_file_cevrilemeyen_sayar():
 import os  # noqa: E402  (yukarıdaki testler için)
 
 
+def test_strip_reasoning():
+    assert T.strip_reasoning('<think>önce düşün</think>[{"i": 0}]') == '[{"i": 0}]'
+    assert T.strip_reasoning('düşünce [1]\n</think>\n[{"i": 0}]') == '[{"i": 0}]'
+    assert T.strip_reasoning('<think>yarım [1, 2') == ""
+    assert T.strip_reasoning(None) == ""
+    assert T.strip_reasoning("düz") == "düz"
+
+
+def test_json_array_dusunme_blogu_parantezi_bozmaz():
+    raw = '<think>liste: [x] ton [x]</think>\n```json\n[{"i": 0, "t": "Başlat"}]\n```'
+    assert T.extract_json_array(raw) == [{"i": 0, "t": "Başlat"}]
+
+
 ok("kilit/çözme", test_lock_unlock)
 ok("bozuk token kurtarma", test_unlock_bozuk_token)
 ok("QA kuralları", test_qa)
@@ -352,5 +365,8 @@ def test_looks_like_header_veri_satiri():
 
 ok("esnek kilit çözme sıradan l0'ı bozmaz", test_unlock_siradan_l0_bozmaz)
 ok("başlık algılama veri satırını yutmaz", test_looks_like_header_veri_satiri)
+
+ok("düşünme bloğu atılır (GLM tipi modeller)", test_strip_reasoning)
+ok("düşünme bloğundaki köşeli parantez JSON'u bozmaz", test_json_array_dusunme_blogu_parantezi_bozmaz)
 
 print(f"\n{passed} test geçti.")

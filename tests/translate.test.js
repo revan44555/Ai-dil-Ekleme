@@ -378,3 +378,34 @@ test("cloudflare proxy adresi verilirse istek proxy'ye, Hesap ID olmadan gider",
     globalThis.fetch = originalFetch;
   }
 });
+
+/* ---- Düşünen modellerin <think> çıktısı (ör. GLM 4.7 Flash) ---- */
+test("stripReasoning: <think> bloğunu atar, yanıtı korur", () => {
+  assert.equal(T.stripReasoning("<think>önce düşünelim</think>[{\"i\":0}]"), "[{\"i\":0}]");
+  assert.equal(T.stripReasoning("<THINK>x</THINK>\n  merhaba "), "merhaba");
+  assert.equal(T.stripReasoning("<thinking>a</thinking><think>b</think>tamam"), "tamam");
+});
+
+test("stripReasoning: açılışsız </think> varsa son </think>'ten sonrası yanıttır", () => {
+  assert.equal(T.stripReasoning("uzun düşünce [1]\n</think>\n[{\"i\":0}]"), "[{\"i\":0}]");
+});
+
+test("stripReasoning: kapanmamış <think> (kesik yanıt) tamamen atılır", () => {
+  assert.equal(T.stripReasoning("<think>yarım kaldı [1, 2"), "");
+  assert.equal(T.stripReasoning("[{\"i\":0}] <think>artık"), "[{\"i\":0}]");
+});
+
+test("stripReasoning: boş/null girdide ve etiketsiz metinde çökmez", () => {
+  assert.equal(T.stripReasoning(null), "");
+  assert.equal(T.stripReasoning(undefined), "");
+  assert.equal(T.stripReasoning("düz metin"), "düz metin");
+});
+
+test("extractJsonArray: düşünme bloğundaki köşeli parantez JSON'u bozmaz", () => {
+  const raw = "<think>Kontrol listesi: [x] yer tutucular [x] ton</think>\n```json\n[{\"i\":0,\"t\":\"Başlat\"}]\n```";
+  assert.deepEqual(T.extractJsonArray(raw), [{ i: 0, t: "Başlat" }]);
+});
+
+test("extractJsonArray: yalnızca düşünce varsa anlaşılır hata verir", () => {
+  assert.throws(() => T.extractJsonArray("<think>[1]"), /JSON dizisi bulunamadı/);
+});

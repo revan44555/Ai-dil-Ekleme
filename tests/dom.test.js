@@ -71,3 +71,21 @@ test("uygulama script'leri ve JSZip sırayla yüklendi", () => {
   }
   assert.ok(html.includes("jszip"), "JSZip referansı eksik (apk-inspector gerektirir)");
 });
+
+/* ---------- API anahtarı güvenliği (js/key-store.js) ---------- */
+test("kalıcı anahtar saklama varsayılan KAPALI; silme düğmesi ve key-store script'i var", () => {
+  const box = html.match(/<input type="checkbox" id="save-key"([^>]*)>/);
+  assert.ok(box, "#save-key onay kutusu yok");
+  assert.ok(!/\bchecked\b/.test(box[1]), "#save-key varsayılan olarak işaretli olmamalı (kalıcı saklama isteğe bağlı)");
+  assert.ok(html.includes('id="btn-clear-key"'), "Kayıtlı anahtarı sil düğmesi yok");
+  const ks = html.indexOf('<script src="../js/key-store.js">');
+  const app = html.indexOf('<script src="../js/app.js">');
+  assert.ok(ks !== -1, "key-store.js script etiketi yok");
+  assert.ok(ks < app, "key-store.js, app.js'ten önce yüklenmeli");
+});
+
+test("app.js anahtarı doğrudan localStorage'a yazmaz; KeyStore üzerinden gider", () => {
+  const src = fs.readFileSync(path.join(ROOT, "js", "app.js"), "utf-8");
+  assert.ok(!/localStorage\.(set|get)Item\(\s*["']aide-api-key/.test(src), "app.js anahtarı doğrudan localStorage'a yazıyor/okuyor");
+  assert.ok(/KeyStore\.save\(/.test(src) && /KeyStore\.load\(/.test(src));
+});

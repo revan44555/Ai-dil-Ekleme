@@ -53,7 +53,13 @@ export default {
     try { model = String(JSON.parse(body).model || ""); } catch (e) { return new Response("Geçersiz JSON.", { status: 400, headers }); }
     const models = list(env.ALLOWED_MODELS).length ? list(env.ALLOWED_MODELS) : DEFAULT_MODELS;
     if (!models.includes(model)) {
-      return new Response("Bu model proxy üzerinden kullanılamaz: " + model, { status: 403, headers });
+      // Not: ALLOWED_MODELS tanımlıysa varsayılan liste hiç kullanılmaz; yeni model eklerken
+      // Cloudflare panelindeki değişkeni de güncelleyip worker'ı yeniden yayınlamak gerekir.
+      return new Response(
+        "Bu model proxy üzerinden kullanılamaz: " + model + ". İzinli modeller: " + models.join(", ") +
+        ". Worker'da ALLOWED_MODELS tanımlıysa varsayılan liste yerine o kullanılır; modeli oraya ekleyip worker'ı yeniden yayınlayın.",
+        { status: 403, headers }
+      );
     }
 
     const upstream = await fetch(

@@ -218,7 +218,7 @@
     $("#resume-progress").textContent = progressText;
     const keyNote = $("#resume-key-note");
     if (keyNote) {
-      const hasKey = (() => { try { return !!(localStorage.getItem("aide-api-key") || $("#api-key").value.trim()); } catch (e) { return !!$("#api-key").value.trim(); } })();
+      const hasKey = KeyStore.has() || !!$("#api-key").value.trim();
       keyNote.classList.toggle("hidden", hasKey);
     }
     resumeBanner.classList.remove("hidden");
@@ -391,12 +391,12 @@
   /* ---------- API anahtarı saklama ---------- */
   const keyInput = $("#api-key");
   const saveKeyChk = $("#save-key");
+  const stored = KeyStore.load();
+  if (stored.key) {
+    keyInput.value = stored.key;
+    saveKeyChk.checked = stored.persisted; // Kalıcı kayıt yalnızca kullanıcının açık seçimiyle olur
+  }
   try {
-    const saved = localStorage.getItem("aide-api-key");
-    if (saved) {
-      keyInput.value = saved;
-      saveKeyChk.checked = true; // Kullanıcının önceden saklamayı seçtiği anahtar
-    }
     const savedModel = localStorage.getItem("aide-model");
     if (savedModel) $("#model").value = savedModel;
     const savedProvider = localStorage.getItem("aide-provider");
@@ -410,18 +410,19 @@
     if (savedCfProxy) $("#cf-proxy").value = savedCfProxy;
   } catch (e) { void e; }
 
-  keyInput.addEventListener("change", () => {
-    try {
-      if (saveKeyChk.checked && keyInput.value) localStorage.setItem("aide-api-key", keyInput.value);
-      else localStorage.removeItem("aide-api-key");
-    } catch (e) { void e; }
-  });
-  saveKeyChk.addEventListener("change", () => {
-    try {
-      if (saveKeyChk.checked && keyInput.value) localStorage.setItem("aide-api-key", keyInput.value);
-      else localStorage.removeItem("aide-api-key");
-    } catch (e) { void e; }
-  });
+  // Varsayılan: yalnızca bu sekme (sessionStorage). Onay kutusu işaretliyse bu cihazda kalıcı.
+  function persistKey() { KeyStore.save(keyInput.value.trim(), saveKeyChk.checked); }
+  keyInput.addEventListener("change", persistKey);
+  saveKeyChk.addEventListener("change", persistKey);
+  const clearKeyBtn = $("#btn-clear-key");
+  if (clearKeyBtn) {
+    clearKeyBtn.addEventListener("click", () => {
+      KeyStore.clear();
+      keyInput.value = "";
+      saveKeyChk.checked = false;
+      keyInput.focus();
+    });
+  }
 
   $("#provider").addEventListener("change", toggleCustomUrl);
   function toggleCustomUrl() {

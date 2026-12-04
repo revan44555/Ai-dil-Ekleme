@@ -17,6 +17,7 @@
     if (t === "light" || t === "dark") root.setAttribute("data-theme", t);
     else root.removeAttribute("data-theme");
     themeLabel.textContent = LABELS[t];
+    themeBtn.setAttribute("aria-label", "Tema: " + LABELS[t] + ". Değiştirmek için basın.");
   }
   let current = "system";
   try { current = localStorage.getItem("aide-theme") || "system"; } catch (e) { /* özel mod */ }
@@ -227,6 +228,25 @@
       renderSuffix();
     });
   });
+  /* Radiogroup klavye desteği: tek tab durağı (roving tabindex) + ok/Home/End tuşları */
+  const kindBtns = $$("#suf-kinds button");
+  function syncTabindex() { kindBtns.forEach((x) => x.setAttribute("tabindex", x.getAttribute("aria-checked") === "true" ? "0" : "-1")); }
+  kindBtns.forEach((b, i) => {
+    b.addEventListener("keydown", (e) => {
+      let next = -1;
+      if (e.key === "ArrowRight" || e.key === "ArrowDown") next = (i + 1) % kindBtns.length;
+      else if (e.key === "ArrowLeft" || e.key === "ArrowUp") next = (i - 1 + kindBtns.length) % kindBtns.length;
+      else if (e.key === "Home") next = 0;
+      else if (e.key === "End") next = kindBtns.length - 1;
+      if (next < 0) return;
+      e.preventDefault();
+      kindBtns[next].focus();
+      kindBtns[next].click();
+    });
+    b.addEventListener("click", syncTabindex);
+  });
+  syncTabindex();
+
   sufWord.addEventListener("input", renderSuffix);
   renderSuffix();
 })();

@@ -35,7 +35,7 @@ teknik rehber. Kendi oyunlarınızda veya geliştiriciden izin aldığınız iç
   - **QA denetimleri:** yer tutucu bütünlüğü, uzunluk, Türkçe karakter uyarısının yanına
     "aynı çeviri farklı kaynak satırlarda tekrarlanıyor" denetimi de eklendi; çeviri bitince
     ve QA çalıştırılınca ilgili satırlar otomatik işaretlenir.
-  - API anahtarı tarayıcıda tutulur. Çeviri ve APK metin sınıflandırması için ilgili metinler seçilen AI sağlayıcısına API isteğiyle gönderilir; APK dosyasının kendisi siteye yüklenmez.
+  - API anahtarı tarayıcıda tutulur: varsayılan olarak yalnızca açık sekmede (`sessionStorage`; sekme kapanınca silinir), "Bu cihazda kalıcı sakla" işaretlenirse `localStorage`'da. "Kayıtlı anahtarı sil" ikisini de temizler (`js/key-store.js`). Çeviri ve APK metin sınıflandırması için ilgili metinler seçilen AI sağlayıcısına API isteğiyle gönderilir; APK dosyasının kendisi siteye yüklenmez.
 - **🧩 Ek Uyumu:** Türkçe durum eklerini (yönelme, bulunma, ayrılma, genitif, belirtme, sahiplik, çoğul)
   ünlü uyumu + yumuşama/sertleşme kurallarıyla üretir; `{player}` gibi yer tutucuların çevirisinde kullanılır.
 - **⚖️ Kullanım Koşulları:** klasik sorumluluk reddi ve yasal uyarılar.
@@ -150,10 +150,13 @@ node tests/suffix.test.js      # ek uyumu motoru (36 test)
 node tests/translate.test.js   # model listesi + AI metin sınıflandırması
 node tests/session.test.js     # oturum kalıcılığı (8 test)
 node tests/utils.test.js       # yer tutucu kilidi + robot URL'leri (9 test)
-node --test tests/dom.test.js  # arac/index.html ↔ JS DOM bağlantısı (5 test)
-node --test tests/landing.test.js  # ana sayfa (index.html) ↔ landing bağlantıları (4 test)
+node --test tests/dom.test.js  # arac/index.html ↔ JS DOM bağlantısı + anahtar saklama güvenliği (7 test)
+node --test tests/landing.test.js  # ana sayfa: bağlantılar, erişilebilirlik, yerel yazı tipi, og görseli, doğru-iddia kuralı (11 test)
+node --test tests/key_store.test.js # API anahtarı deposu: oturum/kalıcı geçişi, hata dayanıklılığı (8 test)
+node --test tests/compare.test.js   # model karşılaştırma aracı (8 test)
+node --test tests/worker.test.js    # Cloudflare proxy: origin, şifre, model izin listesi (10 test)
 python3 tests/tools_test.py    # APK/UnityPy/AI sınıflandırma CLI testleri
-python3 tests/actions_test.py  # Actions çeviri betiği (19 test)
+python3 tests/actions_test.py  # Actions çeviri betiği, <think> ayıklama dahil (21 test)
 python3 tests/build_apk_test.py # uçtan uca APK hattı: sök→çevir→paketle→imzala (9 test)
 python3 tests/kanit_test.py    # KANIT rapor biçimi (4 test)
 ```
@@ -188,3 +191,19 @@ sitedeki Kullanım Koşulları sekmesi ve [docs/unity-analiz.md](docs/unity-anal
 - [x] v4: Ek uyumu (agglutinasyon) yardımcısı (site + `js/suffix.js`)
 - [x] v4.5: Android tarafı uçtan uca otomasyon: AI çeviri + yeniden paketleme + zipalign + imzalama (`tools/build_tr_apk.py`)
 - [ ] v5: AssetRipper/Cpp2IL derin yedek analizi, Unity asset içeriğine güvenli geri yazma ve APK yeniden paketleme/imzalama
+
+## ☁️ Cloudflare proxy (isteğe bağlı)
+
+Tarayıcıdan doğrudan çağrılamayan veya anahtarı gizlemek istediğiniz durumlarda `worker/index.js`
+bir CORS proxy'si olarak yayınlanır. Değişkenler (Cloudflare → Worker → Settings → Variables and Secrets):
+`CF_API_TOKEN` (secret), `CF_ACCOUNT_ID`, `PROXY_KEY` (secret), `ALLOWED_ORIGINS`, ve isteğe bağlı `ALLOWED_MODELS`.
+
+- **Model izin listesi:** `ALLOWED_MODELS` tanımlıysa koddaki varsayılan liste **hiç kullanılmaz**;
+  yalnızca o liste geçerlidir. Yeni model (ör. `@cf/zai-org/glm-4.7-flash`) eklerken değişkeni de güncelleyin
+  ve worker'ı yeniden yayınlayın. Reddedilen istek `403` ve izinli modelleri listeleyen bir mesajla döner.
+- Kodu değiştirdiyseniz worker'ı **yeniden yayınlamadıkça** Cloudflare'deki sürüm eski kalır.
+
+## 🔬 Model karşılaştırma
+
+`node tools/model-karsilastir.js --provider cloudflare --proxy https://<worker>.workers.dev --models a,b`
+(anahtar `AIDE_API_KEY` ortam değişkeniyle verilir). Ayrıntı: [docs/MODELLER.md](docs/MODELLER.md).

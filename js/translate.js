@@ -103,8 +103,22 @@
     return parts.join("\n");
   }
 
+  /* Düşünen (reasoning) modeller — ör. GLM 4.7 Flash — yanıtın başına <think>…</think> bloğu
+     koyabilir. Blok içinde köşeli parantez geçerse JSON dizisi kesimi bozulur; bu yüzden
+     ayrıştırmadan önce blok atılır. Açılış etiketi olmadan yalnızca </think> geliyorsa
+     (bazı modeller açılışı yazmaz) son </think>'ten sonrası yanıttır. Kapanmamış <think>
+     (yanıt kesilmiş) tamamen atılır; geriye bir şey kalmazsa çağıran hata verir. */
+  function stripReasoning(text) {
+    let t = String(text == null ? "" : text);
+    t = t.replace(/<(think|thinking|reasoning)>[\s\S]*?<\/\1>/gi, "");
+    const close = t.search(/<\/(think|thinking|reasoning)>(?![\s\S]*<\/(think|thinking|reasoning)>)/i);
+    if (close !== -1) t = t.slice(close).replace(/^<\/(think|thinking|reasoning)>/i, "");
+    t = t.replace(/<(think|thinking|reasoning)>[\s\S]*$/i, "");
+    return t.trim();
+  }
+
   function extractJsonArray(text) {
-    let t = text.trim();
+    let t = stripReasoning(text);
     t = t.replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/i, "");
     const start = t.indexOf("[");
     const end = t.lastIndexOf("]");
@@ -464,6 +478,8 @@
     qaCheck,
     findDuplicateTargets,
     cloudflareUrl,
+    stripReasoning,
+    extractJsonArray,
     lockPlaceholders: U.lockPlaceholders,
     unlockPlaceholders: U.unlockPlaceholders
   };

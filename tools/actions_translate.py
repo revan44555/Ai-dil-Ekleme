@@ -152,8 +152,22 @@ def build_system_prompt(glossary: str, tone: str, max_len: int) -> str:
     return "\n".join(parts)
 
 
+def strip_reasoning(text: str) -> str:
+    """Düşünen modellerin (ör. GLM 4.7 Flash) <think>…</think> bloğunu atar.
+
+    Açılış etiketi olmadan yalnızca </think> gelirse son </think>'ten sonrası yanıttır.
+    Kapanmamış <think> (kesilmiş yanıt) tamamen atılır.
+    """
+    t = re.sub(r"<(think|thinking|reasoning)>.*?</\1>", "", text or "", flags=re.S | re.I)
+    closes = list(re.finditer(r"</(?:think|thinking|reasoning)>", t, flags=re.I))
+    if closes:
+        t = t[closes[-1].end():]
+    t = re.sub(r"<(?:think|thinking|reasoning)>.*$", "", t, flags=re.S | re.I)
+    return t.strip()
+
+
 def extract_json_array(text: str) -> list[dict]:
-    t = re.sub(r"^```(?:json)?\s*|\s*```\s*$", "", text.strip())
+    t = re.sub(r"^```(?:json)?\s*|\s*```\s*$", "", strip_reasoning(text))
     start, end = t.find("["), t.rfind("]")
     if start == -1 or end <= start:
         raise ValueError("Yanıtta JSON dizisi yok")

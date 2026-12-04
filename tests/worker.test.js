@@ -88,3 +88,48 @@ test("ayarlar eksikse açık hata verir", async () => {
   const res = await fetch(req("POST", { Origin: GOOD_ORIGIN, Authorization: "Bearer site-sifresi-123" }, BODY), { ALLOWED_ORIGINS: GOOD_ORIGIN, PROXY_KEY: "site-sifresi-123" });
   assert.equal(res.status, 500);
 });
+
+/* ---- Model izin listesi: varsayılan liste ↔ ALLOWED_MODELS (Cloudflare panelindeki değişken) ---- */
+const GLM = "@cf/zai-org/glm-4.7-flash";
+const glmBody = JSON.stringify({ model: GLM, messages: [{ role: "user", content: "Merhaba" }] });
+const AUTH = { Origin: GOOD_ORIGIN, Authorization: "Bearer site-sifresi-123", "Content-Type": "application/json" };
+
+async function withUpstream(run) {
+  const original = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async () => { calls++; return new Response("{\"choices\":[]}", { status: 200, headers: { "Content-Type": "application/json" } }); };
+  try { return await run(() => calls); } finally { globalThis.fetch = original; }
+}
+
+test("GLM 4.7 Flash varsayılan listede: ALLOWED_MODELS yoksa iletilir", async () => {
+  const fetch = await handler();
+  await withUpstream(async (calls) => {
+    const res = await fetch(req("POST", AUTH, glmBody), ENV);
+    assert.equal(res.status, 200);
+    assert.equal(calls(), 1);
+  });
+});
+
+test("ALLOWED_MODELS tanımlıysa varsayılan listeyi EZER: GLM yazılmadıysa 403 ve çözümü söyleyen mesaj", async () => {
+  const fetch = await handler();
+  await withUpstream(async (calls) => {
+    const env = { ...ENV, ALLOWED_MODELS: "@cf/google/gemma-4-26b-a4b-it" };
+    const res = await fetch(req("POST", AUTH, glmBody), env);
+    assert.equal(res.status, 403);
+    assert.equal(calls(), 0, "reddedilen istek Cloudflare'e gitmemeli (kota koruması)");
+    const msg = await res.text();
+    assert.ok(msg.includes(GLM), "reddedilen model adı mesajda olmalı");
+    assert.ok(msg.includes("ALLOWED_MODELS"), "mesaj ALLOWED_MODELS'a işaret etmeli");
+    assert.ok(msg.includes("@cf/google/gemma-4-26b-a4b-it"), "izinli modeller listelenmeli");
+  });
+});
+
+test("ALLOWED_MODELS'a GLM eklenince iletilir (boşluklu virgüllü liste de çalışır)", async () => {
+  const fetch = await handler();
+  await withUpstream(async (calls) => {
+    const env = { ...ENV, ALLOWED_MODELS: "@cf/google/gemma-4-26b-a4b-it , " + GLM };
+    const res = await fetch(req("POST", AUTH, glmBody), env);
+    assert.equal(res.status, 200);
+    assert.equal(calls(), 1);
+  });
+});

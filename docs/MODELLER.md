@@ -99,3 +99,28 @@ Araştırmalar model seçimi kadar şunların kaliteyi belirlediğini gösteriyo
   geldi); o gün "Modelleri Getir" ile yenisini seçmen yeterli — kod değişikliği gerekmez.
 - 8B sınıfı küçük modeller JSON formatını bozabilir (açıklama metni ekler); araç kod
   çitini temizler ama en iyi sonucu 32B+ modellerde alırsın.
+
+---
+
+## Modelleri kendi verinizle karşılaştırın
+
+Benchmark sonuçları Türkçe oyun metni için belirleyici değildir; yer tutucuları koruma ve doğal
+Türkçe sizin metinlerinizde ölçülmelidir. `tools/model-karsilastir.js`, sitenin kullandığı kodla
+(`js/translate.js`: kilit, QA, JSON ayrıştırma) aynı örnekleri birkaç modelle çevirir ve tablo basar:
+
+```bash
+AIDE_API_KEY=<proxy şifresi veya sağlayıcı anahtarı> node tools/model-karsilastir.js \
+  --provider cloudflare --proxy https://<worker>.workers.dev \
+  --models @cf/google/gemma-4-26b-a4b-it,@cf/zai-org/glm-4.7-flash --out rapor.json
+```
+
+- Ölçülenler: temiz satır oranı, bozuk/eksik kod parçası, boş çıktı, hatalı yığın, ms/satır, çıktıya
+  sızan `<think>` veya `@@L0@@` kilidi. **Türkçenin doğallığı ölçülmez**: `--out` raporundaki
+  `ornekler` bölümünü gözle okuyun.
+- Gerçek API çağrısı yapar ve kota harcar. Kendi metinleriniz için `--csv dosya.csv` (2. sütun kaynak).
+- **Düşünen (reasoning) modeller:** GLM 4.7 Flash gibi modeller yanıta `<think>…</think>` ekleyebilir.
+  Site ve Actions betiği bu bloğu JSON ayrıştırmadan önce atar (`stripReasoning` / `strip_reasoning`).
+- **GLM 4.7 Flash durumu:** Cloudflare Workers AI'da listeli ve worker varsayılan listesinde var
+  (`@cf/zai-org/glm-4.7-flash`); Türkçe çeviri kalitesi bu depoda **henüz ölçülmedi**. Varsayılan model
+  Gemma 4 olarak kalır; karşılaştırma sonucuna göre karar verin.
+

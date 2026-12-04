@@ -4,14 +4,15 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>AI Dil Ekleme — Unity Oyunlarına Türkçe Lokalizasyon</title>
-<meta name="description" content="Unity oyunlarınız için Türkçe dil paketi hazırlama aracı: CSV/XLIFF/PO çeviri, yer tutucu koruması, QA kontrolü ve Türkçe lokalizasyon rehberi.">
-<meta name="theme-color" content="#4338ca">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%234338ca'/><text x='50' y='64' font-size='42' font-family='Arial' font-weight='700' text-anchor='middle' fill='white'>TR</text></svg>">
+<meta name="description" content="Unity oyunlarınız için Türkçe dil paketi hazırlama aracı: APK'dan AI ile metin seçme ve çeviri, yer tutucu koruması, QA kontrolü ve Türkçe lokalizasyon rehberi.">
+<meta name="theme-color" content="#e30a17">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%23e30a17'/><text x='50' y='64' font-size='42' font-family='Arial' font-weight='700' text-anchor='middle' fill='white'>TR</text></svg>">
 <meta property="og:type" content="website">
 <meta property="og:title" content="AI Dil Ekleme — Unity Oyunlarına Türkçe Lokalizasyon">
-<meta property="og:description" content="CSV/XLIFF/PO dosyanızı yükleyin; AI yer tutucuları koruyarak Türkçeye çevirir, QA kontrolünden geçirir. Anahtarınız yalnızca cihazınızda kalır.">
-<meta property="og:image" content="https://revan44555.github.io/Ai-dil-Ekleme/assets/hero.jpg">
+<meta property="og:description" content="APK'yı seçin; AI oyun metinlerini bulup yer tutucuları koruyarak Türkçeye çevirir, QA kontrolünden geçirir. APK dosyası cihazınızdan çıkmaz.">
+<meta property="og:image" content="https://revan44555.github.io/Ai-dil-Ekleme/assets/og.png">
 <meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="../css/fonts.css">
 <link rel="stylesheet" href="../css/style.css">
 <script>
 (function () {
@@ -31,6 +32,10 @@
     <button id="btn-menu" class="dots-btn" type="button" aria-label="Menüyü aç" aria-expanded="false" aria-controls="drawer">
       <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
     </button>
+    <a class="brand" href="../" title="Ana sayfaya dön">
+      <span class="brand-mark" aria-hidden="true">TR</span>
+      <span class="brand-text"><strong>AI Dil Ekleme</strong><span class="tagline">Çeviri aracı</span></span>
+    </a>
     <div class="header-actions">
       <button id="btn-settings" class="settings-pill" type="button" aria-label="Ayarlar" title="Ayarlar">
         <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
@@ -56,7 +61,7 @@
     </button></li>
     <li><button class="drawer-link" type="button" data-goto="tool" data-page="tool">
       <span class="drawer-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h10l6 6v10a0 0 0 0 1 0 0H4z"/><path d="M14 4v6h6"/><path d="M8 14h8M8 17h5"/></svg></span>
-      <span class="drawer-text"><strong>Çeviri Aracı</strong><small>CSV, XLIFF veya PO dosyanızı çevirin</small></span>
+      <span class="drawer-text"><strong>Çeviri Aracı</strong><small>APK'yı seçin, AI metinleri çevirsin</small></span>
     </button></li>
     <li><button class="drawer-link" type="button" data-goto="suffix" data-page="suffix">
       <span class="drawer-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3"/></svg></span>
@@ -96,7 +101,7 @@
   <div class="hero">
     <span class="eyebrow">Unity oyunları için Türkçe lokalizasyon</span>
     <h1 class="hero-title">Oyununuza <span class="grad">Türkçe</span> katmanı, en kolay yoldan</h1>
-    <p class="hero-sub">CSV, XLIFF veya PO dosyanızı yükleyin. Yapay zekâ kod parçalarını koruyarak Türkçeye çevirir ve otomatik kalite kontrolünden geçirir. API anahtarınız yalnızca kendi cihazınızda kalır.</p>
+    <p class="hero-sub">Android oyununuzun APK'sını seçin. Yapay zekâ metinleri bulup kod parçalarını koruyarak Türkçeye çevirir ve otomatik kalite kontrolünden geçirir. APK dosyası cihazınızda açılır; API anahtarınız tarayıcınızda tutulur ve yalnızca seçtiğiniz sağlayıcıya gönderilir.</p>
     <div class="hero-cta">
       <button class="btn primary lg" data-goto="tool">Çeviri Aracı'nı aç</button>
       <button class="btn lg" data-goto="suffix">Ek Uyumu'nu dene</button>
@@ -139,7 +144,7 @@
       <li>Package Manager → <code>com.unity.localization</code> kurun.</li>
       <li>Window → Text → Localization → <strong>Locale Generator</strong>: <code>en</code> ve <code>tr</code> ekleyin.</li>
       <li>String Table Collection oluşturun; tüm UI metinlerini ve diyalogları anahtarlarla buraya taşıyın (kodda <code>GetString("key").GetLocalizedString()</code>).</li>
-      <li><strong>Export</strong>: Tablo penceresinde → Export → <em>CSV</em>, <em>XLIFF</em> veya <em>PO</em>. İşte bu dosyayı bu sitedeki <a href="#" data-goto="tool">Çeviri Aracı</a>'na yükleyin.</li>
+      <li><strong>Export</strong>: Tablo penceresinde → Export → <em>CSV</em>, <em>XLIFF</em> veya <em>PO</em>. CSV dosyasını GitHub Actions yoluyla çevirebilirsiniz (Ayarlar'da NVIDIA seçiliyken <a href="#" data-goto="tool">Çeviri Aracı</a>'ndaki CSV adımı ya da README'deki Actions adımları). Robot yalnızca CSV işler; XLIFF veya PO aldıysanız önce CSV'ye dönüştürün.</li>
       <li>Çevrilmiş dosyayı <strong>Import</strong> edin — <code>tr</code> sütunu/locale'i otomatik dolar.</li>
       <li>Fallback olarak <code>en</code> belirleyin: çevirisi olmayan metin İngilizce görünür, bozuk görünmez.</li>
     </ol>
@@ -178,7 +183,7 @@
 
     <h2>5. Bu araçla çalışma akışı</h2>
     <ol>
-      <li><strong>Rehber</strong> (bu sayfa) → Unity projenizi iki dilli hale getirin, CSV/XLIFF/PO dışa aktarın.</li>
+      <li><strong>Rehber</strong> (bu sayfa) → Unity projenizi iki dilli hale getirin, CSV olarak dışa aktarın.</li>
       <li><strong>Çeviri Aracı</strong>'nda APK'yı seçin; AI metin adaylarını seçer ve çeviri tablosunu doldurur.</li>
       <li>Sözlük (çevrilmeyecek terimler) ve ton tanımlayın; API anahtarınızı girin (yalnızca sizin tarayıcınızda saklanır, sunucuya gitmez — bu site tamamen istemci taraflıdır).</li>
       <li>Çeviriyi çalıştırın; her satır <em>kilitli yer tutucu → AI çevirisi → QA kontrolü</em> zincirinden geçer.</li>
@@ -312,10 +317,10 @@
         </label>
         <label id="field-apikey">API anahtarı
           <input type="password" id="api-key" placeholder="API anahtarınız (yalnızca tarayıcınızda kalır)" autocomplete="off">
-          <span class="check"><input type="checkbox" id="save-key"> Bu cihazda sakla (isteğe bağlı)</span>
+          <span class="check"><input type="checkbox" id="save-key"> Bu cihazda kalıcı sakla <button type="button" id="btn-clear-key" class="link-btn">Kayıtlı anahtarı sil</button></span>
         </label>
       </div>
-      <p class="hint" id="key-note">Anahtarınız yalnızca tarayıcınızda saklanır ve sunucuya gitmez. Anahtar almak için: OpenRouter → openrouter.ai/keys, Google AI Studio → aistudio.google.com/apikey (kredi kartı gerekmez). Cloudflare için anahtar yerine API token (Account → Workers AI → Read) ve Hesap ID gerekir.</p>
+      <p class="hint" id="key-note">Anahtarınız tarayıcınızda tutulur ve yalnızca istek atarken seçtiğiniz sağlayıcıya gönderilir. Varsayılan olarak yalnızca bu sekmede kalır ve sekme kapanınca silinir; kalıcı saklamayı yalnızca kendi bilgisayarınızda işaretleyin. Anahtar almak için: OpenRouter → openrouter.ai/keys, Google AI Studio → aistudio.google.com/apikey (kredi kartı gerekmez). Cloudflare için anahtar yerine API token (Account → Workers AI → Read) ve Hesap ID gerekir.</p>
     </div>
 
     <div class="settings-group">
@@ -440,7 +445,7 @@
         <li>✅ <strong>Yazılı izin aldığınız oyunlarda</strong> — geliştirici/yayıncıdan çeviri için açık izin aldığınızda. (Birçok indie geliştirici Türkçe yama talebini memnuniyetle karşılar; önce sorun.)</li>
         <li>✅ <strong>Açık kaynak lisanslı oyunlarda</strong> — lisans (MIT, GPL vb.) modifikasyona izin veriyorsa.</li>
       </ul>
-      <p>Bu araç, oyun dosyalarınızdaki <em>kendi hazırladığınız çeviri dosyalarınızı</em> (CSV/XLIFF/PO) yapay zekâ ile çevirmeye yarar.
+      <p>Bu araç, oyun dosyalarınızdaki <em>kendi oyununuzdaki metinleri</em> (APK içindeki metin adayları ve CSV) yapay zekâ ile çevirmeye yarar.
       Herhangi bir oyunun korunan dosyalarını kırma, DRM aşma, imzasız dağıtım yapma yeteneği <strong>içermez</strong> ve içermemelidir.</p>
 
       <h2>Sorumluluk reddi</h2>
@@ -460,7 +465,7 @@
 
 <footer class="site-footer">
   <div class="container footer-inner">
-    <p>AI Dil Ekleme · Sürüm <span id="build-id">32</span> · Tamamen istemci taraflı çalışır; hiçbir veri sunucuya gönderilmez.</p>
+    <p>AI Dil Ekleme · Sürüm <span id="build-id">32</span> · İstemci taraflı çalışır; APK dosyası cihazınızdan çıkmaz. Metinler yalnızca seçtiğiniz AI sağlayıcısına gönderilir.</p>
     <p><a href="https://github.com/revan44555/Ai-dil-Ekleme" target="_blank" rel="noopener">GitHub deposu</a> · <a href="#" data-goto="legal">Kullanım koşulları</a></p>
   </div>
 </footer>
@@ -469,6 +474,7 @@
 <script src="../js/parsers.js"></script>
 <script src="../js/suffix.js"></script>
 <script src="../js/translate.js"></script>
+<script src="../js/key-store.js"></script>
 <script src="../js/session.js"></script>
 <script src="../js/cache.js"></script>
 <script src="../js/cls-store.js"></script>

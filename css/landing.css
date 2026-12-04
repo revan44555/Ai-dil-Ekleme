@@ -14,6 +14,7 @@
   --line: #e0d6c4;
   --line-2: #cfc2aa;
   --red: #e30a17;
+  --red-solid: #e30a17; /* beyaz yazılı zeminler için sabit (4.77:1) */
   --red-ink: #b8070f;
   --red-soft: #fde7e8;
   --ok: #17794b;
@@ -109,7 +110,7 @@ code { font-size: .88em; background: var(--code-bg); padding: .1em .35em; border
 .brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 600; letter-spacing: -.01em; }
 .brand-mark {
   display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px;
-  background: var(--red); color: #fff; font: 700 13px/1 var(--sans); letter-spacing: .02em;
+  background: var(--red-solid); color: #fff; font: 700 13px/1 var(--sans); letter-spacing: .02em;
 }
 .nav-links { display: flex; gap: 22px; margin-left: 12px; }
 .nav-links a { text-decoration: none; color: var(--muted); font-size: 15px; transition: color .2s; }
@@ -307,12 +308,12 @@ textarea:focus, input[type="text"]:focus { outline: none; border-color: var(--re
 
 /* ---------- CTA band ---------- */
 .cta-band {
-  margin-top: clamp(72px, 10vw, 128px); background: var(--red); color: #fff;
+  margin-top: clamp(72px, 10vw, 128px); background: var(--red-solid); color: #fff;
   border-radius: 28px; padding: clamp(36px, 6vw, 64px);
   display: flex; align-items: center; justify-content: space-between; gap: 32px; flex-wrap: wrap;
 }
 .cta-band h2 { color: #fff; margin: 0 0 8px; }
-.cta-band p { margin: 0; opacity: .9; }
+.cta-band p { margin: 0; color: #fff; }
 .cta-band .btn-light { color: var(--red-ink); }
 
 /* ---------- Footer ---------- */
@@ -363,3 +364,13 @@ textarea:focus, input[type="text"]:focus { outline: none; border-color: var(--re
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
   .reveal { opacity: 1; transform: none; }
 }
+
+/* ---------- Araçtan: gerçek ekran görüntüleri ---------- */
+.shots { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+.shot { margin: 0; }
+.shot img {
+  width: 100%; height: auto; border-radius: var(--radius);
+  border: 1px solid var(--line); box-shadow: var(--shadow); background: var(--surface);
+}
+.shot figcaption { margin-top: 14px; font-size: 15px; color: var(--ink-2); }
+@media (max-width: 960px) { .shots { grid-template-columns: 1fr; } }
