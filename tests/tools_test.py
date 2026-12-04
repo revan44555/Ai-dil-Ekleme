@@ -445,7 +445,7 @@ def test_unity_textasset_patch_resolves_decoded_apk_member():
                 "container_path": "assets/bin/Data/sharedassets0.assets",
                 "field_path": "$.start", "source": "Start", "tr": "Başlat",
             }])
-            assert stats == {"updated_objects": 1, "updated_strings": 1, "files": 1}
+            assert stats == {"updated_objects": 1, "updated_strings": 1, "files": 1, "skipped_unsupported": 0}
             assert asset.read_bytes() == b"REPACKED"
     finally:
         if old_module is None:
