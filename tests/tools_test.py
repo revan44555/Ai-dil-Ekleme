@@ -511,6 +511,60 @@ def test_unitypy_apk_nested_asset_keeps_real_container_path():
             sys.modules["UnityPy"] = old_module
 
 
+
+def test_unity_textasset_patch_skips_bundle_and_writes_standalone_assets():
+    from types import SimpleNamespace
+
+    class FakeParsed:
+        m_Name = "menu.json"
+        m_Script = '{"start":"Start"}'
+        def save(self):
+            pass
+
+    parsed = FakeParsed()
+    class FakeObject:
+        type = SimpleNamespace(name="TextAsset")
+        path_id = 9
+        assets_file = SimpleNamespace(name="sharedassets0.assets")
+        def parse_as_object(self):
+            return parsed
+
+    env = SimpleNamespace(objects=[FakeObject()], file=SimpleNamespace(save=lambda: b"REPACKED"))
+    old_module = sys.modules.get("UnityPy")
+    sys.modules["UnityPy"] = SimpleNamespace(load=lambda path: env)
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            asset = root / "assets" / "bin" / "Data" / "sharedassets0.assets"
+            asset.parent.mkdir(parents=True)
+            asset.write_bytes(b"ORIGINAL")
+            rows = [
+                {
+                    "object_type": "TextAsset", "object_id": "9",
+                    "source_path": "sharedassets0.assets", "asset_name": "menu.json",
+                    "container_path": "assets/bin/Data/sharedassets0.assets",
+                    "field_path": "$.start", "source": "Start", "tr": "Başlat",
+                },
+                {
+                    "object_type": "TextAsset", "object_id": "10",
+                    "source_path": "menu.bundle", "asset_name": "bundle-menu.json",
+                    "container_path": "assets/aa/menu.bundle",
+                    "field_path": "$.start", "source": "Start", "tr": "Başlat",
+                },
+            ]
+            stats = U.patch_textasset_rows(root, rows)
+            assert stats == {
+                "updated_objects": 1, "updated_strings": 1,
+                "files": 1, "skipped_unsupported": 1,
+            }
+            assert asset.read_bytes() == b"REPACKED"
+    finally:
+        if old_module is None:
+            sys.modules.pop("UnityPy", None)
+        else:
+            sys.modules["UnityPy"] = old_module
+
+
 ok("Unity nesne alanlarında özyinelemeli metin toplama", test_recursive_unity_fields)
 ok("UnityPy TextAsset ve MonoBehaviour ayrıştırma", test_unitypy_textasset_and_monobehaviour)
 ok("AI oyun metni sınıflandırması", test_ai_candidate_classification)
@@ -670,5 +724,7 @@ ok("Unity iç içe .assets dosya yolu metadata koruması", test_unity_textasset_
 ok("Unity APK ZIP üyesi yolu geri yazma için korunur", test_unitypy_apk_extract_retains_actual_archive_member_path)
 
 ok("Unity APK taramasında gerçek ZIP üye yolu korunur", test_unitypy_apk_nested_asset_keeps_real_container_path)
+
+ok("Unity bundle salt okunur kalırken bağımsız .assets yazılır", test_unity_textasset_patch_skips_bundle_and_writes_standalone_assets)
 
 print(f"\n{passed} test geçti.")
