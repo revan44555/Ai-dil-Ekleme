@@ -83,8 +83,8 @@ AI sınıflandırması için CLI tarafında NVIDIA_API_KEY, MISTRAL_API_KEY veya
 - TypeTree dosyada yoksa isteğe bağlı TypeTreeGenerator, Mono DLL veya IL2CPP ikilisinden alan ağacını üretmeyi dener.
 - AI kaynak metnini değiştirmez; yalnızca adayın çevrilebilir olup olmadığını, kategorisini ve güven puanını döndürür.
 - Çıktı CSV'si kaynak yolu, nesne türü, alan yolu, `object_id`, `container_path` ve AI kararını korur; geri yazma bu kimliklerle kaynak dosyayı yeniden doğrular.
-- Unity TextAsset için kontrollü geri yazma eklendi: JSON içindeki güvenli alan yolları ve açıkça `.txt/.text` olan düz metin satırları, `object_id + SerializedFile + asset_name` eşleşmesiyle güncellenir.
-- Unity geri yazımı yalnızca `--unity-csv` ile APK derleme hattına bağlanır; APK, apktool ile çözülmüşken varlık dosyası güncellenir, ardından yeniden paketlenir ve imzalanır.
+- Unity TextAsset için sınırlı geri yazma eklendi: bağımsız `.assets` dosyalarındaki JSON alanları ve açıkça `.txt/.text` olan düz metin satırları, `container_path + object_id + SerializedFile + asset_name` eşleşmesiyle güncellenir.
+- Unity geri yazımı yalnızca `--unity-csv` ile APK derleme hattına bağlanır; apktool'un çözdüğü bağımsız `.assets` dosyası doğrulanıp güncellenir, ardından APK yeniden paketlenir ve imzalanır.
 - MonoBehaviour, Unity Localization ScriptableObject tabloları, binary TextAsset ve belirsiz yapılandırılmış dosyalar henüz yazılmaz. Bu türler için AssetRipper/Cpp2IL ve türe özel yazıcılar ayrı sonraki aşamalardır.
 
 Android manifesti ve res/values/strings.xml için apktool kullanan araçlar:
