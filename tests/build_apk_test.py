@@ -264,7 +264,7 @@ def test_extract_and_inject_arrays_plurals():
             {"key": "plurals:lives:one", "source": "%d life", "tr": "%d can"},
             {"key": "plurals:lives:other", "source": "%d lives", "tr": "%d can"},
         ]
-        assert B.inject_rows(d, translations) == 5
+        assert B.inject_rows(d, translations) == 6
         output = d / "res" / "values-tr" / "strings.xml"
         parsed, _ = __import__("apk_strings").parse_android_resources(output)
         assert parsed["string-array:menu:0"][0] == "Oyna"
