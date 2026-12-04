@@ -291,6 +291,9 @@ def run_pipeline(args: argparse.Namespace) -> None:
     keytool = shutil.which("keytool") if debug_signing else None
     apksigner = shutil.which("apksigner")
     out = Path(args.out)
+    unity_csv_path = Path(args.unity_csv) if getattr(args, "unity_csv", None) else None
+    if unity_csv_path is not None and not unity_csv_path.is_file():
+        sys.exit(f"Unity çeviri CSV dosyası bulunamadı: {unity_csv_path}")
     if apk.resolve() == out.resolve():
         sys.exit("Hata: çıktı APK yolu kaynak APK ile aynı olamaz.")
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -302,18 +305,27 @@ def run_pipeline(args: argparse.Namespace) -> None:
         print(f"[1/7] APK çözülüyor: {apk}")
         decode_apk(apktool, apk, decoded)
 
+        has_android_values = bool(A.android_values_files(decoded / "res"))
         if args.csv:
+            if not has_android_values:
+                sys.exit("Hata: --csv Android kaynak CSV'si verildi ancak APK içinde res/values/*.xml bulunamadı.")
             rows = read_csv(Path(args.csv))
             if not any((r.get("tr") or "").strip() for r in rows):
                 sys.exit("Hata: --csv dosyasında dolu 'tr' sütunu yok; çeviri olmadan çıktı üretilemez.")
-            print(f"[2/7] Hazır CSV kullanılıyor: {len(rows)} satır")
-        else:
+            print(f"[2/7] Hazır Android CSV kullanılıyor: {len(rows)} satır")
+        elif has_android_values:
             print("[2/7] Android metinleri çıkarılıyor")
             rows = extract_rows(decoded)
-            if not rows:
-                sys.exit("Hata: strings.xml'de çevrilebilir metin yok.")
+        elif unity_csv_path is not None:
+            print("[2/7] Android res/values kaynakları yok; Unity CSV hattı kullanılacak")
+            rows = []
+        else:
+            sys.exit(
+                "Hata: Android res/values/*.xml bulunamadı. Unity oyunuysa önce "
+                "tools/unity_strings.py extract ile CSV çıkarıp --unity-csv verin."
+            )
 
-        if not args.no_translate:
+        if rows and not args.no_translate:
             print(f"[3/7] AI çeviri: {sum(1 for r in rows if not (r.get('tr') or '').strip())} satır "
                   f"(sağlayıcı={args.provider}, model={args.model or 'varsayılan'})")
             rows = translate_rows(
@@ -324,20 +336,29 @@ def run_pipeline(args: argparse.Namespace) -> None:
             tr_csv = out.with_suffix(".ceviri.csv")
             write_csv(tr_csv, rows)
             warn_count = sum(1 for r in rows if (r.get("uyari") or "").strip())
-            print(f"      çeviri CSV: {tr_csv} ({warn_count} satırda uyarı)")
-        else:
+            print(f"      Android çeviri CSV: {tr_csv} ({warn_count} satırda uyarı)")
+        elif rows:
             print("[3/7] atlandı (--no-translate)")
+        else:
+            print("[3/7] Android çeviri atlandı (Android kaynak satırı yok)")
 
-        print("[4/7] values-tr/strings.xml yazılıyor")
-        total = inject_rows(decoded, rows)
-        print(f"      {total} kayıt yazıldı")
-        if getattr(args, "unity_csv", None):
+        if rows:
+            print("[4/7] Android values-tr/strings.xml yazılıyor")
+            total = inject_rows(decoded, rows)
+            print(f"      {total} kayıt yazıldı")
+        else:
+            print("[4/7] Android kaynak yazımı atlandı")
+
+        unity_stats = {"updated_objects": 0, "updated_strings": 0, "files": 0}
+        if unity_csv_path is not None:
             print("[4/7] Unity TextAsset çevirileri geri yazılıyor")
-            unity_stats = patch_unity_rows(decoded, Path(args.unity_csv))
+            unity_stats = patch_unity_rows(decoded, unity_csv_path)
             print(
                 f"      {unity_stats['updated_strings']} metin / "
                 f"{unity_stats['updated_objects']} TextAsset / {unity_stats['files']} dosya güncellendi"
             )
+        elif not rows:
+            sys.exit("Hata: paketlenecek Android çevirisi veya --unity-csv verilmedi.")
 
         print("[5/7] APK paketleniyor (apktool b)")
         build_apk(apktool, decoded, unsigned)
@@ -362,10 +383,15 @@ def run_pipeline(args: argparse.Namespace) -> None:
         sign_apk(apksigner, unsigned, ks, ks_pass, alias, key_pass, out)
         verify_apk(apksigner, out)
 
-        translated = sum(1 for r in rows if (r.get("tr") or "").strip())
+        translated_android = sum(1 for r in rows if (r.get("tr") or "").strip())
+        translated_total = translated_android + unity_stats["updated_strings"]
         print("")
         print(f"✅ Hazır: {out}")
-        print(f"   {translated}/{len(rows)} metin Türkçeleştirildi; imza doğrulandı (apksigner verify).")
+        print(
+            f"   Android: {translated_android}/{len(rows)} · Unity TextAsset: "
+            f"{unity_stats['updated_strings']} · toplam: {translated_total}; "
+            "imza doğrulandı (apksigner verify)."
+        )
         print(f"   İmza anahtarı: {ks} — güncelleme dağıtımı için aynı anahtarı kullanın.")
 
     finally:
