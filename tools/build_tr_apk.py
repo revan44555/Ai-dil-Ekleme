@@ -357,6 +357,11 @@ def run_pipeline(args: argparse.Namespace) -> None:
                 f"      {unity_stats['updated_strings']} metin / "
                 f"{unity_stats['updated_objects']} TextAsset / {unity_stats['files']} dosya güncellendi"
             )
+            if unity_stats.get("skipped_unsupported"):
+                print(
+                    f"      UYARI: {unity_stats['skipped_unsupported']} bundle/Unity3D satırı "
+                    "paketleme desteği olmadığı için salt okunur bırakıldı."
+                )
         elif not rows:
             sys.exit("Hata: paketlenecek Android çevirisi veya --unity-csv verilmedi.")
 
