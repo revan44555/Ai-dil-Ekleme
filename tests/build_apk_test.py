@@ -198,7 +198,9 @@ def test_full_pipeline_with_fake_toolchain(capsys=None):
             args.apk = str(apk)
             args.out = str(out)
             args.csv = None
-            args.unity_csv = "unity.csv"
+            unity_csv = Path(tmp) / "unity.csv"
+            unity_csv.write_text("key,source,tr\\na,Start,Başlat\\n", encoding="utf-8")
+            args.unity_csv = str(unity_csv)
             args.no_translate = False
             args.provider = "mistral"
             args.model = ""
@@ -223,7 +225,7 @@ def test_full_pipeline_with_fake_toolchain(capsys=None):
             verify_calls = [c for c in calls if Path(c[0]).name == "apksigner" and c[1] == "verify"]
             assert verify_calls, "apksigner verify çağrısı yok"
             assert any(Path(c[0]).name == "zipalign" for c in calls), "zipalign çağrısı yok"
-            assert unity_patch_calls and unity_patch_calls[0][1] == Path("unity.csv"), "Unity CSV geri yazımı çağrılmadı"
+            assert unity_patch_calls and unity_patch_calls[0][1] == unity_csv, "Unity CSV geri yazımı çağrılmadı"
             assert not workdir_path.exists(), "geçici çalışma klasörü temizlenmedi"
     finally:
         B.run, B.translate_rows = original_run, original_translate
