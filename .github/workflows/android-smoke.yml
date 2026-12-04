@@ -74,6 +74,7 @@ jobs:
           EXPECTED: "GREET=Merhaba test|MENU=Oyna,Çık|PLURAL=2 can"
         with:
           api-level: 35
+          emulator-boot-timeout: 900
           target: google_apis
           arch: x86_64
           profile: pixel_2
