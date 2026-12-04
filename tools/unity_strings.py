@@ -56,7 +56,7 @@ class CandidateCollector:
     def add(
         self, value: Any, source_path: str, object_type: str,
         field_path: str = "", candidate_kind: str = "string",
-        asset_name: str = "",
+        asset_name: str = "", object_id: str = "", container_path: str = "",
     ) -> None:
         if len(self.rows) >= self.limit:
             self.skipped += 1
@@ -66,7 +66,7 @@ class CandidateCollector:
         text = value.replace("\x00", "").strip()
         if not is_candidate_text(text):
             return
-        identity = (source_path, field_path, text)
+        identity = (container_path or source_path, object_id, field_path, text)
         if identity in self.seen:
             return
         self.seen.add(identity)
@@ -78,6 +78,8 @@ class CandidateCollector:
             "object_type": object_type,
             "field_path": field_path,
             "asset_name": asset_name,
+            "object_id": object_id,
+            "container_path": container_path,
             "candidate_kind": candidate_kind,
             "category": "",
             "confidence": "",
@@ -128,11 +130,12 @@ def looks_like_game_text(text: str) -> bool:
 def _recursive_strings(
     value: Any, collector: CandidateCollector, source_path: str,
     object_type: str, field_path: str, asset_name: str, depth: int = 0,
+    object_id: str = "", container_path: str = "",
 ) -> None:
     if depth > 18 or len(collector.rows) >= collector.limit:
         return
     if isinstance(value, str):
-        collector.add(value, source_path, object_type, field_path, "serialized-field", asset_name)
+        collector.add(value, source_path, object_type, field_path, "serialized-field", asset_name, object_id, container_path)
     elif isinstance(value, dict):
         for key, item in value.items():
             name = str(key)
@@ -143,15 +146,15 @@ def _recursive_strings(
             }:
                 continue
             next_path = f"{field_path}.{name}" if field_path else name
-            _recursive_strings(item, collector, source_path, object_type, next_path, asset_name, depth + 1)
+            _recursive_strings(item, collector, source_path, object_type, next_path, asset_name, depth + 1, object_id, container_path)
     elif isinstance(value, (list, tuple)):
         for index, item in enumerate(value):
-            _recursive_strings(item, collector, source_path, object_type, f"{field_path}[{index}]", asset_name, depth + 1)
+            _recursive_strings(item, collector, source_path, object_type, f"{field_path}[{index}]", asset_name, depth + 1, object_id, container_path)
 
 
 def _extract_text_blob(
     text: str, collector: CandidateCollector, source_path: str,
-    object_type: str, asset_name: str = "",
+    object_type: str, asset_name: str = "", object_id: str = "", container_path: str = "",
 ) -> None:
     if not text:
         return
@@ -161,12 +164,12 @@ def _extract_text_blob(
     if stripped[:1] in ("{", "["):
         try:
             parsed = json.loads(stripped)
-            _recursive_strings(parsed, collector, source_path, object_type, "$", asset_name)
+            _recursive_strings(parsed, collector, source_path, object_type, "$", asset_name, object_id=object_id, container_path=container_path)
             return
         except (json.JSONDecodeError, RecursionError):
             pass
     for index, line in enumerate(text.splitlines()):
-        collector.add(line, source_path, object_type, f"line[{index + 1}]", "text-line", asset_name)
+        collector.add(line, source_path, object_type, f"line[{index + 1}]", "text-line", asset_name, object_id, container_path)
 
 
 def _zip_member_worth_scanning(name: str) -> bool:
@@ -285,6 +288,8 @@ def _extract_unity_environment(
             assets_file = getattr(obj, "assets_file", None)
             asset_path = str(getattr(assets_file, "name", "") or fallback_path)
             asset_name = ""
+            object_id = str(getattr(obj, "path_id", "") or "")
+            container_path = fallback_path if Path(fallback_path).suffix.lower() not in {".apk", ".zip", ".obb"} else asset_path
             try:
                 asset_name = str(obj.peek_name() or "")
             except Exception:
@@ -294,8 +299,11 @@ def _extract_unity_environment(
                 asset_name = str(getattr(parsed, "m_Name", asset_name) or asset_name)
                 script = getattr(parsed, "m_Script", "")
                 if isinstance(script, bytes):
-                    script = script.decode("utf-8", errors="replace")
-                _extract_text_blob(str(script or ""), collector, asset_path, "TextAsset", asset_name)
+                    script = script.decode("utf-8", errors="surrogateescape")
+                _extract_text_blob(
+                    str(script or ""), collector, asset_path, "TextAsset", asset_name,
+                    object_id=object_id, container_path=container_path,
+                )
             elif type_name == "MonoBehaviour":
                 try:
                     tree = obj.parse_as_dict()
@@ -304,7 +312,7 @@ def _extract_unity_environment(
                     tree = vars(parsed) if hasattr(parsed, "__dict__") else {}
                 if isinstance(tree, dict):
                     asset_name = str(tree.get("m_Name") or asset_name)
-                    _recursive_strings(tree, collector, asset_path, "MonoBehaviour", "$", asset_name)
+                    _recursive_strings(tree, collector, asset_path, "MonoBehaviour", "$", asset_name, object_id=object_id, container_path=container_path)
         except Exception:
             stats["unitypy_errors"] += 1
         if len(collector.rows) >= collector.limit:
@@ -437,6 +445,8 @@ def classify_candidates(
                     "object_type": row.get("object_type", ""),
                     "field": row.get("field_path", ""),
                     "asset": row.get("asset_name", ""),
+                    "object_id": row.get("object_id", ""),
+                    "container_path": row.get("container_path", ""),
                 }
                 for index, row in enumerate(batch)
             ],
@@ -507,7 +517,7 @@ def classify_candidates(
 def write_csv(rows: Iterable[dict[str, Any]], out_path: Path) -> None:
     fields = [
         "key", "source", "tr", "source_path", "object_type",
-        "field_path", "asset_name", "candidate_kind", "category",
+        "field_path", "asset_name", "object_id", "container_path", "candidate_kind", "category",
         "confidence", "reason",
     ]
     out_path.parent.mkdir(parents=True, exist_ok=True)
