@@ -401,7 +401,7 @@ def _json_path_tokens(field_path: str) -> list[str | int]:
 def _replace_json_path(root: Any, field_path: str, source: str, target: str) -> Any:
     tokens = _json_path_tokens(field_path)
     if not tokens:
-        if not isinstance(root, str) or root != source:
+        if not isinstance(root, str) or root.strip() != source:
             raise ValueError(f"JSON kök metni kaynakla eşleşmiyor: {field_path}")
         return target
     parent = root
@@ -581,7 +581,11 @@ def patch_textasset_rows(decoded_dir: Path, rows: list[dict[str, Any]]) -> dict[
         if root not in candidate.parents and candidate != root:
             raise ValueError(f"APK dışına çıkan Unity yolu reddedildi: {container}")
         if not candidate.is_file():
-            matches = [p for p in root.rglob(Path(container).name) if p.is_file()]
+            basename = Path(container).name
+            matches = [
+                p for p in root.rglob("*")
+                if p.is_file() and p.name == basename and root in p.resolve().parents
+            ]
             if len(matches) != 1:
                 raise FileNotFoundError(
                     f"Unity dosyası çözülen APK içinde tekil olarak bulunamadı: {container} ({len(matches)} eşleşme)"
