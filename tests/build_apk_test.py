@@ -260,16 +260,15 @@ def test_extract_and_inject_arrays_plurals():
         translations = [
             {"key": "string:hello", "source": "Hello", "tr": "Merhaba"},
             {"key": "string-array:menu:0", "source": "Play", "tr": "Oyna"},
-            {"key": "string-array:menu:1", "source": "Quit", "tr": "Çık"},
             {"key": "plurals:lives:one", "source": "%d life", "tr": "%d can"},
-            {"key": "plurals:lives:other", "source": "%d lives", "tr": "%d can"},
         ]
         assert B.inject_rows(d, translations) == 6
         output = d / "res" / "values-tr" / "strings.xml"
         parsed, _ = __import__("apk_strings").parse_android_resources(output)
         assert parsed["string-array:menu:0"][0] == "Oyna"
-        assert parsed["string-array:menu:1"][0] == "Çık"
-        assert parsed["plurals:lives:other"][0] == "%d can"
+        assert parsed["string-array:menu:1"][0] == "Quit"  # çevrilmeyen öğe kaynak metinle korunur
+        assert parsed["plurals:lives:other"][0] == "%d lives"  # eksik çoğul kategorisi korunur
+        assert parsed["string:fixed"][0] == "Build"
 
 
 
