@@ -412,6 +412,62 @@ def test_unity_textasset_plain_text_line_writeback():
             sys.modules["UnityPy"] = old_module
 
 
+
+def test_unity_textasset_patch_resolves_decoded_apk_member():
+    from types import SimpleNamespace
+
+    class FakeParsed:
+        m_Name = "menu.json"
+        m_Script = '{"start":"Start"}'
+        def save(self):
+            pass
+
+    parsed = FakeParsed()
+    class FakeObject:
+        type = SimpleNamespace(name="TextAsset")
+        path_id = 9
+        assets_file = SimpleNamespace(name="sharedassets0.assets")
+        def parse_as_object(self):
+            return parsed
+
+    env = SimpleNamespace(objects=[FakeObject()], file=SimpleNamespace(save=lambda: b"REPACKED"))
+    old_module = sys.modules.get("UnityPy")
+    sys.modules["UnityPy"] = SimpleNamespace(load=lambda path: env)
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            asset = root / "assets" / "bin" / "Data" / "sharedassets0.assets"
+            asset.parent.mkdir(parents=True)
+            asset.write_bytes(b"ORIGINAL")
+            stats = U.patch_textasset_rows(root, [{
+                "object_type": "TextAsset", "object_id": "9",
+                "source_path": "sharedassets0.assets", "asset_name": "menu.json",
+                "container_path": "assets/bin/Data/sharedassets0.assets",
+                "field_path": "$.start", "source": "Start", "tr": "Başlat",
+            }])
+            assert stats == {"updated_objects": 1, "updated_strings": 1, "files": 1}
+            assert asset.read_bytes() == b"REPACKED"
+    finally:
+        if old_module is None:
+            sys.modules.pop("UnityPy", None)
+        else:
+            sys.modules["UnityPy"] = old_module
+
+
+def test_unity_textasset_patch_rejects_path_traversal():
+    with tempfile.TemporaryDirectory() as tmp:
+        try:
+            U.patch_textasset_rows(Path(tmp), [{
+                "object_type": "TextAsset", "object_id": "9",
+                "source_path": "sharedassets0.assets", "asset_name": "menu.json",
+                "container_path": "../outside.assets",
+                "field_path": "$.start", "source": "Start", "tr": "Başlat",
+            }])
+            assert False, "path traversal reddedilmeliydi"
+        except ValueError as exc:
+            assert "güvenli olmayan" in str(exc)
+
+
 ok("Unity nesne alanlarında özyinelemeli metin toplama", test_recursive_unity_fields)
 ok("UnityPy TextAsset ve MonoBehaviour ayrıştırma", test_unitypy_textasset_and_monobehaviour)
 ok("AI oyun metni sınıflandırması", test_ai_candidate_classification)
@@ -426,5 +482,8 @@ ok("Android kaynak anahtarı uyumluluğu", test_android_resource_legacy_string_k
 ok("Unity TextAsset JSON geri yazımı", test_unity_textasset_json_writeback)
 ok("Unity TextAsset kaynak uyuşmazlığında yazmayı durdurur", test_unity_textasset_writeback_rejects_stale_source_without_output)
 ok("Unity TextAsset TXT satır geri yazımı", test_unity_textasset_plain_text_line_writeback)
+
+ok("Unity APK dosya yolu ile TextAsset eşleştirme", test_unity_textasset_patch_resolves_decoded_apk_member)
+ok("Unity CSV path traversal koruması", test_unity_textasset_patch_rejects_path_traversal)
 
 print(f"\n{passed} test geçti.")
