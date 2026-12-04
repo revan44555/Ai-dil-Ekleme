@@ -437,7 +437,7 @@ def test_build_pipeline_unity_csv_wrapper():
                     "object_id": "321", "container_path": "assets/bin/Data/sharedassets0.assets",
                 })
             stats = B.patch_unity_rows(root, csv_path)
-            assert stats == {"updated_objects": 1, "updated_strings": 1, "files": 1}
+            assert stats == {"updated_objects": 1, "updated_strings": 1, "files": 1, "skipped_unsupported": 0}
             assert asset.read_bytes() == b"PATCHED"
     finally:
         if old_module is None:
