@@ -570,7 +570,7 @@ def patch_textasset_rows(decoded_dir: Path, rows: list[dict[str, Any]]) -> dict[
     grouped: dict[str, list[dict[str, Any]]] = {}
     for row in selected:
         container = str(row.get("container_path", "")).replace("\\", "/").strip()
-        if not container or Path(container).is_absolute() or ".." in Path(container).parts:
+        if not container or Path(container).is_absolute() or re.match(r"^[A-Za-z]:/", container) or ".." in Path(container).parts:
             raise ValueError(f"CSV'de güvenli olmayan/eksik container_path: {container!r}")
         grouped.setdefault(container, []).append(row)
 
