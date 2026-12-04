@@ -292,7 +292,7 @@ def _extract_unity_environment(
             raw_source_path = str(getattr(assets_file, "name", "") or fallback_path)
             fallback_suffix = Path(fallback_path.lower()).suffix
             source_path = (
-                fallback_path.replace("\\", "/")
+                Path(fallback_path.replace("\\", "/")).name
                 if fallback_suffix in {".assets", ".bundle", ".unity3d"}
                 else Path(raw_source_path.replace("\\", "/")).name
             )
