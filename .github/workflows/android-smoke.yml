@@ -34,7 +34,9 @@ jobs:
 
       - name: Install Android build tools
         run: |
+          set +o pipefail
           yes | sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+          set -o pipefail
           echo "$ANDROID_HOME/build-tools/35.0.0" >> "$GITHUB_PATH"
           export PATH="$ANDROID_HOME/build-tools/35.0.0:$PATH"
 
