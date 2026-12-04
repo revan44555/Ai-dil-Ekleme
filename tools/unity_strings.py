@@ -145,7 +145,10 @@ def _recursive_strings(
                 "m_guid", "m_type", "m_hideflags",
             }:
                 continue
-            next_path = f"{field_path}.{name}" if field_path else name
+            if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", name):
+                next_path = f"{field_path}.{name}" if field_path else name
+            else:
+                next_path = f"{field_path}[{json.dumps(name, ensure_ascii=False)}]" if field_path else json.dumps(name, ensure_ascii=False)
             _recursive_strings(item, collector, source_path, object_type, next_path, asset_name, depth + 1, object_id, container_path)
     elif isinstance(value, (list, tuple)):
         for index, item in enumerate(value):
@@ -287,9 +290,14 @@ def _extract_unity_environment(
         try:
             assets_file = getattr(obj, "assets_file", None)
             asset_path = str(getattr(assets_file, "name", "") or fallback_path)
+            fallback_suffix = Path(fallback_path.lower()).suffix
+            # A raw .assets file loaded from ZIP bytes loses its filename in UnityPy's BytesIO.
+            # Preserve the APK member path supplied by the ZIP iterator for this case.
+            if fallback_suffix in {".assets", ".resource", ".ress", ".dat"}:
+                asset_path = fallback_path
             asset_name = ""
             object_id = str(getattr(obj, "path_id", "") or "")
-            container_path = fallback_path if Path(fallback_path).suffix.lower() not in {".apk", ".zip", ".obb"} else asset_path.replace("\\", "/")
+            container_path = fallback_path if fallback_suffix not in {".apk", ".zip", ".obb"} else asset_path.replace("\\", "/")
             if Path(container_path).is_absolute():
                 container_path = Path(container_path).name
             try:
@@ -392,11 +400,18 @@ def _json_path_tokens(field_path: str) -> list[str | int]:
             tokens.append(match.group(0))
             index += len(match.group(0)) + 1
         elif field_path[index] == "[":
-            match = re.match(r"\[(\d+)\]", field_path[index:])
-            if not match:
-                raise ValueError(f"Geçersiz JSON dizi indeksi: {field_path}")
-            tokens.append(int(match.group(1)))
-            index += len(match.group(0))
+            if index + 1 < len(field_path) and field_path[index + 1] == '"':
+                key, consumed = json.JSONDecoder().raw_decode(field_path[index + 1:])
+                if not isinstance(key, str) or index + 1 + consumed >= len(field_path) or field_path[index + 1 + consumed] != "]":
+                    raise ValueError(f"Geçersiz JSON nesne anahtarı: {field_path}")
+                tokens.append(key)
+                index += consumed + 2
+            else:
+                match = re.match(r"\[(\d+)\]", field_path[index:])
+                if not match:
+                    raise ValueError(f"Geçersiz JSON dizi indeksi: {field_path}")
+                tokens.append(int(match.group(1)))
+                index += len(match.group(0))
         else:
             raise ValueError(f"Desteklenmeyen JSON alan yolu: {field_path}")
     return tokens
@@ -460,6 +475,21 @@ def _replace_plain_text_lines(script: str, rows: list[dict[str, Any]]) -> tuple[
     return "".join(lines), changed
 
 
+
+def _unity_source_path_matches(recorded: str, actual: str) -> bool:
+    """ZIP içindeki kaynak yolunu apktool çözümlemesindeki tam dosya yoluyla eşleştir."""
+    expected = recorded.replace("\\", "/").strip().lstrip("./")
+    current = actual.replace("\\", "/").strip()
+    if not expected or not current:
+        return False
+    return (
+        current == expected
+        or current.endswith("/" + expected)
+        or expected.endswith("/" + current)
+        or Path(current).name == Path(expected).name
+    )
+
+
 def apply_textasset_file(
     asset_path: Path,
     rows: list[dict[str, Any]],
@@ -505,14 +535,18 @@ def apply_textasset_file(
         object_id = str(getattr(obj, "path_id", "") or "")
         assets_file = getattr(obj, "assets_file", None)
         source_path = str(getattr(assets_file, "name", "") or "")
-        object_rows = grouped.get((source_path, object_id))
+        object_rows = [
+            row for (recorded_path, recorded_id), grouped_rows in grouped.items()
+            if recorded_id == object_id and _unity_source_path_matches(recorded_path, source_path)
+            for row in grouped_rows
+        ]
         if not object_rows:
             continue
         try:
             parsed = obj.parse_as_object()
             asset_name = str(getattr(parsed, "m_Name", "") or "")
             for row in object_rows:
-                if row.get("source_path") and str(row["source_path"]) != source_path:
+                if row.get("source_path") and not _unity_source_path_matches(str(row["source_path"]), source_path):
                     raise ValueError(f"SerializedFile uyuşmuyor: {source_path}")
                 if row.get("asset_name") and str(row["asset_name"]) != asset_name:
                     raise ValueError(f"TextAsset adı uyuşmuyor: {asset_name}")
@@ -588,10 +622,13 @@ def patch_textasset_rows(decoded_dir: Path, rows: list[dict[str, Any]]) -> dict[
             raise ValueError(f"APK dışına çıkan Unity yolu reddedildi: {container}")
         if not candidate.is_file():
             basename = Path(container).name
-            matches = [
-                p for p in root.rglob("*")
-                if p.is_file() and p.name == basename and root in p.resolve().parents
-            ]
+            matches = []
+            for p in root.rglob("*"):
+                if p.name != basename or not p.is_file():
+                    continue
+                resolved = p.resolve()
+                if root in resolved.parents:
+                    matches.append(resolved)
             if len(matches) != 1:
                 raise FileNotFoundError(
                     f"Unity dosyası çözülen APK içinde tekil olarak bulunamadı: {container} ({len(matches)} eşleşme)"
