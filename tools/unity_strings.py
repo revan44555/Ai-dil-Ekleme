@@ -552,6 +552,43 @@ def apply_textasset_file(
     return {"updated_objects": updated_objects, "updated_strings": updated_strings}
 
 
+
+def patch_textasset_rows(decoded_dir: Path, rows: list[dict[str, Any]]) -> dict[str, int]:
+    """Apktool'un çözülmüş APK klasöründe CSV ile işaretlenen TextAsset dosyalarını günceller."""
+    selected = [
+        row for row in rows
+        if str(row.get("object_type", "")) == "TextAsset"
+        and str(row.get("tr") or row.get("target") or "").strip()
+    ]
+    if not selected:
+        raise ValueError("--unity-csv içinde çevrilmiş TextAsset satırı yok.")
+    grouped: dict[str, list[dict[str, Any]]] = {}
+    for row in selected:
+        container = str(row.get("container_path", "")).replace("\\", "/").strip()
+        if not container or Path(container).is_absolute() or ".." in Path(container).parts:
+            raise ValueError(f"CSV'de güvenli olmayan/eksik container_path: {container!r}")
+        grouped.setdefault(container, []).append(row)
+
+    root = decoded_dir.resolve()
+    totals = {"updated_objects": 0, "updated_strings": 0, "files": 0}
+    for container, file_rows in grouped.items():
+        candidate = (root / Path(container)).resolve()
+        if root not in candidate.parents and candidate != root:
+            raise ValueError(f"APK dışına çıkan Unity yolu reddedildi: {container}")
+        if not candidate.is_file():
+            matches = [p for p in root.rglob(Path(container).name) if p.is_file()]
+            if len(matches) != 1:
+                raise FileNotFoundError(
+                    f"Unity dosyası çözülen APK içinde tekil olarak bulunamadı: {container} ({len(matches)} eşleşme)"
+                )
+            candidate = matches[0]
+        stats = apply_textasset_file(candidate, file_rows)
+        totals["updated_objects"] += stats["updated_objects"]
+        totals["updated_strings"] += stats["updated_strings"]
+        totals["files"] += 1
+    return totals
+
+
 def _load_actions_translate():
     try:
         import actions_translate as translator  # type: ignore
