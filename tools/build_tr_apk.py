@@ -166,6 +166,14 @@ def inject_rows(decoded_dir: Path, rows: list[dict]) -> int:
     return len(merged)
 
 
+
+def patch_unity_rows(decoded_dir: Path, csv_path: Path) -> dict[str, int]:
+    """Unity TextAsset çevirilerini apktool'un çözülmüş APK klasörüne geri yazar."""
+    import unity_strings as U
+    rows = read_csv(csv_path)
+    return U.patch_textasset_rows(decoded_dir, rows)
+
+
 def build_apk(apktool: str, decoded_dir: Path, out: Path) -> None:
     run([apktool, "b", str(decoded_dir), "-o", str(out)])
 
@@ -323,6 +331,13 @@ def run_pipeline(args: argparse.Namespace) -> None:
         print("[4/7] values-tr/strings.xml yazılıyor")
         total = inject_rows(decoded, rows)
         print(f"      {total} kayıt yazıldı")
+        if getattr(args, "unity_csv", None):
+            print("[4/7] Unity TextAsset çevirileri geri yazılıyor")
+            unity_stats = patch_unity_rows(decoded, Path(args.unity_csv))
+            print(
+                f"      {unity_stats['updated_strings']} metin / "
+                f"{unity_stats['updated_objects']} TextAsset / {unity_stats['files']} dosya güncellendi"
+            )
 
         print("[5/7] APK paketleniyor (apktool b)")
         build_apk(apktool, decoded, unsigned)
@@ -364,7 +379,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("apk", help="kaynak .apk dosyası")
     parser.add_argument("-o", "--out", default=None, help="çıktı imzalı APK (varsayılan: <apk-adı>-tr.apk)")
-    parser.add_argument("--csv", help="hazır çeviri CSV'si (key + tr sütunları); verilmese de strings.xml'den çıkarılır")
+    parser.add_argument("--csv", help="hazır Android kaynak çeviri CSV'si (key + tr sütunları)")
+    parser.add_argument("--unity-csv", help="Unity TextAsset çeviri CSV'si (unity_strings.py extract çıktısı; tr sütunu doldurulmuş olmalı)")
     parser.add_argument("--no-translate", action="store_true", help="AI çeviriyi atla (yalnızca hazır CSV ile paketle)")
     parser.add_argument("--provider", default="mistral", choices=sorted(T.PROVIDERS), help="AI sağlayıcı")
     parser.add_argument("--model", default="", help="model kimliği (boşsa sağlayıcı varsayılanı)")
