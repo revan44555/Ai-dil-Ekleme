@@ -72,14 +72,14 @@ def decode_apk(apktool: str, apk: Path, out_dir: Path) -> None:
 
 def extract_rows(decoded_dir: Path) -> list[dict]:
     """strings.xml'den (key, source, tr) satırlarını üretir; çevrilemezler dışlanır."""
-    strings_xml = decoded_dir / "res" / "values" / "strings.xml"
-    if not strings_xml.exists():
+    value_files = A.android_values_files(decoded_dir / "res")
+    if not value_files:
         sys.exit(
-            "Hata: res/values/strings.xml bulunamadı. Bu oyunun metinleri Android kaynaklarında "
+            "Hata: res/values/*.xml bulunamadı. Bu oyunun metinleri Android kaynaklarında "
             "değil, Unity veri dosyalarında olabilir: tools/unity_strings.py ile aday çıkarıp "
             "çeviriyi CSV olarak elde edin."
         )
-    resources, _metadata = A.parse_android_resources(strings_xml)
+    resources, _metadata = A.parse_android_resource_files(value_files)
     return [
         {"key": key, "source": value, "tr": ""}
         for key, (value, translatable) in sorted(resources.items())
@@ -116,10 +116,10 @@ def translate_rows(rows: list[dict], *, provider: str, model: str, glossary_path
 
 def inject_rows(decoded_dir: Path, rows: list[dict]) -> int:
     values_tr = decoded_dir / "res" / A.TR_DIR
-    source_xml = decoded_dir / "res" / "values" / "strings.xml"
-    if not source_xml.exists():
-        raise FileNotFoundError(f"Android kaynak dosyası bulunamadı: {source_xml}")
-    _source_values, metadata = A.parse_android_resources(source_xml)
+    source_files = A.android_values_files(decoded_dir / "res")
+    if not source_files:
+        raise FileNotFoundError(f"Android values XML kaynakları bulunamadı: {decoded_dir / 'res' / 'values'}")
+    _source_values, metadata = A.parse_android_resource_files(source_files)
 
     target = values_tr / "strings.xml"
     existing: dict[str, str] = {}
