@@ -522,12 +522,86 @@ ok("genişletilmiş CSV kaynak metaverisi", test_extended_csv_metadata)
 ok("Android string-array/plurals çıkarma ve geri yazma", test_android_array_and_plurals_roundtrip)
 ok("Android kaynak anahtarı uyumluluğu", test_android_resource_legacy_string_key)
 
+
+def test_unity_textasset_writeback_matches_extracted_zip_path():
+    from types import SimpleNamespace
+
+    class FakeParsed:
+        m_Name = "menu.json"
+        m_Script = '{"menu-title":"Start"}'
+        def save(self):
+            pass
+
+    parsed = FakeParsed()
+
+    class FakeObject:
+        type = SimpleNamespace(name="TextAsset")
+        path_id = 101
+        assets_file = SimpleNamespace(name="/tmp/decoded/assets/bin/Data/sharedassets0.assets")
+        def parse_as_object(self):
+            return parsed
+
+    env = SimpleNamespace(
+        objects=[FakeObject()],
+        file=SimpleNamespace(save=lambda: b"REPACKED"),
+    )
+    old_module = sys.modules.get("UnityPy")
+    sys.modules["UnityPy"] = SimpleNamespace(load=lambda path: env)
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            asset = Path(tmp) / "assets" / "bin" / "Data" / "sharedassets0.assets"
+            asset.parent.mkdir(parents=True)
+            asset.write_bytes(b"ORIGINAL")
+            result = U.apply_textasset_file(asset, [{
+                "object_type": "TextAsset",
+                "object_id": "101",
+                "source_path": "assets/bin/Data/sharedassets0.assets",
+                "asset_name": "menu.json",
+                "field_path": '$["menu-title"]',
+                "source": "Start",
+                "tr": "Başlat",
+            }])
+            assert result == {"updated_objects": 1, "updated_strings": 1}
+            assert parsed.m_Script == '{"menu-title": "Başlat"}'
+            assert asset.read_bytes() == b"REPACKED"
+    finally:
+        if old_module is None:
+            sys.modules.pop("UnityPy", None)
+        else:
+            sys.modules["UnityPy"] = old_module
+
+
+def test_unity_textasset_extract_uses_nested_apk_member_path():
+    from types import SimpleNamespace
+
+    parsed = SimpleNamespace(m_Name="lines.txt", m_Script="Hello")
+    obj = SimpleNamespace(
+        type=SimpleNamespace(name="TextAsset"),
+        path_id=55,
+        assets_file=SimpleNamespace(name="hash-of-bytes"),
+        peek_name=lambda: "lines.txt",
+        parse_as_object=lambda: parsed,
+    )
+    env = SimpleNamespace(objects=[obj])
+    collector = U.CandidateCollector()
+    U._extract_unity_environment(
+        env, "assets/bin/Data/sharedassets0.assets", collector,
+        {"unitypy_objects": 0, "unitypy_errors": 0},
+    )
+    assert collector.rows
+    assert collector.rows[0]["source_path"] == "assets/bin/Data/sharedassets0.assets"
+    assert collector.rows[0]["container_path"] == "assets/bin/Data/sharedassets0.assets"
+
+
+
 ok("Unity TextAsset JSON geri yazımı", test_unity_textasset_json_writeback)
 ok("Unity TextAsset kaynak uyuşmazlığında yazmayı durdurur", test_unity_textasset_writeback_rejects_stale_source_without_output)
 ok("Unity TextAsset TXT satır geri yazımı", test_unity_textasset_plain_text_line_writeback)
 
 ok("Unity APK dosya yolu ile TextAsset eşleştirme", test_unity_textasset_patch_resolves_decoded_apk_member)
 ok("Unity CSV path traversal koruması", test_unity_textasset_patch_rejects_path_traversal)
+ok("UnityPy kaynak yolu ZIP→apktool eşleşmesi", test_unity_textasset_writeback_matches_extracted_zip_path)
+ok("Unity iç içe .assets dosya yolu metadata koruması", test_unity_textasset_extract_uses_nested_apk_member_path)
 
 ok("Unity APK taramasında gerçek ZIP üye yolu korunur", test_unitypy_apk_nested_asset_keeps_real_container_path)
 
