@@ -43,8 +43,8 @@ def test_extract_rows_filters_fixed():
         d = make_decoded(tmp, {"hello": "Hello", "btn": "Start"}, fixed={"version": "1.0"})
         rows = B.extract_rows(d)
         keys = [r["key"] for r in rows]
-        assert "hello" in keys and "btn" in keys
-        assert "version" not in keys
+        assert "string:hello" in keys and "string:btn" in keys
+        assert "string:version" not in keys
         assert all(r["tr"] == "" for r in rows)
 
 
@@ -235,6 +235,43 @@ def test_pipeline_missing_tools_exits():
         B.missing_tools = lambda: [n for n in ["apktool", "java", "keytool", "apksigner"] if not __import__("shutil").which(n)]
 
 
+
+def test_extract_and_inject_arrays_plurals():
+    with tempfile.TemporaryDirectory() as tmp:
+        d = Path(tmp) / "decoded"
+        source = d / "res" / "values" / "strings.xml"
+        source.parent.mkdir(parents=True)
+        source.write_text(
+            '<?xml version="1.0" encoding="utf-8"?>\\n'
+            '<resources xmlns:android="http://schemas.android.com/apk/res/android">\\n'
+            '  <string name="hello">Hello</string>\\n'
+            '  <string-array name="menu"><item>Play</item><item>Quit</item></string-array>\\n'
+            '  <plurals name="lives"><item quantity="one">%d life</item><item quantity="other">%d lives</item></plurals>\\n'
+            '  <string name="fixed" translatable="false">Build</string>\\n'
+            '</resources>\\n',
+            encoding="utf-8",
+        )
+        rows = B.extract_rows(d)
+        keys = {row["key"] for row in rows}
+        assert keys == {
+            "string:hello", "string-array:menu:0", "string-array:menu:1",
+            "plurals:lives:one", "plurals:lives:other",
+        }
+        translations = [
+            {"key": "string:hello", "source": "Hello", "tr": "Merhaba"},
+            {"key": "string-array:menu:0", "source": "Play", "tr": "Oyna"},
+            {"key": "string-array:menu:1", "source": "Quit", "tr": "Çık"},
+            {"key": "plurals:lives:one", "source": "%d life", "tr": "%d can"},
+            {"key": "plurals:lives:other", "source": "%d lives", "tr": "%d can"},
+        ]
+        assert B.inject_rows(d, translations) == 5
+        output = d / "res" / "values-tr" / "strings.xml"
+        parsed, _ = __import__("apk_strings").parse_android_resources(output)
+        assert parsed["string-array:menu:0"][0] == "Oyna"
+        assert parsed["string-array:menu:1"][0] == "Çık"
+        assert parsed["plurals:lives:other"][0] == "%d can"
+
+
 ok("extract_rows: translatable=false dışlanır", test_extract_rows_filters_fixed)
 ok("extract_rows: strings.xml yoksa açık hata", test_extract_rows_missing_xml_exits)
 ok("CSV yaz/oku döngüsü (uyarı sütunu dahil)", test_csv_roundtrip_keeps_uyari)
@@ -246,3 +283,5 @@ ok("uçtan uca hatı (sahte araç zinciri): sök→çevir→yaz→paketle→hiza
 ok("eksik araçta anlaşılır çıkış", test_pipeline_missing_tools_exits)
 
 print(f"{passed} test geçti.")
+
+ok("APK hattı Android arrays/plurals kaynaklarını çıkarıp geri yazar", test_extract_and_inject_arrays_plurals)
