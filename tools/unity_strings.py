@@ -515,6 +515,8 @@ def apply_textasset_file(
             script_value = getattr(parsed, "m_Script", "")
             was_bytes = isinstance(script_value, bytes)
             script = script_value.decode("utf-8", errors="surrogateescape") if was_bytes else str(script_value or "")
+            if "\x00" in script or "\ufffd" in script:
+                raise ValueError("Binary veya bozuk UTF-8 TextAsset geri yazımına kapalıdır.")
             bom = "\ufeff" if script.startswith("\ufeff") else ""
             content = script[len(bom):]
             try:
