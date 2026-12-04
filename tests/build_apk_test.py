@@ -151,6 +151,7 @@ def test_full_pipeline_with_fake_toolchain(capsys=None):
     calls: list[list[str]] = []
     original_run, original_translate = B.run, B.translate_rows
     original_mkdtemp = B.tempfile.mkdtemp
+    original_patch_unity = B.patch_unity_rows
 
     def fake_run(cmd, **kw):
         calls.append(cmd)
@@ -181,6 +182,8 @@ def test_full_pipeline_with_fake_toolchain(capsys=None):
 
     B.run = fake_run
     B.translate_rows = fake_translate
+    unity_patch_calls = []
+    B.patch_unity_rows = lambda decoded, csv_path: (unity_patch_calls.append((decoded, csv_path)) or {"updated_strings": 2, "updated_objects": 1, "files": 1})
     B.missing_tools = lambda **kw: []
     original_which = B.shutil.which
     B.shutil.which = lambda n: "/fake/bin/" + n
@@ -195,6 +198,7 @@ def test_full_pipeline_with_fake_toolchain(capsys=None):
             args.apk = str(apk)
             args.out = str(out)
             args.csv = None
+            args.unity_csv = "unity.csv"
             args.no_translate = False
             args.provider = "mistral"
             args.model = ""
@@ -219,10 +223,12 @@ def test_full_pipeline_with_fake_toolchain(capsys=None):
             verify_calls = [c for c in calls if Path(c[0]).name == "apksigner" and c[1] == "verify"]
             assert verify_calls, "apksigner verify çağrısı yok"
             assert any(Path(c[0]).name == "zipalign" for c in calls), "zipalign çağrısı yok"
+            assert unity_patch_calls and unity_patch_calls[0][1] == Path("unity.csv"), "Unity CSV geri yazımı çağrılmadı"
             assert not workdir_path.exists(), "geçici çalışma klasörü temizlenmedi"
     finally:
         B.run, B.translate_rows = original_run, original_translate
         B.tempfile.mkdtemp = original_mkdtemp
+        B.patch_unity_rows = original_patch_unity
         B.shutil.which = original_which
         Path("aide-debug.keystore").unlink(missing_ok=True)
 
