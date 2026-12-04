@@ -285,7 +285,9 @@ ok("AI oyun metni sınıflandırması", test_ai_candidate_classification)
 ok("Riva yerine analiz modeli seçimi", test_riva_resolves_to_chat_model)
 ok("genişletilmiş CSV kaynak metaverisi", test_extended_csv_metadata)
 
-print(f"\n{passed} test geçti.")
+
 
 ok("Android string-array/plurals çıkarma ve geri yazma", test_android_array_and_plurals_roundtrip)
 ok("Android kaynak anahtarı uyumluluğu", test_android_resource_legacy_string_key)
+
+print(f"\n{passed} test geçti.")
