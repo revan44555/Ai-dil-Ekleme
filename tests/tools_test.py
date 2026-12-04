@@ -211,7 +211,7 @@ def test_unitypy_textasset_and_monobehaviour():
     try:
         collector = U.CandidateCollector()
         stats = {}
-        U.extract_with_unitypy(Path("sample.apk"), collector, stats)
+        U.extract_with_unitypy(Path("sharedassets0.assets"), collector, stats)
     finally:
         if old_module is None:
             sys.modules.pop("UnityPy", None)
