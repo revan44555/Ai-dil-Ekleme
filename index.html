@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Dil Ekleme — Unity oyunlarına Türkçe</title>
+<meta name="description" content="Unity oyunlarınız için Türkçe dil katmanı: yer tutucuları koruyarak çeviri, otomatik QA ve Türkçe ek uyumu. Anahtarınız tarayıcınızda kalır.">
+<meta name="theme-color" content="#e30a17">
+<meta property="og:title" content="AI Dil Ekleme — Unity oyunlarına Türkçe">
+<meta property="og:description" content="Kodu bozmadan Türkçeye çevirin. Yer tutucu kilidi, QA ve ek uyumu tek yerde.">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%23e30a17'/><path d='M14 20h36v6H36v22h-8V26H14z' fill='white'/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap">
+<link rel="stylesheet" href="css/landing.css">
+</head>
+<body>
+
+<a class="skip" href="#icerik">İçeriğe geç</a>
+
+<header class="nav">
+  <div class="wrap nav-in">
+    <a class="brand" href="#" aria-label="Ana sayfa">
+      <span class="brand-mark" aria-hidden="true">TR</span>
+      <span>AI Dil Ekleme</span>
+    </a>
+    <nav class="nav-links" aria-label="Ana gezinme">
+      <a href="#nasil">Nasıl çalışır</a>
+      <a href="#demo">Canlı demo</a>
+      <a href="#ozellikler">Özellikler</a>
+      <a href="#sss">SSS</a>
+    </nav>
+    <div class="nav-right">
+      <button class="theme" id="theme" type="button" aria-label="Temayı değiştir" title="Tema: sistem / açık / koyu">
+        <span id="theme-label">Sistem</span>
+      </button>
+      <a class="btn btn-ghost sm" href="https://github.com/revan44555/Ai-dil-Ekleme" target="_blank" rel="noopener">GitHub</a>
+    </div>
+  </div>
+</header>
+
+<main id="icerik">
+
+  <!-- ============ HERO ============ -->
+  <section class="hero wrap">
+    <div class="hero-copy">
+      <p class="kicker"><span class="dot" aria-hidden="true"></span>Unity oyunları için Türkçe lokalizasyon</p>
+      <h1>Oyununuz <em>Türkçe</em> konuşsun. Kodu bozmadan.</h1>
+      <p class="lead">CSV, XLIFF veya PO dosyanızı yükleyin. Yapay zekâ metni çevirir; <code>{player}</code>, <code>%s</code> ve <code>&lt;b&gt;</code> gibi parçalar çeviriye hiç girmeden kilitlenir ve yerine geri konur. Sonuç otomatik kalite kontrolünden geçer.</p>
+      <div class="cta">
+        <a class="btn btn-primary lg" href="arac/">Çeviri aracını aç</a>
+        <a class="btn btn-ghost lg" href="#demo">Önce demoya bak</a>
+      </div>
+      <ul class="trust" aria-label="Öne çıkanlar">
+        <li>Anahtarınız tarayıcınızda kalır</li>
+        <li>Sunucu veya hesap gerekmez</li>
+        <li>Açık kaynak</li>
+      </ul>
+    </div>
+
+    <figure class="hero-card" aria-label="Çeviri akışı örneği">
+      <div class="hc-row"><span class="hc-tag">kaynak</span><code class="hc-code">Saldırı hedefi: {player}!</code></div>
+      <div class="hc-arrow" aria-hidden="true">↓ kilitle</div>
+      <div class="hc-row"><span class="hc-tag">kilitli</span><code class="hc-code">Saldırı hedefi: @@L0@@!</code></div>
+      <div class="hc-arrow" aria-hidden="true">↓ çevir + geri koy</div>
+      <div class="hc-row ok"><span class="hc-tag">çıktı</span><code class="hc-code">Saldırı hedefi: {player}!</code></div>
+      <div class="hc-qa"><span class="ok-dot" aria-hidden="true"></span>QA: yer tutucular tam · uzunluk uygun</div>
+    </figure>
+  </section>
+
+  <!-- ============ TICKER ============ -->
+  <div class="ticker" aria-hidden="true">
+    <div class="ticker-track">
+      <span>CSV</span><span>XLIFF</span><span>PO</span><span>APK</span><span>String Table</span><span>Yer tutucu kilidi</span><span>Ek uyumu</span><span>QA denetimi</span><span>Sözlük</span><span>Ton ayarı</span>
+      <span>CSV</span><span>XLIFF</span><span>PO</span><span>APK</span><span>String Table</span><span>Yer tutucu kilidi</span><span>Ek uyumu</span><span>QA denetimi</span><span>Sözlük</span><span>Ton ayarı</span>
+    </div>
+  </div>
+
+  <!-- ============ NASIL ÇALIŞIR ============ -->
+  <section class="section wrap" id="nasil">
+    <header class="sec-head">
+      <p class="eyebrow">Akış</p>
+      <h2>Dört adım, tek dosya</h2>
+      <p class="muted">Dosyanız hiçbir zaman bir sunucuya yüklenmez. Yalnızca çevrilecek metinler seçtiğiniz sağlayıcıya gider.</p>
+    </header>
+    <ol class="steps">
+      <li class="step">
+        <span class="step-n">01</span>
+        <h3>Yükleyin</h3>
+        <p>Unity Localization'dan dışa aktardığınız CSV, XLIFF veya PO dosyasını bırakın. Oturumunuz kaldığınız yerden devam eder.</p>
+      </li>
+      <li class="step">
+        <span class="step-n">02</span>
+        <h3>Kilitleyin</h3>
+        <p>Değişkenler, biçim kodları ve etiketler otomatik olarak yer tutucuya dönüşür. Model bunlara dokunamaz.</p>
+      </li>
+      <li class="step">
+        <span class="step-n">03</span>
+        <h3>Çevirin</h3>
+        <p>Ton, sözlük ve sağlayıcı seçimiyle çeviri başlar. Hız sınırına takılırsa araç bekleyip kaldığı yerden sürdürür.</p>
+      </li>
+      <li class="step">
+        <span class="step-n">04</span>
+        <h3>Doğrulayın</h3>
+        <p>Eksik yer tutucu, boş satır, uzunluk aşımı ve tekrar eden çeviriler işaretlenir. Düzeltip indirin.</p>
+      </li>
+    </ol>
+  </section>
+
+  <!-- ============ DEMO ============ -->
+  <section class="section demo-sec" id="demo">
+    <div class="wrap">
+      <header class="sec-head">
+        <p class="eyebrow">Canlı demo</p>
+        <h2>Yazın, neyin kilitlendiğini görün</h2>
+        <p class="muted">Bu demo tarayıcıda çalışır ve hiçbir API'ye istek atmaz. Yer tutucu kilidinin ve ek uyumunun nasıl işlediğini deneyin.</p>
+      </header>
+
+      <div class="demo-grid">
+        <!-- Yer tutucu kilidi -->
+        <div class="panel">
+          <div class="panel-head">
+            <span class="num">A</span>
+            <div>
+              <h3>Yer tutucu kilidi</h3>
+              <p class="muted small">Kod parçaları çeviriye gitmeden önce korunur.</p>
+            </div>
+          </div>
+          <label class="field-label" for="lock-in">Kaynak metin</label>
+          <textarea id="lock-in" rows="3" spellcheck="false">{player} sana {count} altın bıraktı. <b>Hazır</b> mısın? %s</textarea>
+          <div class="chips-label">Kilitlenen parçalar</div>
+          <div class="chips" id="lock-chips" aria-live="polite"></div>
+          <div class="chips-label">Modele giden metin</div>
+          <pre class="out" id="lock-out"></pre>
+          <p class="hint" id="lock-hint"></p>
+        </div>
+
+        <!-- Ek uyumu -->
+        <div class="panel">
+          <div class="panel-head">
+            <span class="num">B</span>
+            <div>
+              <h3>Ek uyumu</h3>
+              <p class="muted small">Ünlü uyumu ve yumuşama kurallarıyla ekleri üretir.</p>
+            </div>
+          </div>
+          <label class="field-label" for="suf-word">Kelime</label>
+          <input id="suf-word" type="text" value="Ahmet" spellcheck="false" autocomplete="off">
+          <div class="seg" role="radiogroup" aria-label="Ek türü" id="suf-kinds">
+            <button type="button" role="radio" aria-checked="true" data-k="gen">Belirtme / iyelik</button>
+            <button type="button" role="radio" aria-checked="false" data-k="dat">Yönelme</button>
+            <button type="button" role="radio" aria-checked="false" data-k="loc">Bulunma</button>
+            <button type="button" role="radio" aria-checked="false" data-k="abl">Ayrılma</button>
+            <button type="button" role="radio" aria-checked="false" data-k="pl">Çoğul</button>
+          </div>
+          <div class="suf-result" aria-live="polite">
+            <span class="suf-form" id="suf-form">Ahmet'in</span>
+            <span class="suf-why" id="suf-why"></span>
+          </div>
+          <p class="hint">Basit kurallar gösterilir. Tam motor (özel isimler, istisnalar) araçta bulunur.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ ÖZELLİKLER ============ -->
+  <section class="section wrap" id="ozellikler">
+    <header class="sec-head">
+      <p class="eyebrow">Özellikler</p>
+      <h2>Çeviriyi üretmekten çok, güvenilir hale getirmek</h2>
+    </header>
+    <div class="bento">
+      <article class="tile t-wide">
+        <h3>Yer tutucu kilidi</h3>
+        <p>Kod parçaları LLM'e yalnızca kilitli biçimde gider. Bozulma ihtimali yapısal olarak ortadan kalkar.</p>
+      </article>
+      <article class="tile">
+        <h3>Otomatik QA</h3>
+        <p>Eksik yer tutucu, boş çeviri, uzunluk aşımı ve Türkçe karakter uyarısı.</p>
+      </article>
+      <article class="tile">
+        <h3>Sözlük ve ton</h3>
+        <p>Çevrilmeyecek terimleri ve sen/siz tercihinizi bir kez tanımlayın; tüm satırlarda geçerli olsun.</p>
+      </article>
+      <article class="tile t-wide dark">
+        <h3>Kesintiye dayanıklı</h3>
+        <p>Sayfa yenilense bile çeviri kaldığı satırdan devam eder. Sağlayıcının hız limitinde araç Retry-After süresine uyar, kendi kendine bekler ve sürdürür.</p>
+        <div class="meter" aria-label="Örnek ilerleme">
+          <span style="width:64%"></span>
+        </div>
+        <p class="small muted-on-dark">Örnek: 640 / 1000 satır çevrildi, kalan satırlar için bekleme sürüyor.</p>
+      </article>
+      <article class="tile">
+        <h3>Önbellek</h3>
+        <p>Aynı metin tekrar geldiğinde API çağrısı yapılmaz. Tekrarlayan metinler için kota harcanmaz.</p>
+      </article>
+      <article class="tile">
+        <h3>Anahtar güvenliği</h3>
+        <p>API anahtarı tarayıcıda saklanır, sunucuya gitmez. İsterseniz kaydetmeden kullanın.</p>
+      </article>
+    </div>
+  </section>
+
+  <!-- ============ FORMATLAR ============ -->
+  <section class="section wrap" id="formatlar">
+    <header class="sec-head">
+      <p class="eyebrow">Desteklenen girdiler</p>
+      <h2>Oyununuzun formatına göre yol seçin</h2>
+    </header>
+    <div class="formats">
+      <div class="fmt">
+        <span class="fmt-tag">Önerilen</span>
+        <h3>Unity Localization</h3>
+        <p>String Table'ı CSV, XLIFF veya PO olarak dışa aktarın, siteye yükleyin, <code>tr</code> locale'ini içe aktarın.</p>
+      </div>
+      <div class="fmt">
+        <span class="fmt-tag">Otomasyon</span>
+        <h3>GitHub Actions</h3>
+        <p>CSV'yi depoya koyun. Çeviri, anahtarınız repo gizli değişkeninde kalarak sunucuda yapılır ve sonuç commit edilir.</p>
+      </div>
+      <div class="fmt">
+        <span class="fmt-tag">Deneysel</span>
+        <h3>APK analizi</h3>
+        <p>Metin adaylarını AI seçer. Tam Unity asset çıkarımı için yerel CLI ve UnityPy gerekir. Geri yazma henüz yol haritasında.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SSS ============ -->
+  <section class="section wrap" id="sss">
+    <header class="sec-head">
+      <p class="eyebrow">Sık sorulanlar</p>
+      <h2>Merak ettikleriniz</h2>
+    </header>
+    <div class="faq">
+      <details open>
+        <summary>Oyunumun dosyaları siteye yükleniyor mu?</summary>
+        <p>CSV, XLIFF ve PO dosyaları tarayıcıda işlenir. APK dosyası siteye yüklenmez; yalnızca seçtiğiniz AI sağlayıcısına çevrilecek metin satırları gönderilir.</p>
+      </details>
+      <details>
+        <summary>API anahtarım güvende mi?</summary>
+        <p>Anahtar tarayıcınızda tutulur ve yalnızca sağlayıcıya istek atarken kullanılır. "Anahtarı kaydet" seçeneğini işaretlemezseniz sayfa kapandığında silinir. Ortak bilgisayarlarda kaydetmeyin.</p>
+      </details>
+      <details>
+        <summary>Çeviri yarıda kalırsa ne olur?</summary>
+        <p>Tamamlanan satırlar korunur. Sayfaya döndüğünüzde "Devam et" ile yalnızca boş satırlar çevrilir.</p>
+      </details>
+      <details>
+        <summary>Türkçe karakter ve İ/ı sorunlarına karşı ne yapıyorsunuz?</summary>
+        <p>QA denetimi Türkçe karakter uyarısı verir. Oyunda kodun büyük/küçük harf karşılaştırmalarını ise <code>ToLowerInvariant()</code> ile yapmanızı öneririz; rehberde bu konu ayrıntılı anlatılır.</p>
+      </details>
+      <details>
+        <summary>Telif ve izin konusu?</summary>
+        <p>Yalnızca kendi oyunlarınızda veya yazılı izin aldığınız içeriklerde kullanın. Sorumluluk kullanıcıya aittir; araç "olduğu gibi" sunulur.</p>
+      </details>
+    </div>
+  </section>
+
+  <!-- ============ CTA ============ -->
+  <section class="cta-band wrap">
+    <div>
+      <h2>İlk satırınızı bugün çevirin.</h2>
+      <p>Kurulum yok. Bir CSV ve bir API anahtarı yeterli.</p>
+    </div>
+    <a class="btn btn-light lg" href="arac/">Aracı aç</a>
+  </section>
+
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-in">
+    <div>
+      <strong>AI Dil Ekleme</strong>
+      <p class="muted small">Unity oyunları için açık kaynak Türkçe lokalizasyon aracı.</p>
+    </div>
+    <div class="foot-links">
+      <a href="https://github.com/revan44555/Ai-dil-Ekleme" target="_blank" rel="noopener">GitHub</a>
+      <a href="#sss">SSS</a>
+    </div>
+    <p class="small muted legal">Yalnızca kendi oyunlarınızda veya yazılı izin aldığınız içeriklerde kullanın. Sorumluluk kullanıcıya aittir.</p>
+  </div>
+</footer>
+
+<script src="js/landing.js"></script>
+</body>
+</html>

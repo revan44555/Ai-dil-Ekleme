@@ -24,4 +24,4 @@ Kanıt uydurulmaz; görülemeyen kanıt "görülemedi" olarak raporlanır.
 - Site tamamen istemcili kalır; backend eklenmez.
 - Türkçe arayüz metinleri ve Türkçe commit mesajları.
 - Testler framework'süz Node (`node --test tests/*.test.js`) ve Python (`python3 tests/*_test.py`) ile koşulur.
-- `index.html` gövdesi, JS referansları ve stylesheet bağlantısı `tests/dom.test.js` ile korunur; ID eklerken iki tarafı da güncelle.
+- Çeviri aracının sayfası `arac/index.html`; gövdesi, JS referansları ve stylesheet bağlantısı `tests/dom.test.js` ile korunur. Ana sayfa (`index.html`, landing) `tests/landing.test.js` ile korunur. ID eklerken iki tarafı da güncelle.

@@ -132,7 +132,7 @@ Bu depo tamamen statiktir (backend yok):
 
 ## Yerel çalıştırma
 
-Sunucu gerekmez; `index.html` dosyasını tarayıcıda açmanız yeterli.
+Sunucu gerekmez; ana sayfa için `index.html`, çeviri aracı için `arac/index.html` dosyasını tarayıcıda açmanız yeterli.
 
 ```bash
 # isteğe bağlı: yerel sunucu
@@ -150,7 +150,8 @@ node tests/suffix.test.js      # ek uyumu motoru (36 test)
 node tests/translate.test.js   # model listesi + AI metin sınıflandırması
 node tests/session.test.js     # oturum kalıcılığı (8 test)
 node tests/utils.test.js       # yer tutucu kilidi + robot URL'leri (9 test)
-node --test tests/dom.test.js  # index.html ↔ JS DOM bağlantısı (5 test)
+node --test tests/dom.test.js  # arac/index.html ↔ JS DOM bağlantısı (5 test)
+node --test tests/landing.test.js  # ana sayfa (index.html) ↔ landing bağlantıları (4 test)
 python3 tests/tools_test.py    # APK/UnityPy/AI sınıflandırma CLI testleri
 python3 tests/actions_test.py  # Actions çeviri betiği (19 test)
 python3 tests/build_apk_test.py # uçtan uca APK hattı: sök→çevir→paketle→imzala (9 test)

@@ -1,4 +1,4 @@
-/* index.html DOM bağlantı testi: node --test tests/dom.test.js
+/* Çeviri aracı DOM bağlantı testi (arac/index.html): node --test tests/dom.test.js
    JS dosyalarının referans verdiği statik ID'ler ve data-goto hedeflerinin
    index.html'de gerçekten var olduğunu doğrular. DOM regressyonlarını
    (ör. index.html gövdesinin yanlışlıkla silinmesi) CI'da yakalar. */
@@ -8,7 +8,8 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const ROOT = path.join(__dirname, "..");
-const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf-8");
+const TOOL_PAGE = "arac/index.html";
+const html = fs.readFileSync(path.join(ROOT, TOOL_PAGE), "utf-8");
 
 function read(p) {
   return fs.readFileSync(path.join(ROOT, p), "utf-8");
@@ -16,7 +17,7 @@ function read(p) {
 
 const UI_SCRIPTS = ["js/app.js", "js/site.js", "apk-inspector.js"];
 
-test("index.html gövdesi boş değil ve temel yapı yerinde", () => {
+test("arac/index.html gövdesi boş değil ve temel yapı yerinde", () => {
   const main = html.match(/<main id="main"[^>]*>([\s\S]*?)<\/main>/);
   assert.ok(main, "<main id=\"main\"> bulunamadı");
   assert.ok(main[1].trim().length > 1000, "<main> içeriği boş görünüyor");
@@ -27,14 +28,14 @@ test("index.html gövdesi boş değil ve temel yapı yerinde", () => {
   assert.ok(html.includes("site-footer"), "alt bilgi eksik");
 });
 
-test("css/style.html bağlantısı var ve boş <style> bloğu yok", () => {
-  assert.ok(/<link rel="stylesheet" href="css\/style\.css">/.test(html),
-    "css/style.css <link> etiketi eksik — stiller yüklenmez");
+test("css/style.css bağlantısı var ve boş <style> bloğu yok", () => {
+  assert.ok(/<link rel="stylesheet" href="\.\.\/css\/style\.css">/.test(html),
+    "../css/style.css <link> etiketi eksik — stiller yüklenmez");
   assert.ok(!/<style>\s*<\/style>/.test(html), "boş <style> bloğu duruyor");
   assert.ok(fs.existsSync(path.join(ROOT, "css", "style.css")), "css/style.css dosyası yok");
 });
 
-test("JS dosyalarındaki statik ID referansları index.html'de mevcut", () => {
+test("JS dosyalarındaki statik ID referansları arac/index.html'de mevcut", () => {
   const htmlIds = new Set([...html.matchAll(/id="([^"]+)"/g)].map((m) => m[1]));
   const missing = [];
   for (const file of UI_SCRIPTS) {
@@ -63,7 +64,7 @@ test("uygulama script'leri ve JSZip sırayla yüklendi", () => {
     "js/session.js", "js/cache.js", "js/app.js", "js/site.js", "apk-inspector.js"];
   let last = -1;
   for (const src of order) {
-    const at = html.indexOf('<script src="' + src + '">');
+    const at = html.indexOf('<script src="../' + src + '">');
     assert.ok(at !== -1, "script etiketi eksik: " + src);
     assert.ok(at > last, "script sırası bozuk: " + src);
     last = at;
