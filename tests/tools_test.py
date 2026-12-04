@@ -594,6 +594,50 @@ def test_unity_textasset_extract_uses_nested_apk_member_path():
 
 
 
+
+def test_unitypy_apk_extract_retains_actual_archive_member_path():
+    from types import SimpleNamespace
+
+    parsed = SimpleNamespace(m_Name="dialogue.txt", m_Script="Welcome home")
+    obj = SimpleNamespace(
+        type=SimpleNamespace(name="TextAsset"),
+        path_id=900,
+        assets_file=SimpleNamespace(name="opaque-bytes-stream"),
+        peek_name=lambda: "dialogue.txt",
+        parse_as_object=lambda: parsed,
+    )
+    root_env = SimpleNamespace(objects=[], files={})
+    nested_env = SimpleNamespace(objects=[obj], files={})
+
+    old_module = sys.modules.get("UnityPy")
+    sys.modules["UnityPy"] = SimpleNamespace(
+        load=lambda value: root_env if isinstance(value, str) else nested_env
+    )
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            apk = Path(tmp) / "test.apk"
+            with __import__("zipfile").ZipFile(apk, "w") as archive:
+                archive.writestr("assets/bin/Data/sharedassets0.assets", b"fake-unity")
+            collector = U.CandidateCollector()
+            stats = {
+                "heuristic_files": 0, "scanned_bytes": 0, "skipped_large": 0,
+                "read_errors": 0, "unitypy_objects": 0, "unitypy_errors": 0,
+            }
+            U.extract_with_unitypy(apk, collector, stats)
+            assert len(collector.rows) == 1
+            row = collector.rows[0]
+            assert row["source_path"] == "sharedassets0.assets"
+            assert row["container_path"] == "assets/bin/Data/sharedassets0.assets"
+            assert row["object_id"] == "900"
+            assert stats["unitypy_nested_files"] == 1
+    finally:
+        if old_module is None:
+            sys.modules.pop("UnityPy", None)
+        else:
+            sys.modules["UnityPy"] = old_module
+
+
+
 ok("Unity TextAsset JSON geri yazımı", test_unity_textasset_json_writeback)
 ok("Unity TextAsset kaynak uyuşmazlığında yazmayı durdurur", test_unity_textasset_writeback_rejects_stale_source_without_output)
 ok("Unity TextAsset TXT satır geri yazımı", test_unity_textasset_plain_text_line_writeback)
@@ -602,6 +646,7 @@ ok("Unity APK dosya yolu ile TextAsset eşleştirme", test_unity_textasset_patch
 ok("Unity CSV path traversal koruması", test_unity_textasset_patch_rejects_path_traversal)
 ok("UnityPy kaynak yolu ZIP→apktool eşleşmesi", test_unity_textasset_writeback_matches_extracted_zip_path)
 ok("Unity iç içe .assets dosya yolu metadata koruması", test_unity_textasset_extract_uses_nested_apk_member_path)
+ok("Unity APK ZIP üyesi yolu geri yazma için korunur", test_unitypy_apk_extract_retains_actual_archive_member_path)
 
 ok("Unity APK taramasında gerçek ZIP üye yolu korunur", test_unitypy_apk_nested_asset_keeps_real_container_path)
 
