@@ -73,6 +73,104 @@ def parse_strings_xml(path: Path) -> dict[str, tuple[str, bool]]:
     return out
 
 
+
+def _resource_translatable(element: ET.Element, parent: ET.Element | None = None) -> bool:
+    """Kaynağın kendisi veya üst kaynağı çevrilemez olarak işaretliyse False."""
+    for node in (element, parent):
+        if node is None:
+            continue
+        value = node.get(f"{{{ANDROID_NS}}}translatable", node.get("translatable", "true"))
+        if value.lower() == "false":
+            return False
+    return True
+
+
+def _android_value(element: ET.Element) -> str:
+    value = android_unescape("".join(element.itertext()))
+    if len(value) >= 2 and value.startswith('"') and value.endswith('"'):
+        value = value[1:-1]
+    return value
+
+
+def parse_android_resources(path: Path) -> tuple[dict[str, tuple[str, bool]], dict[str, tuple[str, str, str]]]:
+    """Android string, string-array ve plurals kaynaklarını kararlı CSV anahtarlarıyla okur.
+
+    Anahtarlar: string:name, string-array:name:index, plurals:name:quantity.
+    İkinci dönüş değeri anahtar → (tür, kaynak adı, öğe kimliği) metaverisidir.
+    """
+    root = ET.parse(path).getroot()
+    values: dict[str, tuple[str, bool]] = {}
+    metadata: dict[str, tuple[str, str, str]] = {}
+    for element in list(root):
+        kind = element.tag.rsplit("}", 1)[-1]
+        name = element.get("name")
+        if not name:
+            continue
+        if kind == "string":
+            key = f"string:{name}"
+            values[key] = (_android_value(element), _resource_translatable(element))
+            metadata[key] = (kind, name, "")
+        elif kind == "string-array":
+            for index, item in enumerate(element.findall("item")):
+                key = f"string-array:{name}:{index}"
+                values[key] = (_android_value(item), _resource_translatable(item, element))
+                metadata[key] = (kind, name, str(index))
+        elif kind == "plurals":
+            for item in element.findall("item"):
+                quantity = item.get("quantity")
+                if not quantity:
+                    continue
+                key = f"plurals:{name}:{quantity}"
+                values[key] = (_android_value(item), _resource_translatable(item, element))
+                metadata[key] = (kind, name, quantity)
+    return values, metadata
+
+
+def write_android_resources(
+    path: Path,
+    translations: dict[str, str],
+    metadata: dict[str, tuple[str, str, str]],
+    header_comment: str = "",
+) -> None:
+    """Türü ve kimliği koruyarak values-xx/strings.xml oluşturur."""
+    grouped: dict[tuple[str, str], list[tuple[str, str, str]]] = {}
+    for key, (kind, name, item_id) in metadata.items():
+        value = translations.get(key)
+        if value is None or value == "":
+            continue
+        grouped.setdefault((kind, name), []).append((item_id, key, value))
+
+    lines = ['<?xml version="1.0" encoding="utf-8"?>']
+    if header_comment:
+        lines.append("<!-- " + header_comment.replace("--", "- -") + " -->")
+    lines.append("<resources>")
+    for (kind, name), items in sorted(grouped.items()):
+        attr = f'name="{name}"'
+        if kind == "string":
+            _, _, value = items[0]
+            lines.append(f"    <string {attr}>{android_escape(value)}</string>")
+        elif kind == "string-array":
+            lines.append(f"    <string-array {attr}>")
+            for item_id, _, value in sorted(items, key=lambda item: int(item[0])):
+                lines.append(f"        <item>{android_escape(value)}</item>")
+            lines.append("    </string-array>")
+        elif kind == "plurals":
+            lines.append(f"    <plurals {attr}>")
+            for quantity, _, value in sorted(items, key=lambda item: item[0]):
+                lines.append(f'        <item quantity="{quantity}">{android_escape(value)}</item>')
+            lines.append("    </plurals>")
+    lines.append("</resources>")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("\\n".join(lines) + "\\n", encoding="utf-8")
+
+
+def merge_resource_translations(
+    existing: dict[str, str], incoming: dict[str, str]
+) -> dict[str, str]:
+    """Gelen dolu çevirileri uygular; mevcut hedef dil kayıtlarını korur."""
+    return merge_translations(existing, incoming)
+
+
 def write_strings_xml(path: Path, translations: dict[str, str], header_comment: str = "") -> None:
     lines = ['<?xml version="1.0" encoding="utf-8"?>']
     if header_comment:
@@ -121,15 +219,16 @@ def cmd_extract(args: argparse.Namespace) -> None:
     if not strings_xml.exists():
         sys.exit("Hata: res/values/strings.xml bulunamadı; metinler muhtemelen oyun veri dosyalarında.")
     print("[2/3] strings.xml okunuyor")
-    strings = parse_strings_xml(strings_xml)
-    translatable = {k: v for k, v in strings.items() if v[1]}
+    resources, _metadata = parse_android_resources(strings_xml)
+    translatable = {k: v for k, v in resources.items() if v[1] and v[0]}
     out_path = Path(args.out)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
     with out_path.open("w", newline="", encoding="utf-8") as fh:
         writer = csv.writer(fh)
         writer.writerow(["key", "source", "tr"])
         for key in sorted(translatable):
             writer.writerow([key, translatable[key][0], ""])
-    print(f"[3/3] {len(translatable)} metin → {out_path}")
+    print(f"[3/3] {len(translatable)} metin (string/array/plurals) → {out_path}")
     print("Sonraki adım: bu CSV'yi web aracına yükleyip 'tr' sütununu doldurun, sonra:")
     print(f"  python3 tools/apk_strings.py inject {out_dir} -i {out_path}-tr.csv --build {apk.stem}-tr.apk")
 
@@ -137,10 +236,17 @@ def cmd_extract(args: argparse.Namespace) -> None:
 def cmd_inject(args: argparse.Namespace) -> None:
     src_dir = Path(args.dir)
     values_tr = src_dir / "res" / TR_DIR
+    source_xml = src_dir / "res" / "values" / "strings.xml"
+    if not source_xml.exists():
+        sys.exit(f"Hata: {source_xml} bulunamadı.")
+    _source_values, metadata = parse_android_resources(source_xml)
+
+    target = values_tr / "strings.xml"
     existing: dict[str, str] = {}
-    if (values_tr / "strings.xml").exists():
-        for key, (value, _) in parse_strings_xml(values_tr / "strings.xml").items():
-            existing[key] = value
+    if target.exists():
+        old_values, old_metadata = parse_android_resources(target)
+        existing = {key: value for key, (value, _translatable) in old_values.items()}
+        metadata.update(old_metadata)
         print(f"Mevcut values-tr/strings.xml bulundu: {len(existing)} kayıt korunacak")
 
     incoming: dict[str, str] = {}
@@ -152,13 +258,21 @@ def cmd_inject(args: argparse.Namespace) -> None:
         if not tr_col:
             sys.exit("Hata: CSV'de Türkçe sütun ('tr' veya 'target') yok.")
         for row in reader:
-            if row.get(tr_col, "").strip():
-                incoming[row["key"]] = row[tr_col]
-    print(f"CSV'den {len(incoming)} çeviri okundu")
+            key = (row.get("key") or "").strip()
+            translated = row.get(tr_col, "")
+            if not key or not translated.strip():
+                continue
+            # Eski CSV'lerde string kaynakları yalnızca kaynak adıyla yazılıyordu.
+            if key not in metadata and f"string:{key}" in metadata:
+                key = f"string:{key}"
+            if key in metadata:
+                incoming[key] = translated
+            else:
+                print(f"Uyarı: kaynakta bulunmayan anahtar atlandı: {key}")
 
-    merged = merge_translations(existing, incoming)
-    target = values_tr / "strings.xml"
-    write_strings_xml(target, merged, header_comment="AI Dil Ekleme ile üretildi")
+    print(f"CSV'den {len(incoming)} geçerli çeviri okundu")
+    merged = merge_resource_translations(existing, incoming)
+    write_android_resources(target, merged, metadata, header_comment="AI Dil Ekleme ile üretildi")
     print(f"{len(merged)} kayıt → {target}")
 
     if args.build:
