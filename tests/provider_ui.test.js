@@ -18,12 +18,12 @@ test("nvidia-worker sağlayıcısı proxy kullanır ve X-Upstream başlığını
   assert.equal(h.Authorization, "Bearer sifre");
 });
 
-test("nvidia-worker önerilen modelleri Worker'ın izinli NVIDIA listesiyle aynıdır", () => {
+test("Worker varsayılan NVIDIA modelleri, sitedeki önerilen listenin alt kümesidir", () => {
   const worker = read("worker/index.js");
   const m = worker.match(/NVIDIA_DEFAULT_MODELS = \[([\s\S]*?)\];/);
   assert.ok(m, "worker NVIDIA_DEFAULT_MODELS bulunmalı");
   const workerModels = [...m[1].matchAll(/"([^"]+)"/g)].map((x) => x[1]);
-  assert.deepEqual(T.PROVIDERS["nvidia-worker"].suggestedModels, workerModels);
+  for (const id of workerModels) assert.ok(T.PROVIDERS["nvidia-worker"].suggestedModels.includes(id), id + " önerilenlerde olmalı");
   assert.ok(workerModels.includes(T.PROVIDERS["nvidia-worker"].defaultModel));
 });
 

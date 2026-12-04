@@ -24,10 +24,12 @@
       needsProxy: true,
       modelsUrl: null,
       defaultModel: "nvidia/riva-translate-4b-instruct-v2",
-      // Worker varsayılanıyla aynı olmalı (worker/index.js NVIDIA_DEFAULT_MODELS); tests/translate.test.js denetler.
+      // Worker varsayılanı (worker/index.js NVIDIA_DEFAULT_MODELS) bu listenin alt kümesi olmalı; tests/provider_ui.test.js denetler.
+      // minimax: Worker'da NVIDIA_MODELS ile izin verilirse çalışır, varsayılanda yoktur.
       suggestedModels: [
         "nvidia/riva-translate-4b-instruct-v2",
-        "nvidia/nemotron-3.5-lightning-30b-a3b"
+        "nvidia/nemotron-3.5-lightning-30b-a3b",
+        "minimaxai/minimax-m3.1-flash"
       ],
       buildHeaders: (key) => ({ "Authorization": "Bearer " + key, "X-Upstream": "nvidia" })
     },
