@@ -337,27 +337,21 @@ def extract_with_unitypy(path: Path, collector: CandidateCollector, stats: dict[
     except ImportError as exc:
         raise RuntimeError("UnityPy kurulu değil. requirements-unity.txt dosyasını kurun.") from exc
 
-    root_env = UnityPy.load(str(path))
-    _try_attach_typetree_generator(root_env, path, stats)
-    stats["unitypy_objects"] = 0
-    stats["unitypy_errors"] = 0
-    stats["unitypy_nested_files"] = 0
-    is_archive = path.suffix.lower() in {".apk", ".zip", ".obb"}
-    # APK kök Environment'ı aynı SerializedFile nesnelerini iç dosya taramasında da
-    # gösterebilir. Çift CSV kaydı/iki kez geri yazma riskini önlemek için arşivlerde
-    # yalnızca gerçek ZIP üye yollarını kullan.
-    if not is_archive:
-        _extract_unity_environment(root_env, path.name, collector, stats)
-    stats["unity_version"] = _get_unity_version(root_env)
-    stats["unitypy_files"] = len(getattr(root_env, "files", {}) or {})
+    # Root APK/ZIP loading supplies game assemblies for TypeTree generation. For writable
+    # candidates, inspect each actual archive member separately so CSV keeps the real
+    # container path and can later map it back to apktool's decoded tree.
+    if path.suffix.lower() in {".apk", ".zip", ".obb"}:
+        root_env = UnityPy.load(str(path))
+        _try_attach_typetree_generator(root_env, path, stats)
+        root_generator = getattr(root_env, "typetree_generator", None)
+        stats["unitypy_objects"] = 0
+        stats["unitypy_errors"] = 0
+        stats["unitypy_nested_files"] = 0
+        stats["unitypy_files"] = len(getattr(root_env, "files", {}) or {})
+        stats["unity_version"] = _get_unity_version(root_env)
 
-    # APK bir ZIP kapsayıcısıdır; .assets/.bundle dosyalarını gerçek ZIP yollarıyla yükle.
-    if not is_archive or len(collector.rows) >= collector.limit:
-        return
-    nested_suffixes = {".assets", ".bundle", ".unity3d"}
-    nested_total = 0
-    root_generator = getattr(root_env, "typetree_generator", None)
-    try:
+        nested_suffixes = {".assets", ".bundle", ".unity3d"}
+        nested_total = 0
         with zipfile.ZipFile(path) as archive:
             for info in archive.infolist():
                 if info.is_dir() or Path(info.filename.lower()).suffix not in nested_suffixes:
@@ -380,8 +374,16 @@ def extract_with_unitypy(path: Path, collector: CandidateCollector, stats: dict[
                     stats["unitypy_errors"] += 1
                 if len(collector.rows) >= collector.limit:
                     break
-    except (OSError, zipfile.BadZipFile):
-        pass
+        return
+
+    root_env = UnityPy.load(str(path))
+    _try_attach_typetree_generator(root_env, path, stats)
+    stats["unitypy_objects"] = 0
+    stats["unitypy_errors"] = 0
+    stats["unitypy_nested_files"] = 0
+    _extract_unity_environment(root_env, path.name, collector, stats)
+    stats["unity_version"] = _get_unity_version(root_env)
+    stats["unitypy_files"] = len(getattr(root_env, "files", {}) or {})
 
 
 
