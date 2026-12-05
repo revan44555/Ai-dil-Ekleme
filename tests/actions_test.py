@@ -362,11 +362,27 @@ def test_looks_like_header_veri_satiri():
     assert T.looks_like_header(["tr", "elma"]) is False          # veri satırı
     assert T.looks_like_header(["source"]) is True               # tek sütunlu başlık
 
+def test_unlock_ters_egik_cizgi_korunur():
+    """Esnek yoldan geri konan kilit ters eğik çizgi içeriyorsa (\\n, Windows yolu) yorumlanmamalı."""
+    locks = ["\\n", "C:\\new\\table"]
+    out = T.unlock_placeholders("Satır @@ L 0 @@ ve yol @@ L 1 @@ sonu", locks)
+    assert "\n" not in out, "gerçek satır sonu üretildi"
+    assert out == "Satır \\n ve yol C:\\new\\table sonu", repr(out)
+
+
+def test_json_dizisi_sonrasi_aciklama_parantezi():
+    """Model JSON'dan sonra köşeli parantezli açıklama eklerse ilk geçerli dizi alınmalı."""
+    raw = '[{"i": 0, "t": "Merhaba"}]\nNot: bu çeviri [serbest] yapıldı.'
+    assert T.extract_json_array(raw) == [{"i": 0, "t": "Merhaba"}]
+
+
 
 ok("esnek kilit çözme sıradan l0'ı bozmaz", test_unlock_siradan_l0_bozmaz)
 ok("başlık algılama veri satırını yutmaz", test_looks_like_header_veri_satiri)
 
 ok("düşünme bloğu atılır (GLM tipi modeller)", test_strip_reasoning)
 ok("düşünme bloğundaki köşeli parantez JSON'u bozmaz", test_json_array_dusunme_blogu_parantezi_bozmaz)
+ok("esnek kilit çözmede ters eğik çizgi korunur", test_unlock_ters_egik_cizgi_korunur)
+ok("JSON sonrası köşeli parantezli not diziyi bozmaz", test_json_dizisi_sonrasi_aciklama_parantezi)
 
 print(f"\n{passed} test geçti.")

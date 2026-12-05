@@ -409,3 +409,52 @@ test("extractJsonArray: düşünme bloğundaki köşeli parantez JSON'u bozmaz",
 test("extractJsonArray: yalnızca düşünce varsa anlaşılır hata verir", () => {
   assert.throws(() => T.extractJsonArray("<think>[1]"), /JSON dizisi bulunamadı/);
 });
+
+
+test("Riva modeli düz metin + 'en-tr' sistem mesajıyla çağrılır (JSON görev prompt'u gitmez)", async () => {
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (url, opts) => {
+    const body = JSON.parse(opts.body);
+    calls.push(body);
+    const text = body.messages[1].content;
+    return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: text.replace("Hello", "Merhaba") } }] }) };
+  };
+  try {
+    const out = await T.translateBatch(
+      [{ i: 0, text: "Hello {player}" }, { i: 1, text: "Hello %s" }],
+      { provider: "nvidia", model: "nvidia/riva-translate-4b-instruct-v2", apiKey: "k", tone: "x", glossary: "a=b" }
+    );
+    assert.equal(calls.length, 2, "her satır ayrı istek olmalı");
+    for (const c of calls) {
+      assert.equal(c.messages[0].content, "en-tr");
+      assert.ok(!/translate_to_turkish/.test(c.messages[1].content), "JSON görev prompt'u gönderilmemeli");
+    }
+    assert.equal(out[0].translated, "Merhaba {player}");
+    assert.equal(out[1].translated, "Merhaba %s");
+    assert.deepEqual(out[0].warnings, []);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("Riva dışı modeller JSON görev prompt'unu kullanmaya devam eder", async () => {
+  const originalFetch = globalThis.fetch;
+  let sent = null;
+  globalThis.fetch = async (url, opts) => {
+    sent = JSON.parse(opts.body);
+    return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: '[{"i":0,"t":"Selam"}]' } }] }) };
+  };
+  try {
+    const out = await T.translateBatch([{ i: 0, text: "Hi" }], { provider: "mistral", model: "mistral-small-latest", apiKey: "k" });
+    assert.match(sent.messages[1].content, /translate_to_turkish/);
+    assert.equal(out[0].translated, "Selam");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("extractJsonArray JSON sonrası köşeli parantezli notu ve dize içi ']' karakterini aşar", () => {
+  const arr = T.extractJsonArray('```json\n[{"i":0,"t":"a ] b"}]\n```\nNot: [serbest] yapıldı');
+  assert.deepEqual(arr, [{ i: 0, t: "a ] b" }]);
+});

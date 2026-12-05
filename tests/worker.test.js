@@ -189,3 +189,33 @@ test("CORS izin başlıkları X-Upstream'i kabul eder (tarayıcı ön kontrolü)
   const res = await fetch(req("OPTIONS", { Origin: GOOD_ORIGIN }), ENV);
   assert.match(res.headers.get("Access-Control-Allow-Headers"), /X-Upstream/);
 });
+
+
+test("iletilen gövde temizlenir: max_tokens üst sınırı uygulanır, stream/tools atılır", async () => {
+  const fetch = await handler();
+  const original = globalThis.fetch;
+  let sent = null;
+  globalThis.fetch = async (url, opts) => { sent = JSON.parse(opts.body); return new Response("{}", { status: 200 }); };
+  try {
+    const body = JSON.stringify({
+      model: "@cf/google/gemma-4-26b-a4b-it", messages: [{ role: "user", content: "x" }],
+      max_tokens: 999999, stream: true, tools: [{ type: "function" }], n: 50, temperature: 0.3
+    });
+    const res = await fetch(req("POST", { Origin: GOOD_ORIGIN, Authorization: "Bearer site-sifresi-123" }, body), ENV);
+    assert.equal(res.status, 200);
+    assert.equal(sent.max_tokens, 4096);
+    assert.equal(sent.temperature, 0.3);
+    assert.equal("stream" in sent, false);
+    assert.equal("tools" in sent, false);
+    assert.equal("n" in sent, false);
+  } finally { globalThis.fetch = original; }
+});
+
+test("messages dizisi olmayan veya aşırı büyük gövde reddedilir", async () => {
+  const fetch = await handler();
+  const bad = await fetch(req("POST", { Origin: GOOD_ORIGIN, Authorization: "Bearer site-sifresi-123" }, JSON.stringify({ model: "x" })), ENV);
+  assert.equal(bad.status, 400);
+  const big = JSON.stringify({ model: "@cf/google/gemma-4-26b-a4b-it", messages: [{ role: "user", content: "a".repeat(300 * 1024) }] });
+  const res = await fetch(req("POST", { Origin: GOOD_ORIGIN, Authorization: "Bearer site-sifresi-123" }, big), ENV);
+  assert.equal(res.status, 413);
+});
