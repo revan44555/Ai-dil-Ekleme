@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   apk-round-trip:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:
       - name: Checkout
@@ -42,6 +42,13 @@ jobs:
           echo "$ANDROID_HOME/build-tools/35.0.0" >> "$GITHUB_PATH"
           export PATH="$ANDROID_HOME/build-tools/35.0.0:$PATH"
           apksigner version
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
 
       - name: Install pinned Apktool
         run: |
@@ -75,6 +82,7 @@ jobs:
         with:
           api-level: 35
           emulator-boot-timeout: 900
+          disable-linux-hardware-acceleration: false
           target: google_apis
           arch: x86_64
           profile: pixel_2
