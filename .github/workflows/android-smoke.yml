@@ -94,13 +94,4 @@ jobs:
             adb install -r "$APK_PATH"
             adb logcat -c
             adb shell am start -W -n org.example.aidesmoke/.MainActivity
-            for attempt in $(seq 1 30); do
-              if adb logcat -d -s AIDE_SMOKE:I | grep -Fq "$EXPECTED"; then
-                echo "PASS: translated Android resources were loaded by the installed app"
-                exit 0
-              fi
-              sleep 1
-            done
-            adb logcat -d -s AIDE_SMOKE:I
-            echo "FAIL: installed app did not load all Turkish string/array/plural resources"
-            exit 1
+            for attempt in $(seq 1 30); do if adb logcat -d -s AIDE_SMOKE:I | grep -Fq "$EXPECTED"; then echo "PASS: translated Android resources were loaded by the installed app"; exit 0; fi; sleep 1; done; adb logcat -d -s AIDE_SMOKE:I; echo "FAIL: installed app did not load all Turkish string/array/plural resources"; exit 1
