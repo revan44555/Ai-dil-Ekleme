@@ -18,7 +18,7 @@
   function markCurrent() {
     var active = document.querySelector(".tab-panel.active");
     var name = active ? active.id.replace("tab-", "") : "";
-    document.querySelectorAll(".drawer-link").forEach(function (b) {
+    document.querySelectorAll(".drawer-link, .top-nav-link").forEach(function (b) {
       if (b.dataset.page === name) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
     });
     if (settingsBtn) {
@@ -67,17 +67,25 @@
   document.querySelectorAll(".tab-panel").forEach(function (p) { obs.observe(p, { attributes: true, attributeFilter: ["class"] }); });
   markCurrent();
 
+  /* Ayarlar içi hızlı gezinme: [data-scroll="id"] → bölüme kaydır (details ise aç) */
+  document.querySelectorAll("[data-scroll]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var t = document.getElementById(b.dataset.scroll);
+      if (!t) return;
+      if (t.tagName === "DETAILS") t.open = true;
+      t.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+    });
+  });
+
   /* Ayarlar düğmesi bir menü açıkken de çalışsın: önce menüyü kapat */
   settingsBtn.addEventListener("click", function () { closeMenu(false); });
-  document.querySelectorAll(".brand, .legal-popup [data-goto], .site-footer [data-goto], main [data-goto]").forEach(function (el) {
+  document.querySelectorAll(".brand, .top-nav [data-goto], .legal-popup [data-goto], .site-footer [data-goto], main [data-goto]").forEach(function (el) {
     el.addEventListener("click", function () { closeMenu(false); });
   });
 
   /* ---------- Tema ---------- */
   function applyTheme(choice) {
-    if (choice === "light" || choice === "dark") root.setAttribute("data-theme", choice);
-    else { root.removeAttribute("data-theme"); choice = "system"; }
-    try { if (choice === "system") localStorage.removeItem("aide-theme"); else localStorage.setItem("aide-theme", choice); } catch (e) { /* özel mod */ }
+    choice = window.AideTheme ? window.AideTheme.set(choice) : "system";
     document.querySelectorAll("[data-theme-choice]").forEach(function (b) {
       b.setAttribute("aria-checked", b.dataset.themeChoice === choice ? "true" : "false");
     });
@@ -85,9 +93,7 @@
   document.querySelectorAll("[data-theme-choice]").forEach(function (b) {
     b.addEventListener("click", function () { applyTheme(b.dataset.themeChoice); });
   });
-  var saved = null;
-  try { saved = localStorage.getItem("aide-theme"); } catch (e) { /* yok say */ }
-  applyTheme(saved === "light" || saved === "dark" ? saved : "system");
+  applyTheme(window.AideTheme ? window.AideTheme.mode : "system");
 
   /* Esc, menü kapalıyken de tema/ayar için bir şey yapmaz; yalnızca menüyü kapatır */
 })();

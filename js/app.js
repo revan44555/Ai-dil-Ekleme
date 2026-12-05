@@ -38,6 +38,19 @@
     catch (e) { return null; }
   }
 
+  /* ---------- Bildirim (notify() yerine): sayfa içinde, ekran okuyucuya duyurulan, kapatılabilir ---------- */
+  let noticeTimer = null;
+  function notify(message, kind) {
+    const box = $("#app-notice");
+    if (!box) { logMsg(kind === "info" ? "info" : "err", message); return; }
+    $("#app-notice-text").textContent = message;
+    box.classList.toggle("is-info", kind === "info");
+    box.classList.remove("hidden");
+    if (noticeTimer) clearTimeout(noticeTimer);
+    noticeTimer = setTimeout(() => box.classList.add("hidden"), 12000);
+  }
+  $("#app-notice-close").addEventListener("click", () => $("#app-notice").classList.add("hidden"));
+
   /* ---------- Sekmeler ---------- */
   document.querySelectorAll(".tab-btn").forEach((btn) => {
     btn.addEventListener("click", () => showTab(btn.dataset.tab));
@@ -52,24 +65,21 @@
     window.scrollTo({ top: 0 });
   }
 
-  /* ---------- Yasal uyarı pop-up + Ayarlar düğmesi ---------- */
+  /* ---------- Yasal uyarı (bir kez; "Anladım" ile kalıcı kapanır) ---------- */
+  const LEGAL_ACK_KEY = "aide-legal-ack";
   const legalPopup = $("#legal-popup");
-  let legalTimer = null;
-  function showLegalPopup(autoHide) {
-    if (!legalPopup) return;
-    legalPopup.classList.remove("hidden");
-    if (legalTimer) { clearTimeout(legalTimer); legalTimer = null; }
-    if (autoHide) legalTimer = setTimeout(hideLegalPopup, 8000);
+  function legalAcknowledged() {
+    try { return localStorage.getItem(LEGAL_ACK_KEY) === "1"; } catch (e) { return false; }
   }
-  function hideLegalPopup() {
+  function hideLegalPopup(remember) {
     if (!legalPopup) return;
     legalPopup.classList.add("hidden");
-    if (legalTimer) { clearTimeout(legalTimer); legalTimer = null; }
+    if (remember === true) { try { localStorage.setItem(LEGAL_ACK_KEY, "1"); } catch (e) { void e; } }
   }
   if (legalPopup) {
-    $("#legal-close").addEventListener("click", hideLegalPopup);
-    legalPopup.querySelectorAll("[data-goto]").forEach((el) => el.addEventListener("click", hideLegalPopup));
-    setTimeout(() => showLegalPopup(true), 700);
+    $("#legal-close").addEventListener("click", () => hideLegalPopup(true));
+    legalPopup.querySelectorAll("[data-goto]").forEach((el) => el.addEventListener("click", () => hideLegalPopup(false)));
+    if (!legalAcknowledged()) legalPopup.classList.remove("hidden");
   }
 
   const btnSettings = $("#btn-settings");
@@ -301,6 +311,39 @@
     logMsg("info", "Oturum sıfırlandı — kayıtlı çalışma silindi.");
   });
 
+  /* ---------- Çeviri dosyası yükleme (CSV / XLIFF / PO) ---------- */
+  const DOC_MAX_BYTES = 20 * 1024 * 1024;
+  $("#doc-input").addEventListener("change", async (ev) => {
+    const file = ev.target.files && ev.target.files[0];
+    ev.target.value = "";
+    if (!file) return;
+    if (file.size > DOC_MAX_BYTES) { notify("Dosya çok büyük (20 MB sınırı). Metinleri daha küçük parçalara bölün."); return; }
+    if (state.doc && state.doc.entries.some((e) => e.target && String(e.target).trim())) {
+      if (!confirm("Mevcut çalışma (çeviriler dâhil) yeni dosyayla değiştirilsin mi?")) return;
+    }
+    let text;
+    try { text = await file.text(); } catch (err) { notify("Dosya okunamadı: " + err.message); return; }
+    try {
+      state.doc = Parsers.detectAndParse(file.name, text);
+    } catch (err) {
+      notify("Bu dosya ayrıştırılamadı: " + (err && err.message ? err.message : String(err)));
+      logMsg("err", "Dosya ayrıştırma hatası (" + file.name + "): " + (err && err.message ? err.message : String(err)));
+      return;
+    }
+    state.filename = file.name;
+    state.rawText = text;
+    resetRun();
+    setupColumns();
+    renderTable();
+    $("#table-wrap").classList.remove("hidden");
+    $("#file-info").classList.remove("hidden");
+    $("#file-info").textContent = file.name + " · " + state.doc.entries.length + " satır";
+    $("#doc-status").textContent = state.doc.entries.length + " satır yüklendi. Çeviriye başlamak için Ayarlar'dan sağlayıcıyı seçin ve Çevir'e basın.";
+    $("#btn-export").disabled = false;
+    logMsg("info", "Dosya yüklendi: " + file.name + " (" + state.doc.entries.length + " satır)");
+    scheduleSessionSave();
+  });
+
   /* ---------- CSV sütun seçimi ---------- */
   function setupColumns() {
     const doc = state.doc;
@@ -435,10 +478,10 @@
     const isRobot = p === "nvidia";
     const isWorker = p === "nvidia-worker" || p === "cloudflare";
     const labelsByProvider = {
-      "nvidia-worker": { key: "Worker şifresi (PROXY_KEY)", proxy: "NVIDIA Worker adresi" },
-      cloudflare: { key: "Worker şifresi (PROXY_KEY) veya API token", proxy: "Cloudflare proxy adresi (tarayıcıdan çağrı için önerilir)" }
+      "nvidia-worker": { key: "Proxy şifresi (PROXY_KEY)", proxy: "NVIDIA proxy (Worker) adresi" },
+      cloudflare: { key: "Proxy şifresi (PROXY_KEY) veya API token", proxy: "Cloudflare proxy adresi (tarayıcıdan çağrı için önerilir)" }
     };
-    const labels = labelsByProvider[p] || { key: "API anahtarı", proxy: "Worker adresi" };
+    const labels = labelsByProvider[p] || { key: "API anahtarı", proxy: "Proxy adresi" };
     $("#field-apikey").classList.toggle("hidden", isRobot);
     $("#key-note").classList.toggle("hidden", isRobot);
     $("#group-model").classList.toggle("hidden", isRobot);
@@ -466,7 +509,7 @@
 
   $("#btn-models").addEventListener("click", async () => {
     const apiKey = keyInput.value.trim();
-    if (!apiKey) { alert("Model listesini çekmek için API anahtarı gerekli."); keyInput.focus(); return; }
+    if (!apiKey) { notify("Model listesini çekmek için önce API anahtarınızı girin."); keyInput.focus(); return; }
     const btn = $("#btn-models");
     btn.disabled = true;
     try {
@@ -479,7 +522,7 @@
       $("#model-hint").textContent = ids.length + " model bulundu — listeden seçebilirsiniz.";
     } catch (err) {
       logMsg("err", "Model listesi alınamadı: " + (err && err.message ? err.message : String(err)));
-      alert("Model listesi alınamadı: " + err.message);
+      notify("Model listesi alınamadı: " + err.message);
     } finally {
       btn.disabled = false;
     }
@@ -525,12 +568,12 @@
     const provider = $("#provider").value;
 
     const apiKey = keyInput.value.trim();
-    if (!apiKey) { alert("API anahtarı gerekli."); keyInput.focus(); return; }
+    if (!apiKey) { notify("Çeviriye başlamak için Ayarlar'dan API anahtarınızı girin."); keyInput.focus(); return; }
     if (provider === "cloudflare" && !$("#cf-proxy").value.trim() && !/^[a-f0-9]{32}$/i.test($("#cf-account").value.trim())) {
-      alert("Cloudflare proxy adresi ya da Hesap ID'si (32 karakter) girilmeli."); $("#cf-proxy").focus(); return;
+      notify("Cloudflare proxy adresi ya da Hesap ID'si (32 karakter) girilmeli."); $("#cf-proxy").focus(); return;
     }
     if (provider === "nvidia-worker" && !$("#cf-proxy").value.trim()) {
-      alert("NVIDIA için Worker adresi girilmeli."); $("#cf-proxy").focus(); return;
+      notify("NVIDIA için proxy (Worker) adresini girin."); $("#cf-proxy").focus(); return;
     }
 
     // Zaten çevrilmiş satırları atla (boş hedefler çevrilir)
@@ -790,7 +833,7 @@
       const provider = $("#provider").value;
       const apiKey = keyInput.value.trim();
       if (provider === "nvidia") throw new Error("NVIDIA GitHub robotu APK analizi yapmaz. APK için \"NVIDIA — Cloudflare Worker üzerinden\" seçeneğini veya başka bir sağlayıcıyı seçin.");
-      if (!apiKey) throw new Error("AI analizi için API anahtarı gerekli. Ayarlar bölümünden anahtarınızı girin.");
+      if (!apiKey) throw new Error("AI analizi için Çeviriye başlamak için Ayarlar'dan API anahtarınızı girin. Ayarlar bölümünden anahtarınızı girin.");
 
       const opts = {
         provider,
@@ -1081,49 +1124,8 @@
     const file = $("#robot-file").files[0];
     $("#robot-file").value = "";
     if (!file) return;
-    if (!/\.csv$/i.test(file.name)) { alert("Robot şu an yalnızca CSV dosyalarını çevirir."); return; }
+    if (!/\.csv$/i.test(file.name)) { notify("GitHub robotu yalnızca .csv dosyalarını çevirir. Lütfen bir CSV seçin."); return; }
     startRobot(file.name);
-  });
-
-  /* ---------- Ara kayıt yükleme ----------
-     Daha önce indirilen ara kayıt CSV'si (dolu hedef sütunlu) kaldığı yerden devam ettirir.
-     Tarayıcıdaki önbelleğe bağlı değildir: dosya hangi cihazda/AI'da olursa olsun aynı sonucu verir. */
-  $("#btn-progress-load").addEventListener("click", () => {
-    if (state.running) { alert("Çeviri sürerken ara kayıt yüklenemez. Önce duraklatın."); return; }
-    $("#progress-file").click();
-  });
-  $("#progress-file").addEventListener("change", async () => {
-    const file = $("#progress-file").files[0];
-    $("#progress-file").value = "";
-    if (!file) return;
-    try {
-      const text = await file.text();
-      const doc = Parsers.detectAndParse(file.name, text);
-      state.doc = doc;
-      state.filename = file.name;
-      state.rawText = text;
-      setupColumns();
-      // Ara kayıt dosyaları "source"/"target" sütunlarını kullanır; genel "en/tr" varsayımını geçersiz kılın.
-      const hdr = doc.header.map((h) => String(h || "").trim().toLowerCase());
-      const si = hdr.indexOf("source"), ti = hdr.indexOf("target");
-      if (si >= 0) $("#source-col").value = String(si);
-      if (ti >= 0) $("#target-col").value = String(ti);
-      if (doc.kind === "csv") applyColumns();
-      renderTable();
-      state.doc.entries.forEach((e, i) => { if (e.target && e.target.trim()) setStatus(i, "ok", "tamam"); });
-      const filled = doc.entries.filter((e) => e.target && e.target.trim()).length;
-      $("#table-wrap").classList.remove("hidden");
-      $("#file-info").classList.remove("hidden");
-      $("#file-info").innerHTML =
-        "📄 <strong>" + Utils.escapeHtml(file.name) + "</strong> · " +
-        doc.kind.toUpperCase() + " · " + doc.entries.length + " satır · " + filled + " çevrili (ara kayıttan yüklendi)";
-      $("#btn-export").disabled = false;
-      $("#btn-export-report").disabled = filled === 0;
-      logMsg("info", "Ara kayıt yüklendi: " + file.name + " · " + doc.entries.length + " satır · " +
-        filled + " çevrili, " + (doc.entries.length - filled) + " satır kaldı.");
-    } catch (err) {
-      alert("Ara kayıt okunamadı: " + (err && err.message ? err.message : String(err)));
-    }
   });
 
   /* ---------- Dışa aktarma ---------- */

@@ -133,13 +133,42 @@
     return t.trim();
   }
 
+  /* İlk '[' ile son ']' arasını almak, model JSON'dan sonra köşeli parantezli not eklediğinde
+     bozulurdu. Bu yüzden her '[' konumundan, dengeli ']' bulunana kadar (dizeler ve kaçışlar
+     dikkate alınarak) ayrı ayrı denenir; ilk geçerli dizi döner. */
+  function balancedEnd(t, start) {
+    let depth = 0, inStr = false, esc = false;
+    for (let i = start; i < t.length; i++) {
+      const c = t[i];
+      if (inStr) {
+        if (esc) esc = false;
+        else if (c === "\\") esc = true;
+        else if (c === '"') inStr = false;
+        continue;
+      }
+      if (c === '"') inStr = true;
+      else if (c === "[") depth++;
+      else if (c === "]") { depth--; if (depth === 0) return i; }
+    }
+    return -1;
+  }
+
   function extractJsonArray(text) {
-    let t = stripReasoning(text);
-    t = t.replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/i, "");
-    const start = t.indexOf("[");
-    const end = t.lastIndexOf("]");
-    if (start === -1 || end === -1 || end <= start) throw new Error("Yanıtta JSON dizisi bulunamadı.");
-    return JSON.parse(t.slice(start, end + 1));
+    const t = stripReasoning(text).replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/i, "");
+    let lastErr = null;
+    let start = t.indexOf("[");
+    if (start === -1) throw new Error("Yanıtta JSON dizisi bulunamadı.");
+    while (start !== -1) {
+      const end = balancedEnd(t, start);
+      if (end !== -1) {
+        try {
+          const value = JSON.parse(t.slice(start, end + 1));
+          if (Array.isArray(value)) return value;
+        } catch (e) { lastErr = e; }
+      }
+      start = t.indexOf("[", start + 1);
+    }
+    throw new Error("Yanıttaki JSON dizisi ayrıştırılamadı" + (lastErr ? ": " + lastErr.message : "."));
   }
 
   // Ağ hatası = genelde CORS engeli (NVIDIA tarayıcıdan çağrıya izin vermez) veya çevrimdışı
@@ -270,8 +299,43 @@
       .sort();
   }
 
+  /* NVIDIA Riva saf çeviri modelidir: sistem mesajı dil çifti ("en-tr"), kullanıcı mesajı düz metin,
+     yanıt düz metindir. JSON görev prompt'u, sözlük veya ton bu modelde uygulanamaz (CI betiği
+     tools/actions_translate.py ile aynı davranış). Her satır ayrı istektir. */
+  function isRivaModel(model) { return /riva-translate/i.test(String(model || "")); }
+  const RIVA_SYSTEM = "en-tr";
+
+  async function translateBatchRiva(items, opts) {
+    const out = [];
+    for (const it of items) {
+      const { locked, locks } = U.lockPlaceholders(it.text);
+      let lastErr = null;
+      let translated = "";
+      let done = false;
+      for (let attempt = 0; attempt < (opts.retries || 2) && !done; attempt++) {
+        try {
+          const content = await callLLM({
+            provider: opts.provider, baseUrl: opts.baseUrl, model: opts.model, apiKey: opts.apiKey,
+            accountId: opts.accountId, system: RIVA_SYSTEM, userPayload: locked, signal: opts.signal
+          });
+          translated = U.unlockPlaceholders(stripReasoning(content), locks);
+          done = true;
+        } catch (err) {
+          lastErr = err;
+          if (err.name === "AbortError" || err.name === "RateLimitError" || err.name === "QuotaExhaustedError") throw err;
+          await U.sleep(800 * (attempt + 1));
+        }
+      }
+      if (!done) throw lastErr;
+      out.push({ i: it.i, translated, warnings: qaCheck(it.text, translated, opts.maxLen) });
+    }
+    return out;
+  }
+
   /** Bir yığını (girdi listesi) çevirir. items: [{i, text}] → [{i, translated, warnings}] */
   async function translateBatch(items, opts) {
+    const effectiveModel = opts.model || (PROVIDERS[opts.provider] && PROVIDERS[opts.provider].defaultModel) || "";
+    if (isRivaModel(effectiveModel)) return translateBatchRiva(items, Object.assign({}, opts, { model: effectiveModel }));
     const system = buildSystemPrompt(opts.glossary, opts.tone, opts.maxLen);
     const payloadItems = items.map((it) => {
       const { locked } = U.lockPlaceholders(it.text);
@@ -490,6 +554,7 @@
     buildSystemPrompt,
     listModels,
     translateBatch,
+    isRivaModel,
     resolveAnalysisModel,
     classifyGameTextBatch,
     qaCheck,

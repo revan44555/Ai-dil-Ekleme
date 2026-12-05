@@ -14,23 +14,17 @@
   const themeLabel = $("#theme-label");
 
   function applyTheme(t) {
-    if (t === "light" || t === "dark") root.setAttribute("data-theme", t);
-    else root.removeAttribute("data-theme");
+    t = window.AideTheme ? window.AideTheme.set(t) : "system";
     themeLabel.textContent = LABELS[t];
     themeBtn.setAttribute("aria-label", "Tema: " + LABELS[t] + ". Değiştirmek için basın.");
+    return t;
   }
-  let current = "system";
-  try { current = localStorage.getItem("aide-theme") || "system"; } catch (e) { /* özel mod */ }
+  let current = window.AideTheme ? window.AideTheme.mode : "system";
   if (!THEMES.includes(current)) current = "system";
   applyTheme(current);
 
   themeBtn.addEventListener("click", () => {
-    current = THEMES[(THEMES.indexOf(current) + 1) % THEMES.length];
-    applyTheme(current);
-    try {
-      if (current === "system") localStorage.removeItem("aide-theme");
-      else localStorage.setItem("aide-theme", current);
-    } catch (e) { /* yoksay */ }
+    current = applyTheme(THEMES[(THEMES.indexOf(current) + 1) % THEMES.length]);
   });
 
   /* ---------- Nav gölgesi ---------- */
