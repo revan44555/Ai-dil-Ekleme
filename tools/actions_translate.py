@@ -83,7 +83,8 @@ def unlock_placeholders(text: str, locks: list[str]) -> str:
         else:
             # Esnek eşleşme en az bir '@' zorunlu kılar; yoksa çevirideki sıradan
             # "l0" dizileri de kilit sanılıp bozulur.
-            out = re.sub(rf"@{{1,2}}\s*L\s*{i}\s*@{{1,2}}", original, out, flags=re.IGNORECASE)
+            # lambda: repl şablonu olarak verilirse "\\n" gibi kilitler gerçek satır sonuna dönüşürdü
+            out = re.sub(rf"@{{1,2}}\s*L\s*{i}\s*@{{1,2}}", lambda _m, o=original: o, out, flags=re.IGNORECASE)
     return out
 
 
@@ -167,11 +168,25 @@ def strip_reasoning(text: str) -> str:
 
 
 def extract_json_array(text: str) -> list[dict]:
+    """Yanıttaki ilk geçerli JSON dizisini döndürür.
+
+    İlk '[' ile son ']' arasını almak, model JSON'dan sonra köşeli parantezli not
+    eklediğinde bozulurdu; bu yüzden her '[' konumundan raw_decode denenir."""
     t = re.sub(r"^```(?:json)?\s*|\s*```\s*$", "", strip_reasoning(text))
-    start, end = t.find("["), t.rfind("]")
-    if start == -1 or end <= start:
-        raise ValueError("Yanıtta JSON dizisi yok")
-    return json.loads(t[start:end + 1])
+    decoder = json.JSONDecoder()
+    pos = t.find("[")
+    last_err: Exception | None = None
+    while pos != -1:
+        try:
+            value, _ = decoder.raw_decode(t[pos:])
+            if isinstance(value, list):
+                return value
+        except ValueError as err:
+            last_err = err
+        pos = t.find("[", pos + 1)
+    if last_err is not None:
+        raise ValueError(f"Yanıttaki JSON dizisi ayrıştırılamadı: {last_err}")
+    raise ValueError("Yanıtta JSON dizisi yok")
 
 
 def is_riva(provider: str, model: str) -> bool:
