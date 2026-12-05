@@ -42,11 +42,12 @@
     }, 450);
   }
 
-  function setProgress(value, label, count, total, found, indeterminate) {
+  function setProgress(value, label, count, total, found, indeterminate, animate) {
     var wrap = document.getElementById("apk-progress-wrap");
     if (wrap) wrap.classList.remove("hidden"); // boş durumda gösterilmez; analiz başlayınca açılır
     var safe = Math.max(0, Math.min(100, Math.round(value)));
-    if (indeterminate) startStageTicker(label); else { stopStageTicker(); if (stage) stage.textContent = label; }
+    if (indeterminate || animate === true) startStageTicker(label);
+    else { stopStageTicker(); if (stage) stage.textContent = label; }
     if (percent) percent.textContent = indeterminate ? "…" : safe + "%";
     if (progressBar) {
       progressBar.style.width = safe + "%";
@@ -256,6 +257,99 @@
     download(currentName + "-ai-metinleri.csv", "\uFEFF" + lines.join("\r\n"), "text/csv;charset=utf-8");
   }
 
+  /* ---------- Yerel yardımcı (tools/yerel_yardimci.py) ----------
+     APK bilgisayarda Python ile işlenir; siteye yalnızca sonuç satırları döner. Yardımcı yoksa
+     aşağıdaki tarayıcı taraması (sınırlı) devreye girer. */
+  var HELPER_BASE = "http://127.0.0.1:8765";
+  var tokenInput = document.getElementById("helper-token");
+  var helperStatus = document.getElementById("helper-status");
+  var helperCheck = document.getElementById("helper-check");
+  function helperToken() { return tokenInput ? tokenInput.value.trim() : ""; }
+  function setHelperStatus(text) { if (helperStatus) helperStatus.textContent = text; }
+  function sleepMs(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function helperFetch(path, opts) {
+    opts = opts || {};
+    opts.headers = Object.assign({ "X-Token": helperToken() }, opts.headers || {});
+    return fetch(HELPER_BASE + path, opts);
+  }
+  async function helperAvailable() {
+    try {
+      var r = await fetch(HELPER_BASE + "/saglik");
+      if (!r.ok) return false;
+      var j = await r.json();
+      return !!j.ok;
+    } catch (e) { return false; }
+  }
+  if (helperCheck) helperCheck.addEventListener("click", async function () {
+    if (!(await helperAvailable())) { setHelperStatus("Yardımcı bulunamadı. Bilgisayarda yardımcıyı çalıştırdığınızdan emin olun."); return; }
+    var r = await helperFetch("/is/0");
+    if (r.status === 401) setHelperStatus("Jeton yanlış. Yardımcı penceresindeki jetonu kopyalayın.");
+    else setHelperStatus("Yardımcı bağlı. APK seçtiğinizde bilgisayarınızda işlenecek.");
+  });
+
+  async function pollHelper(id) {
+    for (;;) {
+      await sleepMs(700);
+      var r = await helperFetch("/is/" + encodeURIComponent(id));
+      if (!r.ok) throw new Error("Yardımcı durum bildiremedi (" + r.status + ").");
+      var job = await r.json();
+      setProgress(job.yuzde || 0, (job.asama || "İşleniyor") + (job.mesaj ? " · " + job.mesaj : ""), 0, 0, 0, false, true);
+      if (job.durum === "bitti") return job;
+      if (job.durum === "hata") throw new Error(job.mesaj || "Yardımcı hata verdi.");
+    }
+  }
+
+  async function analyzeViaHelper(file) {
+    var provider = (document.getElementById("provider") || {}).value || "";
+    var sp = { mistral: "mistral", openai: "openai", nvidia: "nvidia" }[provider];
+    var key = ((document.getElementById("api-key") || {}).value || "").trim();
+    var model = ((document.getElementById("model") || {}).value || "").trim();
+    currentName = file.name.replace(/\.apk$/i, "");
+    currentRows = [];
+    if (exportBtn) exportBtn.disabled = true;
+    if (report) report.textContent = "";
+    if (!sp) { setStatus("Yerel yardımcı Mistral, OpenAI veya NVIDIA (doğrudan) ile çalışır. Ayarlar'dan birini seçin."); return; }
+    if (!key) { setStatus("API anahtarı girilmedi. Ayarlar'dan anahtarınızı girin."); return; }
+    setStatus("APK yerel yardımcıya gönderildi; bilgisayarınızda işleniyor…");
+    setProgress(1, "Yerel yardımcıya gönderiliyor", 0, 0, 0, false, true);
+    try {
+      var res = await helperFetch("/is", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/octet-stream",
+          "X-Dosya-Adi": encodeURIComponent(file.name),
+          "X-Saglayici": sp,
+          "X-Model": model,
+          "X-Anahtar": key
+        },
+        body: file
+      });
+      var started = await res.json().catch(function () { return {}; });
+      if (!res.ok) throw new Error(started.hata || ("Yardımcı isteği reddetti (" + res.status + ")."));
+      var job = await pollHelper(started.id);
+      var rr = await helperFetch("/is/" + encodeURIComponent(started.id) + "/sonuc");
+      if (!rr.ok) throw new Error("Sonuç alınamadı (" + rr.status + ").");
+      var result = await rr.json();
+      var rows = result.rows || [];
+      if (report) report.textContent = String(result.rapor || "");
+      currentRows = rows;
+      if (rows.length && window.ApkTranslationBridge) {
+        await window.ApkTranslationBridge.translateRows(rows, file.name);
+        currentRows = rows;
+      }
+      if (exportBtn) exportBtn.disabled = currentRows.length === 0;
+      document.dispatchEvent(new CustomEvent("apk-analysis-changed"));
+      setProgress(100, "Yerel analiz tamamlandı", 0, 0, rows.length, false, false);
+      setStatus(rows.length
+        ? "Yerel yardımcı " + rows.length + " oyun metni seçti. Çeviri tablosuna aktarıldı."
+        : "Yerel yardımcı oyun metni bulamadı. Rapora bakın.");
+      void job;
+    } catch (err) {
+      setProgress(0, "Yerel analiz başarısız", 0, 0, 0, false, false);
+      setStatus("Yerel yardımcı hatası: " + (err && err.message ? err.message : String(err)));
+    }
+  }
+
   input.addEventListener("change", async function () {
     var file = input.files && input.files[0];
     input.value = "";
@@ -277,6 +371,10 @@
       return;
     }
 
+    if (helperToken()) {
+      if (await helperAvailable()) { await analyzeViaHelper(file); return; }
+      setStatus("Yerel yardımcıya bağlanılamadı; APK tarayıcıda yerel olarak taranacak (sınırlı sonuç).");
+    }
     currentName = file.name.replace(/\.apk$/i, "");
     var stats = { scanned: 0, scannedBytes: 0, skippedLarge: 0, readErrors: 0 };
     try {

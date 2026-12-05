@@ -225,6 +225,18 @@
       <input type="file" id="apk-input" accept=".apk,application/vnd.android.package-archive" hidden>
       <p class="hint">Ayarlar'daki sağlayıcı ve API anahtarı kullanılır. En çok 1,5 GB; büyük dosyalarda telefon belleği yetmeyebilir.</p>
     </div>
+    <div class="helper-box" id="helper-box">
+      <p><strong>Önerilen: yerel yardımcı</strong> — APK'yı kendi bilgisayarınızda Python ile (UnityPy + AI) işler. Dosya siteye yüklenmez.</p>
+      <ol class="hint">
+        <li><a href="https://github.com/revan44555/Ai-dil-Ekleme/archive/refs/heads/main.zip">Ai-dil-Ekleme-main.zip</a> arşivini indirip açın (Python 3 gerekir). Derin Unity analizi için bir kez <code>pip install -r requirements-unity.txt</code> çalıştırın.</li>
+        <li><code>tools</code> klasöründe <code>python3 yerel_yardimci.py</code> çalıştırın; açılan pencerede görünen JETONU aşağıya yapıştırın.</li>
+        <li>APK'yı seçin: işlem yerelde yapılır ve ilerleme burada gösterilir.</li>
+      </ol>
+      <label for="helper-token">Yardımcı jetonu</label>
+      <input type="password" id="helper-token" autocomplete="off" placeholder="Yardımcı penceresindeki jeton">
+      <button class="btn" id="helper-check" type="button">Bağlantıyı dene</button>
+      <p id="helper-status" class="hint" role="status" aria-live="polite">Yardımcı bağlı değil; APK tarayıcıda sınırlı biçimde taranır.</p>
+    </div>
     <p id="apk-status" class="hint" role="status" aria-live="polite">Henüz APK seçilmedi.</p>
     <div class="apk-progress-wrap hidden" id="apk-progress-wrap" aria-label="APK analiz ilerlemesi">
       <div class="apk-progress-meta"><span id="apk-stage">Beklemede</span><strong id="apk-percent">0%</strong></div>

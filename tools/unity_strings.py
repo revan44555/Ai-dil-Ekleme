@@ -711,7 +711,7 @@ def resolve_ai_model(provider: str, requested_model: str, translator: Any) -> st
 
 def classify_candidates(
     rows: list[dict[str, Any]], provider: str, model: str,
-    batch_size: int = 20, min_confidence: float = 0.60,
+    batch_size: int = 20, min_confidence: float = 0.60, on_batch: Any = None,
 ) -> tuple[list[dict[str, Any]], str, dict[str, int]]:
     """AI yalnızca adayları sınıflandırır; kaynak metne müdahale etmez."""
     if not rows:
@@ -734,6 +734,8 @@ def classify_candidates(
     chunk_size = max(1, min(40, int(batch_size)))
     for start in range(0, len(rows), chunk_size):
         batch = rows[start:start + chunk_size]
+        if on_batch is not None:
+            on_batch(start, len(rows))  # yerel yardımcının ilerleme çubuğu için (isteğe bağlı)
         payload = json.dumps({
             "task": "select_player_visible_localizable_game_text",
             "candidates": [

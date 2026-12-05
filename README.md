@@ -53,6 +53,9 @@ Model seçimi ve kalite rehberi: [docs/MODELLER.md](docs/MODELLER.md) · Detayl�
 
 ## APK ve Unity AI metin analizi
 
+**Yerel yardımcı (önerilen):** `tools/yerel_yardimci.py` bilgisayarınızda çalışır; APK'yı Python ile (UnityPy + AI) işler ve siteye yalnızca metin satırlarını döndürür. Sunucu, Actions veya APK yüklemesi gerekmez. Kullanım: depo arşivini indirin, `tools` klasöründe `python3 yerel_yardimci.py` çalıştırın, çıkan jetonu sayfaya girin.
+
+
 > **Sınırlar:** Tarayıcı taraması en çok 12.000 metin adayı üretir; sınıra ulaşılırsa rapora açık bir uyarı yazılır ve kalan dosyalar taranmaz (Unity veri dosyaları önce taranır). Unity izi bulunmayan paketlerde (ör. Android) uyarı gösterilir ve AI analizi yalnızca onayınızla başlar. Analiz sırasında **Durdur** düğmesi AI sınıflandırmasını da durdurur.
 
 
