@@ -29,6 +29,28 @@ function list(value) {
   return String(value || "").split(",").map((s) => s.trim()).filter(Boolean);
 }
 
+/* Sabit zamanlı dize karşılaştırması: PROXY_KEY tahmini yanıt süresinden sızmasın. */
+function safeEqual(a, b) {
+  const x = String(a || ""), y = String(b || "");
+  let diff = x.length ^ y.length;
+  const n = Math.max(x.length, y.length);
+  for (let i = 0; i < n; i++) diff |= (x.charCodeAt(i) || 0) ^ (y.charCodeAt(i) || 0);
+  return diff === 0;
+}
+
+const MAX_BODY_BYTES = 256 * 1024; // tek istek gövdesi üst sınırı
+const MAX_TOKENS_CAP = 4096;       // istemci max_tokens isteyebilir ama bu sınırı aşamaz
+
+/* Yalnızca bilinen alanlar iletilir; stream/tools/n gibi maliyet artıran parametreler atılır. */
+function sanitizeBody(parsed) {
+  const out = { model: String(parsed.model || ""), messages: parsed.messages };
+  if (typeof parsed.temperature === "number") out.temperature = Math.min(Math.max(parsed.temperature, 0), 2);
+  if (typeof parsed.top_p === "number") out.top_p = Math.min(Math.max(parsed.top_p, 0), 1);
+  const wanted = Number(parsed.max_tokens);
+  out.max_tokens = Number.isFinite(wanted) && wanted > 0 ? Math.min(Math.floor(wanted), MAX_TOKENS_CAP) : MAX_TOKENS_CAP;
+  return out;
+}
+
 function corsHeaders(origin, allowed) {
   const allow = allowed.includes(origin) ? origin : allowed[0] || "null";
   return {
@@ -51,13 +73,19 @@ export default {
     if (!allowedOrigins.includes(origin)) return new Response("Bu site adresine izin verilmiyor.", { status: 403, headers });
 
     const given = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
-    if (!env.PROXY_KEY || given !== env.PROXY_KEY) {
+    if (!env.PROXY_KEY || !safeEqual(given, env.PROXY_KEY)) {
       return new Response("Geçersiz proxy şifresi.", { status: 401, headers });
     }
 
-    const body = await request.text();
-    let model = "";
-    try { model = String(JSON.parse(body).model || ""); } catch (e) { return new Response("Geçersiz JSON.", { status: 400, headers }); }
+    const raw = await request.text();
+    if (raw.length > MAX_BODY_BYTES) return new Response("İstek gövdesi çok büyük.", { status: 413, headers });
+    let parsed;
+    try { parsed = JSON.parse(raw); } catch (e) { return new Response("Geçersiz JSON.", { status: 400, headers }); }
+    if (!parsed || typeof parsed !== "object" || !Array.isArray(parsed.messages)) {
+      return new Response("Geçersiz istek: messages dizisi gerekli.", { status: 400, headers });
+    }
+    const model = String(parsed.model || "");
+    const body = JSON.stringify(sanitizeBody(parsed));
 
     // NVIDIA yolu: "X-Upstream: nvidia" başlığıyla gelen istekler sabit NVIDIA adresine gider.
     if ((request.headers.get("X-Upstream") || "") === "nvidia") {
