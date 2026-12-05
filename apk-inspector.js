@@ -28,11 +28,25 @@
     if (status) status.textContent = message;
   }
 
+  /* Belirsiz (süresi bilinmeyen) aşamalarda etiket animasyonlu nokta ile ilerler: "Taranıyor." → "Taranıyor..". */
+  var stageTicker = null;
+  function stopStageTicker() {
+    if (stageTicker) { clearInterval(stageTicker); stageTicker = null; }
+  }
+  function startStageTicker(base) {
+    stopStageTicker();
+    var dots = 0;
+    stageTicker = setInterval(function () {
+      dots = (dots + 1) % 4;
+      if (stage) stage.textContent = base + ".".repeat(dots);
+    }, 450);
+  }
+
   function setProgress(value, label, count, total, found, indeterminate) {
     var wrap = document.getElementById("apk-progress-wrap");
     if (wrap) wrap.classList.remove("hidden"); // boş durumda gösterilmez; analiz başlayınca açılır
     var safe = Math.max(0, Math.min(100, Math.round(value)));
-    if (stage) stage.textContent = label;
+    if (indeterminate) startStageTicker(label); else { stopStageTicker(); if (stage) stage.textContent = label; }
     if (percent) percent.textContent = indeterminate ? "…" : safe + "%";
     if (progressBar) {
       progressBar.style.width = safe + "%";
