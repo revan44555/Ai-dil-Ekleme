@@ -1,0 +1,12 @@
+<resources>
+    <string name="app_name">AIDE Smoke</string>
+    <string name="smoke_greeting">Welcome to test</string>
+    <string-array name="smoke_menu">
+        <item>Play</item>
+        <item>Quit</item>
+    </string-array>
+    <plurals name="smoke_lives">
+        <item quantity="one">%d life</item>
+        <item quantity="other">%d lives</item>
+    </plurals>
+</resources>

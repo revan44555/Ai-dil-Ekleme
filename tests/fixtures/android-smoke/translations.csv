@@ -1,0 +1,6 @@
+key,source,tr
+string:smoke_greeting,Welcome to test,Merhaba test
+string-array:smoke_menu:0,Play,Oyna
+string-array:smoke_menu:1,Quit,Çık
+plurals:smoke_lives:one,%d life,%d can
+plurals:smoke_lives:other,%d lives,%d can

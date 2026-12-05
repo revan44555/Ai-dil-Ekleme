@@ -1,0 +1,104 @@
+name: Android APK round-trip smoke
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  apk-round-trip:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: "8.9"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools'
+
+      - name: Install Android platform and build tools
+        run: |
+          set +o pipefail
+          yes | sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          set -o pipefail
+          echo "$ANDROID_HOME/build-tools/35.0.0" >> "$GITHUB_PATH"
+          export PATH="$ANDROID_HOME/build-tools/35.0.0:$PATH"
+          apksigner version
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+
+      - name: Install pinned Apktool
+        run: |
+          curl -fL --retry 3 \
+            https://github.com/iBotPeaches/Apktool/releases/download/v3.0.3/apktool_3.0.3.jar \
+            -o /usr/local/bin/apktool.jar
+          printf '#!/usr/bin/env bash\\nexec java -jar /usr/local/bin/apktool.jar "$@"\\n' \
+            | sudo tee /usr/local/bin/apktool >/dev/null
+          sudo chmod +x /usr/local/bin/apktool
+          apktool --version
+
+      - name: Build the original Android fixture
+        run: gradle --no-daemon -p tests/fixtures/android-smoke :app:assembleDebug
+
+      - name: Translate, rebuild, align and sign with the real toolchain
+        run: |
+          mkdir -p artifacts
+          python3 tools/build_tr_apk.py \
+            tests/fixtures/android-smoke/app/build/outputs/apk/debug/app-debug.apk \
+            -o artifacts/aide-smoke-tr.apk \
+            --csv tests/fixtures/android-smoke/translations.csv \
+            --no-translate --debug-signing
+          test -s artifacts/aide-smoke-tr.apk
+          apksigner verify --verbose artifacts/aide-smoke-tr.apk
+
+      - name: Install and launch translated APK in Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          APK_PATH: ${{ github.workspace }}/artifacts/aide-smoke-tr.apk
+          EXPECTED: "GREET=Merhaba test|MENU=Oyna,Çık|PLURAL=2 can"
+        with:
+          api-level: 35
+          emulator-boot-timeout: 900
+          disable-linux-hardware-acceleration: false
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          script: |
+            set -eu
+            adb install -r "$APK_PATH"
+            adb logcat -c
+            adb shell am start -W -n org.example.aidesmoke/.MainActivity
+            for attempt in $(seq 1 30); do
+              if adb logcat -d -s AIDE_SMOKE:I | grep -Fq "$EXPECTED"; then
+                echo "PASS: translated Android resources were loaded by the installed app"
+                exit 0
+              fi
+              sleep 1
+            done
+            adb logcat -d -s AIDE_SMOKE:I
+            echo "FAIL: installed app did not load all Turkish string/array/plural resources"
+            exit 1
