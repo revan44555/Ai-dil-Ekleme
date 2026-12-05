@@ -14,6 +14,8 @@ from __future__ import annotations
 
 import argparse
 import csv
+
+import csv_guard as G  # noqa: E402  (CSV formül enjeksiyonu koruması)
 import json
 import math
 import re
@@ -821,7 +823,7 @@ def write_csv(rows: Iterable[dict[str, Any]], out_path: Path) -> None:
         writer = csv.DictWriter(fh, fieldnames=fields, extrasaction="ignore")
         writer.writeheader()
         for row in rows:
-            writer.writerow({field: row.get(field, "") for field in fields})
+            writer.writerow(G.safe_dict({field: row.get(field, "") for field in fields}))
 
 
 def cmd_extract(args: argparse.Namespace) -> None:

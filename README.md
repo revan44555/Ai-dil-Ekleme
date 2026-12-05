@@ -53,6 +53,9 @@ Model seçimi ve kalite rehberi: [docs/MODELLER.md](docs/MODELLER.md) · Detayl�
 
 ## APK ve Unity AI metin analizi
 
+> **Sınırlar:** Tarayıcı taraması en çok 12.000 metin adayı üretir; sınıra ulaşılırsa rapora açık bir uyarı yazılır ve kalan dosyalar taranmaz (Unity veri dosyaları önce taranır). Unity izi bulunmayan paketlerde (ör. Android) uyarı gösterilir ve AI analizi yalnızca onayınızla başlar. Analiz sırasında **Durdur** düğmesi AI sınıflandırmasını da durdurur.
+
+
 APK kartında tarayıcı önce metin kaynaklarını ve belirli Unity ikili dosyalarındaki okunabilir dizeleri tarar. Ardından AI, kaynak yolu ve dosya bağlamıyla adayları değerlendirir; diyalog, arayüz, görev, eşya gibi oyuncuya görünen metinleri seçer. Seçilen metinler mevcut AI çeviri motoruna aktarılır. APK'nin kendisi AI sağlayıcısına veya siteye yüklenmez.
 
 Tarayıcıdaki ZIP taraması, Unity SerializedFile nesnelerini açan tam bir Unity ayrıştırıcısı değildir. Tam Unity TextAsset / MonoBehaviour alan çıkarımı için yerel Python CLI ve UnityPy kullanılır:
@@ -120,6 +123,8 @@ APK_KS_PASS=... APK_KEY_PASS=... python3 tools/build_tr_apk.py oyun.apk -o oyun-
 ~~~
 
 - Keystore otomatik oluşturulmaz. Test için `--debug-signing` açıkça seçilmelidir.
+- Depoda imza anahtarı bulunmaz (`*.keystore`, `*.jks` git tarafından yok sayılır). `--debug-signing`
+  yerel bir test anahtarı üretir; bu dosyayı asla commit etmeyin ve paylaşmayın.
 - Debug imzası, orijinal uygulamanın imzasıyla aynı değildir; mevcut uygulamanın üzerine güncelleme
   kurulmasını veya Play Store dağıtımını garanti etmez. Orijinal sertifikaya erişiminiz yoksa
   yeniden imzalanan APK'yı ayrı paket olarak test edin; uygulamayı kaldırmadan önce kayıtlarınızı yedekleyin.

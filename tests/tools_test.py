@@ -8,6 +8,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 
 import apk_strings as A  # noqa: E402
+import csv_guard as G  # noqa: E402
+import xml.etree.ElementTree as ET  # noqa: E402
 import unity_strings as U  # noqa: E402
 
 passed = 0
@@ -726,5 +728,28 @@ ok("Unity APK ZIP üyesi yolu geri yazma için korunur", test_unitypy_apk_extrac
 ok("Unity APK taramasında gerçek ZIP üye yolu korunur", test_unitypy_apk_nested_asset_keeps_real_container_path)
 
 ok("Unity bundle salt okunur kalırken bağımsız .assets yazılır", test_unity_textasset_patch_skips_bundle_and_writes_standalone_assets)
+
+def test_csv_guard_formula_cells():
+    assert G.csv_safe("=1+1") == "'=1+1"
+    assert G.csv_safe("@SUM(A1)") == "'@SUM(A1)"
+    assert G.csv_safe("+Ok") == "'+Ok"
+    assert G.csv_safe("-HYPERLINK") == "'-HYPERLINK"
+    assert G.csv_safe("-10 altın") == "-10 altın"
+    assert G.csv_safe("Merhaba") == "Merhaba"
+    assert G.csv_safe(None) == ""
+    assert G.csv_safe(42) == "42"
+
+
+def test_strings_xml_key_cannot_inject_attributes():
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "strings.xml"
+        A.write_strings_xml(path, {'bad" x="y': "Merhaba", "ok": "Tamam"})
+        root = ET.parse(path).getroot()
+        names = [el.attrib for el in root]
+        assert names == [{"name": 'bad" x="y'}, {"name": "ok"}], names
+
+
+ok("CSV formül hücreleri nötrleştirilir", test_csv_guard_formula_cells)
+ok("strings.xml anahtarı öznitelik enjekte edemez", test_strings_xml_key_cannot_inject_attributes)
 
 print(f"\n{passed} test geçti.")

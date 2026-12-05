@@ -194,18 +194,37 @@
     return signal; // eski tarayıcı: yalnız elle durdurma sinyali geçerli
   }
 
+  /* API anahtarı taşıyan her uç nokta https olmalı; düz HTTP yalnızca yerel geliştirme (localhost) için kabul edilir.
+     Aksi halde Authorization başlığı ağda açık metin olarak gider. */
+  function assertSecureEndpoint(url) {
+    const u = String(url || "").trim();
+    if (/^https:\/\//i.test(u)) return u;
+    if (/^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(\/|$)/i.test(u)) return u;
+    throw new Error("API adresi https:// ile başlamalı; API anahtarı düz HTTP ile gönderilemez. (Yerel test için yalnızca http://localhost kabul edilir.)");
+  }
+
+  /* Sağlayıcı hata gövdesi kullanıcı arayüzüne ve kalıcı log'a düşer: uzun token benzeri dizgileri
+     (anahtar, Bearer belirteci) maskeler ve kısaltır. */
+  function sanitizeDetail(text) {
+    return String(text == null ? "" : text)
+      .replace(/\s+/g, " ")
+      .replace(/[A-Za-z0-9_\-.]{24,}/g, "[gizli]")
+      .slice(0, 200)
+      .trim();
+  }
+
   async function callLLM({ provider, baseUrl, model, apiKey, system, userPayload, signal, accountId }) {
     let url, headers;
     if (provider === "custom") {
       if (!baseUrl) throw new Error("Özel API adresi boş.");
-      url = baseUrl;
+      url = assertSecureEndpoint(baseUrl);
       headers = { "Authorization": "Bearer " + apiKey };
     } else {
       const p = PROVIDERS[provider];
       if (!p) throw new Error("Bilinmeyen sağlayıcı: " + provider);
       // Cloudflare: proxy adresi girildiyse (CORS için) oraya, yoksa doğrudan hesap adresine gider.
       if (p.needsProxy && !baseUrl) throw new Error("Worker adresi boş. Proxy adresini girin.");
-      url = p.needsAccountId ? (baseUrl || cloudflareUrl(accountId)) : (p.needsProxy ? baseUrl : p.url);
+      url = p.needsAccountId ? (baseUrl || cloudflareUrl(accountId)) : (p.needsProxy ? assertSecureEndpoint(baseUrl) : p.url);
       headers = p.buildHeaders(apiKey);
     }
     headers = Object.assign({ "Content-Type": "application/json" }, headers);
@@ -238,7 +257,7 @@
     }
     if (!res.ok) {
       let detail = "";
-      try { detail = (await res.text()).slice(0, 300); } catch (e) { void e; }
+      try { detail = sanitizeDetail(await res.text()); } catch (e) { void e; }
       if (res.status === 429 && /\b3036\b|daily free allocation/i.test(detail)) {
         // Cloudflare günlük ücretsiz kotası: dakikalık bekleme işe yaramaz, yeniden deneme yapılmaz.
         const quota = new Error("Cloudflare günlük ücretsiz kotası (10.000 Neuron) doldu. Kota 00:00 UTC'de sıfırlanır; yarın devam edin veya başka bir sağlayıcı seçin.");
@@ -271,7 +290,7 @@
     let url, headers;
     if (provider === "custom") {
       if (!baseUrl) throw new Error("Özel API adresi boş.");
-      url = baseUrl.replace(/\/chat\/completions\/?$/, "/models");
+      url = assertSecureEndpoint(baseUrl).replace(/\/chat\/completions\/?$/, "/models");
       headers = { "Authorization": "Bearer " + apiKey };
     } else {
       const p = PROVIDERS[provider];
@@ -560,6 +579,8 @@
     qaCheck,
     findDuplicateTargets,
     cloudflareUrl,
+    assertSecureEndpoint,
+    sanitizeDetail,
     stripReasoning,
     extractJsonArray,
     lockPlaceholders: U.lockPlaceholders,

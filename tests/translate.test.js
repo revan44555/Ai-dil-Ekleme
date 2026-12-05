@@ -458,3 +458,20 @@ test("extractJsonArray JSON sonrası köşeli parantezli notu ve dize içi ']' k
   const arr = T.extractJsonArray('```json\n[{"i":0,"t":"a ] b"}]\n```\nNot: [serbest] yapıldı');
   assert.deepEqual(arr, [{ i: 0, t: "a ] b" }]);
 });
+
+test("özel API adresi https ister; yalnızca localhost http'ye izin verilir", () => {
+  assert.equal(T.assertSecureEndpoint("https://api.example.com/v1/chat/completions"), "https://api.example.com/v1/chat/completions");
+  assert.equal(T.assertSecureEndpoint("http://localhost:8080/v1"), "http://localhost:8080/v1");
+  assert.equal(T.assertSecureEndpoint("http://127.0.0.1:1234/v1"), "http://127.0.0.1:1234/v1");
+  assert.throws(() => T.assertSecureEndpoint("http://evil.example.com/v1"), /https/);
+  assert.throws(() => T.assertSecureEndpoint("ftp://example.com"), /https/);
+  assert.throws(() => T.assertSecureEndpoint(""), /https/);
+});
+
+test("sağlayıcı hata metni anahtar benzeri dizgileri maskeler ve kısaltır", () => {
+  const out = T.sanitizeDetail("Invalid key nvapi-AbCdEfGhIjKlMnOpQrStUvWx123 for model");
+  assert.ok(!out.includes("nvapi-AbCd"), out);
+  assert.ok(out.includes("[gizli]"), out);
+  assert.ok(T.sanitizeDetail("x".repeat(900)).length <= 200);
+  assert.equal(T.sanitizeDetail("daily free allocation 3036"), "daily free allocation 3036");
+});

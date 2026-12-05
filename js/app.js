@@ -12,6 +12,9 @@
     run: { active: false, done: 0, total: 0, paused: false, reason: "" }
   };
 
+  // APK AI sınıflandırması için iptal denetleyicisi (Durdur düğmesi bunu da durdurur).
+  let classifyCtl = null;
+
   function resetRun() {
     state.run = { active: false, done: 0, total: 0, paused: false, reason: "" };
     saveRunFlag();
@@ -826,6 +829,17 @@
     },
 
     async analyzeAndTranslateRows(candidates, filename, onProgress) {
+      classifyCtl = new AbortController();
+      $("#btn-stop").disabled = false;
+      try {
+        return await this._classifyRows(candidates, filename, onProgress, classifyCtl.signal);
+      } finally {
+        classifyCtl = null;
+        $("#btn-stop").disabled = true;
+      }
+    },
+
+    async _classifyRows(candidates, filename, onProgress, signal) {
       if (!Array.isArray(candidates) || !candidates.length) {
         return { rows: [], candidateCount: 0, keptCount: 0 };
       }
@@ -841,7 +855,7 @@
         accountId: $("#cf-account").value.trim(),
         model: $("#model").value.trim(),
         apiKey,
-        signal: null
+        signal
       };
       const analysisModel = await Translator.resolveAnalysisModel(opts);
       opts.model = analysisModel;
@@ -850,6 +864,7 @@
       let processed = 0;
 
       for (let offset = 0; offset < candidates.length; offset += batchSize) {
+        if (signal && signal.aborted) throw new DOMException("AI analizi durduruldu", "AbortError");
         const batch = candidates.slice(offset, offset + batchSize);
         const items = batch.map((row) => ({
           text: row.source,
@@ -925,6 +940,7 @@
     // korunur ve çevrilen satırlarla Devam et mümkün olur.
     state.pauseRequested = true;
     if (state.abort) state.abort.abort();
+    if (classifyCtl) classifyCtl.abort();
   }
 
   function updateTargetCell(idx, value) {
@@ -1053,7 +1069,9 @@
         return;
       }
       try {
-        const res = await fetch(Utils.robotCommitsUrl(ROBOT_REPO, ROBOT_BRANCH, "ceviri/cikti", since));
+        // Dosya düzeyinde filtre: yalnızca bu dosyaya dokunan commit'ler döner; klasördeki başka
+        // dosyaların commit'leri bu kontrolü şaşırtmaz (eski hata: yalnızca en yeni commit'e bakılıyordu).
+        const res = await fetch(Utils.robotCommitsUrl(ROBOT_REPO, ROBOT_BRANCH, "ceviri/cikti/" + name, since));
         if (!res.ok) {
           if (res.status === 403 || res.status === 429) {
             throw new Error("HTTP " + res.status + " — GitHub API hız limiti doldu (anahtarsız istek saate 60 ile sınırlı); bekleniyor");
@@ -1067,11 +1085,6 @@
             "Robot çalışıyor... (" + dk + " dk) — dosyayı GitHub'a bırakıp Commit'e bastıysanız beklemeye devam edin.");
         };
         if (Array.isArray(commits) && commits.length) {
-          const dres = await fetch(Utils.robotCommitUrl(ROBOT_REPO, commits[0].sha));
-          if (!dres.ok) throw new Error("HTTP " + dres.status);
-          const detail = await dres.json();
-          const files = (detail.files || []).map((f) => f.filename);
-          if (!files.includes("ceviri/cikti/" + name)) { waiting(); scheduleRobot(); return; }
           robotStatus("Robot çeviriyi bitirdi — dosyanız indiriliyor...");
           const fres = await fetch(Utils.robotRawUrl(ROBOT_REPO, ROBOT_BRANCH, "ceviri/cikti", name));
           if (!fres.ok) throw new Error("HTTP " + fres.status);

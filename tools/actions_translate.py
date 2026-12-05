@@ -15,6 +15,8 @@ from __future__ import annotations
 
 import argparse
 import csv
+
+import csv_guard as G  # noqa: E402  (CSV formül enjeksiyonu koruması)
 import glob
 import json
 import os
@@ -434,7 +436,7 @@ def process_file(
     with out_path.open("w", newline="", encoding="utf-8") as fh:
         writer = csv.DictWriter(fh, fieldnames=fieldnames)
         writer.writeheader()
-        writer.writerows(rows)
+        writer.writerows(G.safe_dict(r) for r in rows)
     warned = sum(1 for r in rows if r.get("uyari"))
     durum = f"{translated_now} çevrildi"
     if failed:

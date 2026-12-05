@@ -48,8 +48,17 @@
     return best;
   }
 
+  /* CSV formül enjeksiyonu: Excel/Sheets '=', '@', sekme/CR ile başlayan ya da '+'/'-' ile başlayıp
+     harf/'('/'!' izleyen hücreleri formül olarak çalıştırabilir (ör. =HYPERLINK(...)). Bu hücrelerin
+     başına tek tırnak eklenir. '-10 altın' gibi sayısal/işaretli metinler etkilenmez. */
+  const CSV_FORMULA_START = /^[=@\t\r]|^[+\-](?=[A-Za-z(!])/;
+  function csvSafe(v) {
+    const s = String(v == null ? "" : v);
+    return CSV_FORMULA_START.test(s) ? "'" + s : s;
+  }
+
   function csvEscape(v, delim) {
-    v = String(v == null ? "" : v);
+    v = csvSafe(v);
     const d = delim || ",";
     if (/[",\n\r]/.test(v) || v.includes(d)) return '"' + v.replace(/"/g, '""') + '"';
     return v;
@@ -301,7 +310,8 @@
     parsePoDoc,
     exportPoDoc,
     detectAndParse,
-    csvEscape
+    csvEscape,
+    csvSafe
   };
 
   if (typeof window !== "undefined") window.Parsers = Parsers;

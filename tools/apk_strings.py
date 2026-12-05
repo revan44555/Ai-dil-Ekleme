@@ -16,6 +16,8 @@ from __future__ import annotations
 
 import argparse
 import csv
+
+import csv_guard as G  # noqa: E402  (CSV formül enjeksiyonu koruması)
 import re
 import shutil
 import subprocess
@@ -163,7 +165,7 @@ def write_android_resources(
         lines.append("<!-- " + header_comment.replace("--", "- -") + " -->")
     lines.append("<resources>")
     for (kind, name), items in sorted(grouped.items()):
-        attr = f'name="{name}"'
+        attr = f'name="{xml_attr_escape(name)}"'
         if kind == "string":
             _, _, value = items[0]
             lines.append(f"    <string {attr}>{android_escape(value)}</string>")
@@ -189,16 +191,27 @@ def merge_resource_translations(
     return merge_translations(existing, incoming)
 
 
+def xml_attr_escape(value: str) -> str:
+    """Öznitelik değeri için XML kaçışı (anahtar adı tırnak/eşittir içeremesin)."""
+    return (str(value).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+            .replace('"', "&quot;"))
+
+
+def xml_comment_text(value: str) -> str:
+    """XML yorumu içinde '--' geçemez (yorumu bozar)."""
+    return str(value).replace("--", "- -")
+
+
 def write_strings_xml(path: Path, translations: dict[str, str], header_comment: str = "") -> None:
     lines = ['<?xml version="1.0" encoding="utf-8"?>']
     if header_comment:
-        lines.append("<!-- " + header_comment + " -->")
+        lines.append("<!-- " + xml_comment_text(header_comment) + " -->")
     lines.append("<resources>")
     for key in sorted(translations):
         value = translations[key]
         if value is None or value == "":
             continue
-        lines.append(f'    <string name="{key}">{android_escape(value)}</string>')
+        lines.append(f'    <string name="{xml_attr_escape(key)}">{android_escape(value)}</string>')
     lines.append("</resources>")
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -245,7 +258,7 @@ def cmd_extract(args: argparse.Namespace) -> None:
         writer = csv.writer(fh)
         writer.writerow(["key", "source", "tr"])
         for key in sorted(translatable):
-            writer.writerow([key, translatable[key][0], ""])
+            writer.writerow([G.csv_safe(key), G.csv_safe(translatable[key][0]), ""])
     print(f"[3/3] {len(translatable)} metin (string/array/plurals) → {out_path}")
     print("Sonraki adım: bu CSV'yi web aracına yükleyip 'tr' sütununu doldurun, sonra:")
     print(f"  python3 tools/apk_strings.py inject {out_dir} -i {out_path}-tr.csv --build {apk.stem}-tr.apk")

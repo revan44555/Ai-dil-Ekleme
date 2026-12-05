@@ -32,6 +32,8 @@ from __future__ import annotations
 
 import argparse
 import csv
+
+import csv_guard as G  # noqa: E402  (CSV formül enjeksiyonu koruması)
 import os
 import shutil
 import subprocess
@@ -117,7 +119,7 @@ def write_csv(path: Path, rows: list[dict]) -> None:
     with path.open("w", newline="", encoding="utf-8") as fh:
         writer = csv.DictWriter(fh, fieldnames=["key", "source", "tr", "uyari"], extrasaction="ignore")
         writer.writeheader()
-        writer.writerows(rows)
+        writer.writerows(G.safe_dict(r) for r in rows)
 
 
 def translate_rows(rows: list[dict], *, provider: str, model: str, glossary_path: str,

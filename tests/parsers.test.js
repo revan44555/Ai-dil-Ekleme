@@ -199,4 +199,22 @@ ok("PO çoğul: hedef güncellenince yalnızca msgstr[0] değişir", () => {
   assert(out.includes('msgstr[1] ""'));
 });
 
+
+/* ---- CSV formül enjeksiyonu ---- */
+ok("CSV formül hücresi (=, @, +, -) nötrleştirilir", () => {
+  assert.strictEqual(P.csvSafe("=1+1"), "'=1+1");
+  assert.strictEqual(P.csvSafe("=HYPERLINK(\"http://x\")"), "'=HYPERLINK(\"http://x\")");
+  assert.strictEqual(P.csvSafe("@SUM(A1)"), "'@SUM(A1)");
+  assert.strictEqual(P.csvSafe("+Ok"), "'+Ok");
+  assert.strictEqual(P.csvSafe("-HYPERLINK"), "'-HYPERLINK");
+  assert.strictEqual(P.csvSafe("\tgizli"), "'\tgizli");
+});
+ok("CSV sayısal/normal metinler değişmez (-10 altın, Merhaba)", () => {
+  assert.strictEqual(P.csvSafe("-10 altın"), "-10 altın");
+  assert.strictEqual(P.csvSafe("+5"), "+5");
+  assert.strictEqual(P.csvSafe("Merhaba dünya"), "Merhaba dünya");
+  assert.strictEqual(P.csvSafe(null), "");
+  assert.strictEqual(P.csvEscape("=cmd"), "'=cmd");
+});
+
 console.log("\n" + passed + " test geçti.");

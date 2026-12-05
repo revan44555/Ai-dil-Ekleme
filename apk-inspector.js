@@ -19,7 +19,8 @@
   var UNITY_EXTENSIONS = /\.(assets|bundle|unity3d|resource|ress|dat)$/i;
   var MAX_ENTRY_BYTES = 16 * 1024 * 1024;
   var MAX_TOTAL_SCAN_BYTES = 160 * 1024 * 1024;
-  var MAX_CANDIDATES = 6000;
+  // tools/unity_strings.py MAX_CANDIDATES ile aynı; sınıra ulaşılırsa rapora açık uyarı yazılır.
+  var MAX_CANDIDATES = 12000;
 
   if (!input) return;
 
@@ -73,8 +74,20 @@
     setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
   }
 
+  // CSV formül enjeksiyonu: Excel/Sheets bu biçimdeki hücreleri formül olarak çalıştırabilir.
   function csvCell(value) {
-    return '"' + String(value == null ? "" : value).replace(/"/g, '""') + '"';
+    var s = String(value == null ? "" : value);
+    if (/^[=@\t\r]|^[+\-](?=[A-Za-z(!])/.test(s)) s = "'" + s;
+    return '"' + s.replace(/"/g, '""') + '"';
+  }
+
+  // Tarama sırası: Unity veri dosyaları önce (aday sınırına takılınca en değerli kaynaklar taranmış olsun).
+  function scanPriority(path) {
+    var p = path.toLowerCase().replace(/\\/g, "/");
+    if (/\/(globalgamemanagers|assembly-csharp\.dll|global-metadata\.dat)$/.test(p) ||
+        /\.(assets|resource|ress|bundle|unity3d)$/.test(p) || p.indexOf("assets/bin/data/") >= 0) return 0;
+    if (TEXT_EXTENSIONS.test(p)) return 1;
+    return 2;
   }
 
   function isCandidateString(value) {
@@ -90,10 +103,12 @@
   function createCollector() {
     var rows = [];
     var seen = new Set();
-    return {
+    var collector = {
       rows: rows,
+      capped: false,
       add: function (value, path, objectType, fieldPath, kind, assetName) {
-        if (rows.length >= MAX_CANDIDATES || !isCandidateString(value)) return;
+        if (!isCandidateString(value)) return;
+        if (rows.length >= MAX_CANDIDATES) { collector.capped = true; return; }
         var source = String(value).replace(/\u0000/g, "").trim();
         var key = String(path) + "\u0001" + String(fieldPath) + "\u0001" + source;
         if (seen.has(key)) return;
@@ -110,6 +125,7 @@
         });
       }
     };
+    return collector;
   }
 
   function addStructured(value, collector, path, objectType, fieldPath, depth) {
@@ -150,11 +166,24 @@
     });
   }
 
+  /* İkili dosyalardan (.so, .dll, .assets) gelen dizgilerin çoğu gürültüdür: sembol adları, hash'ler,
+     bayt kalıntıları. Bu filtre yalnızca harf ağırlıklı, en az bir kelime içeren ve tanımlayıcı
+     (OnClick, my_field) olmayan parçaları aday sayar; böylece aday sınırı gürültüyle dolmaz. */
+  function isLikelyBinaryText(text) {
+    var t = String(text == null ? "" : text).trim();
+    if (t.length < 4) return false;
+    var letters = (t.match(/[A-Za-zÀ-ÖØ-öø-ÿÇĞİÖŞÜçğıöşü]/g) || []).length;
+    if (letters / t.length < 0.7) return false;
+    if (!/[A-Za-zÀ-ÖØ-öø-ÿÇĞİÖŞÜçğıöşü]{3,}/.test(t)) return false;
+    if (!/\s/.test(t) && /^[A-Za-z0-9_]+$/.test(t) && /[A-Z_0-9]/.test(t.slice(1))) return false;
+    return true;
+  }
+
   function extractBinaryRuns(bytes, path, collector) {
     var utf8 = new TextDecoder("utf-8", { fatal: false }).decode(bytes);
     utf8 = utf8.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]+/g, "\n");
     utf8.split(/\r?\n/).forEach(function (part, index) {
-      collector.add(part, path, "BinaryString", "utf8[" + (index + 1) + "]", "utf8", "");
+      if (isLikelyBinaryText(part)) collector.add(part, path, "BinaryString", "utf8[" + (index + 1) + "]", "utf8", "");
     });
 
     if (bytes.length <= MAX_ENTRY_BYTES) {
@@ -162,7 +191,7 @@
       var utf16 = new TextDecoder("utf-16le", { fatal: false }).decode(bytes.subarray(0, evenLength));
       utf16 = utf16.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]+/g, "\n");
       utf16.split(/\r?\n/).forEach(function (part, index) {
-        collector.add(part, path, "BinaryString", "utf16le[" + (index + 1) + "]", "utf16le", "");
+        if (isLikelyBinaryText(part)) collector.add(part, path, "BinaryString", "utf16le[" + (index + 1) + "]", "utf16le", "");
       });
     }
   }
@@ -245,7 +274,11 @@
       var zip = await JSZipLib.loadAsync(file, { checkCRC32: false });
       var paths = Object.keys(zip.files).filter(function (p) { return !zip.files[p].dir; });
       var traces = detectUnity(paths);
+      var engine = (traces.unity || traces.mono || traces.il2cpp) ? "Unity"
+        : (traces.manifest ? "Android (Unity izi yok)" : "Bilinmiyor");
       var scanPaths = paths.filter(shouldScan);
+      scanPaths.sort(function (a, b) { return scanPriority(a) - scanPriority(b); });
+      var notScanned = 0;
       var collector = createCollector();
       setProgress(8, "Dosya türleri ve oyun motoru izleri inceleniyor", 0, scanPaths.length, 0, false);
 
@@ -261,7 +294,7 @@
           continue;
         }
         if (stats.scannedBytes >= MAX_TOTAL_SCAN_BYTES) {
-          stats.skippedLarge += scanPaths.length - i;
+          notScanned = scanPaths.length - i;
           break;
         }
         setStatus("Kaynak taranıyor: " + path);
@@ -289,11 +322,27 @@
         }
         setProgress(8 + ((i + 1) / Math.max(1, scanPaths.length)) * 70,
           "Yerel aday metin taraması", i + 1, scanPaths.length, collector.rows.length, false);
-        if (collector.rows.length >= MAX_CANDIDATES) break;
+        if (collector.rows.length >= MAX_CANDIDATES) {
+          notScanned = scanPaths.length - (i + 1);
+          break;
+        }
       }
+      var capped = collector.capped || collector.rows.length >= MAX_CANDIDATES;
 
+      // Uyarılar raporun en üstüne gider: motor uyumsuzluğu ve aday sınırı sessiz kalmasın.
+      var warnLines = [];
+      if (engine !== "Unity") {
+        warnLines.push(engine === "Bilinmiyor"
+          ? "UYARI: Unity izi bulunamadı. Bu araç Unity oyunları için tasarlandı; sonuçlar boş veya anlamsız olabilir."
+          : "UYARI: Bu bir Android uygulaması (Unity izi yok). Bu araç Unity oyunları için tasarlandı. Android metinleri için tools/build_tr_apk.py kullanın.");
+      }
+      if (capped) {
+        warnLines.push("UYARI: Aday sınırı (" + MAX_CANDIDATES + ") doldu. " + notScanned +
+          " kaynak dosyası taranmadı; bu APK'nın tamamı analiz edilmedi. Sınırsız tarama için yerel tools/unity_strings.py kullanın.");
+      }
       currentRows = collector.rows.slice();
-      var reportLines = [
+      var reportLines = (warnLines.length ? warnLines.concat([""]) : []).concat([
+        "Motor tespiti: " + engine,
         "APK: " + file.name,
         "Boyut: " + (file.size / 1024 / 1024).toFixed(1) + " MiB",
         "Arşiv girdisi: " + paths.length,
@@ -311,7 +360,7 @@
         "Tarayıcı sürümü Unity SerializedFile/AssetBundle nesnelerini çözmez; seçilmiş ikili dosyalardaki okunabilir metin dizelerini tarar.",
         "Tam TextAsset ve MonoBehaviour alan analizi için tools/unity_strings.py ve UnityPy yerel bilgisayarda çalıştırılmalıdır.",
         "AI'ya APK baytları değil, yalnızca bulunan metin adayları ve kaynak alanları gönderilir."
-      ];
+      ]);
       setProgress(80, "Yerel tarama tamamlandı", stats.scanned, scanPaths.length, collector.rows.length, false);
 
       if (!collector.rows.length) {
@@ -319,6 +368,14 @@
         setProgress(100, "Metin adayı bulunamadı", stats.scanned, scanPaths.length, 0, false);
         setStatus("APK tarandı fakat okunabilir metin adayı bulunamadı. Derin Unity analizi için yerel UnityPy aracını kullanın.");
         return;
+      }
+      if (engine !== "Unity") {
+        var proceed = window.confirm(warnLines.join("\n") + "\n\nYine de AI analizine devam edilsin mi? Bu işlem API kotanızı kullanır.");
+        if (!proceed) {
+          setStatus("AI analizi iptal edildi. Rapor yukarıda; Unity dışı paketler için bu araç uygun değil.");
+          setProgress(0, "AI analizi iptal edildi", stats.scanned, scanPaths.length, collector.rows.length, false);
+          return;
+        }
       }
       if (!window.ApkTranslationBridge || typeof window.ApkTranslationBridge.analyzeAndTranslateRows !== "function") {
         throw new Error("AI APK analiz köprüsü yüklenemedi. Sayfayı yenileyin.");
@@ -358,6 +415,11 @@
           " satır çevrildi. Türkçe CSV dışa aktarılabilir; eksik satırlar için log'u kontrol edin."
         : "AI analiz etti fakat güven eşiğini geçen oyun metni bulamadı.");
     } catch (error) {
+      if (error && error.name === "AbortError") {
+        setProgress(0, "AI analizi durduruldu", stats.scanned, 0, currentRows.length, false);
+        setStatus("AI analizi durduruldu. Şimdiye kadarki sonuçlar korunuyor.");
+        return;
+      }
       setProgress(0, "Analiz başarısız", stats.scanned, 0, currentRows.length, false);
       setStatus("APK/AI analizi başarısız: " + (error && error.message ? error.message : String(error)));
       if (report) report.textContent = "HATA\n" + (error && error.stack ? error.stack : String(error));
