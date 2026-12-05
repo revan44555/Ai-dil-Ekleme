@@ -55,7 +55,7 @@ jobs:
           curl -fL --retry 3 \
             https://github.com/iBotPeaches/Apktool/releases/download/v3.0.3/apktool_3.0.3.jar \
             -o /usr/local/bin/apktool.jar
-          printf '#!/usr/bin/env bash\\nexec java -jar /usr/local/bin/apktool.jar "$@"\\n' \
+          printf '#!/usr/bin/env bash\nexec java -jar /usr/local/bin/apktool.jar "$@"\n' \
             | sudo tee /usr/local/bin/apktool >/dev/null
           sudo chmod +x /usr/local/bin/apktool
           apktool --version
