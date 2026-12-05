@@ -28,6 +28,8 @@
   }
 
   function setProgress(value, label, count, total, found, indeterminate) {
+    var wrap = document.getElementById("apk-progress-wrap");
+    if (wrap) wrap.classList.remove("hidden"); // boş durumda gösterilmez; analiz başlayınca açılır
     var safe = Math.max(0, Math.min(100, Math.round(value)));
     if (stage) stage.textContent = label;
     if (percent) percent.textContent = indeterminate ? "…" : safe + "%";
